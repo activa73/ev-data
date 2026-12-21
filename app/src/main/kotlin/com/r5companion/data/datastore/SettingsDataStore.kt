@@ -54,6 +54,31 @@ class SettingsDataStore(private val context: Context) {
         context.r5SettingsDataStore.edit { prefs -> prefs[TELEMETRY_SOURCE] = source.name }
     }
 
+    suspend fun setBluetoothMacAddress(mac: String?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            val normalized = mac?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+            if (normalized == null) prefs.remove(BLUETOOTH_MAC) else prefs[BLUETOOTH_MAC] = normalized
+        }
+    }
+
+    suspend fun setChargeLocation(location: ChargeLocation) {
+        context.r5SettingsDataStore.edit { prefs -> prefs[CHARGE_LOCATION] = location.name }
+    }
+
+    suspend fun setHomeCoordinates(latitude: Double?, longitude: Double?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            if (latitude == null) prefs.remove(HOME_LAT) else prefs[HOME_LAT] = latitude
+            if (longitude == null) prefs.remove(HOME_LON) else prefs[HOME_LON] = longitude
+        }
+    }
+
+    suspend fun setWorkCoordinates(latitude: Double?, longitude: Double?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            if (latitude == null) prefs.remove(WORK_LAT) else prefs[WORK_LAT] = latitude
+            if (longitude == null) prefs.remove(WORK_LON) else prefs[WORK_LON] = longitude
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")

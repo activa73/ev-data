@@ -1,6 +1,7 @@
 package com.r5companion.data.repository
 
 import com.r5companion.data.datastore.SettingsDataStore
+import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -25,4 +26,16 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setActiveProfile(specs: VehicleSpecs) =
         dataStore.setActiveProfile(specs)
+
+    override suspend fun setBluetoothMacAddress(mac: String?) =
+        dataStore.setBluetoothMacAddress(mac)
+
+    override suspend fun setChargeLocation(location: ChargeLocation) =
+        dataStore.setChargeLocation(location)
+
+    override suspend fun setHomeCoordinates(latitude: Double?, longitude: Double?) =
+        dataStore.setHomeCoordinates(latitude, longitude)
+
+    override suspend fun setWorkCoordinates(latitude: Double?, longitude: Double?) =
+        dataStore.setWorkCoordinates(latitude, longitude)
 }
