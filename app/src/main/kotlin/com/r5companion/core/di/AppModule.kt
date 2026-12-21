@@ -15,6 +15,7 @@ import com.r5companion.data.repository.TelemetryRepositoryImpl
 import com.r5companion.data.repository.TripRepositoryImpl
 import com.r5companion.data.telemetry.ActiveTelemetryProvider
 import com.r5companion.data.telemetry.MockTelemetryProvider
+import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.CsvFileWriter
@@ -39,6 +40,11 @@ abstract class AppModule {
     @Singleton
     @Named("mock")
     abstract fun bindMockTelemetryProvider(impl: MockTelemetryProvider): TelemetryProvider
+
+    @Binds
+    @Singleton
+    @Named("kamereon")
+    abstract fun bindKamereonTelemetryProvider(impl: KamereonTelemetryProvider): TelemetryProvider
 
     @Binds
     @Singleton

@@ -1,5 +1,6 @@
 package com.r5companion.ui.trips
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import com.r5companion.domain.model.Trip
 @Composable
 fun TripsScreen(
     onBack: () -> Unit,
+    onTripClick: (String) -> Unit,
     viewModel: TripsViewModel = hiltViewModel(),
 ) {
     val trips by viewModel.trips.collectAsStateWithLifecycle()
@@ -52,15 +54,17 @@ fun TripsScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(trips, key = { it.summary.id }) { trip -> TripRow(trip) }
+                items(trips, key = { it.summary.id }) { trip ->
+                    TripRow(trip = trip, onClick = { onTripClick(trip.summary.id) })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TripRow(trip: Trip) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun TripRow(trip: Trip, onClick: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -31,6 +31,13 @@ android {
         buildConfigField("String", "SUPABASE_USER_ID", "\"${configValue("supabase.userId")}\"")
         buildConfigField("String", "SUPABASE_EMAIL", "\"${configValue("supabase.email")}\"")
         buildConfigField("String", "SUPABASE_PASSWORD", "\"${configValue("supabase.password")}\"")
+        buildConfigField("String", "RENAULT_GIGYA_API_KEY", "\"${configValue("renault.gigyaApiKey")}\"")
+        buildConfigField("String", "RENAULT_KAMEREON_API_KEY", "\"${configValue("renault.kamereonApiKey")}\"")
+        buildConfigField("String", "RENAULT_GIGYA_URL", "\"${configValue("renault.gigyaUrl")}\"")
+        buildConfigField("String", "RENAULT_KAMEREON_URL", "\"${configValue("renault.kamereonUrl")}\"")
+        buildConfigField("String", "RENAULT_EMAIL", "\"${configValue("renault.email")}\"")
+        buildConfigField("String", "RENAULT_PASSWORD", "\"${configValue("renault.password")}\"")
+        buildConfigField("String", "RENAULT_COUNTRY", "\"${configValue("renault.country")}\"")
     }
 
     buildTypes {
@@ -84,6 +91,12 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:auth-kt")
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.ktor:ktor-client-android:3.0.1")
+    implementation("io.ktor:ktor-client-content-negotiation:3.0.1")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.0.1")
+
+    implementation("org.maplibre.gl:android-sdk:11.8.6")
+    implementation("com.patrykandpatrick.vico:compose:1.12.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     val roomVersion = "2.7.0"
     implementation("androidx.room:room-runtime:$roomVersion")

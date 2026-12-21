@@ -3,6 +3,10 @@ package com.r5companion.ui.navigation
 sealed class Screen(val route: String) {
     data object Dashboard : Screen("dashboard")
     data object Trips : Screen("trips")
+    data object TripDetail : Screen("trip_detail/{tripId}") {
+        fun createRoute(tripId: String) = "trip_detail/$tripId"
+    }
     data object Charges : Screen("charges")
     data object Stats : Screen("stats")
+    data object Settings : Screen("settings")
 }

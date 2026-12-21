@@ -39,6 +39,7 @@ fun DashboardScreen(
     onOpenTrips: () -> Unit,
     onOpenCharges: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +81,9 @@ fun DashboardScreen(
             }
             Button(onClick = onOpenStats, modifier = Modifier.fillMaxWidth()) {
                 Text("Statistiques & bilans")
+            }
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("Réglages")
             }
             Button(
                 onClick = {

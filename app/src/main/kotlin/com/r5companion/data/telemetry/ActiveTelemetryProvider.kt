@@ -24,6 +24,7 @@ import javax.inject.Singleton
 class ActiveTelemetryProvider @Inject constructor(
     private val settingsRepository: SettingsRepository,
     @Named("mock") private val mockProvider: TelemetryProvider,
+    @Named("kamereon") private val kamereonProvider: TelemetryProvider,
 ) : TelemetryProvider {
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -35,13 +36,13 @@ class ActiveTelemetryProvider @Inject constructor(
 
     override suspend fun currentTelemetry(): TelemetrySnapshot {
         val source = settingsRepository.settings.first().telemetrySource
-        val snapshot = mockProvider.currentTelemetry()
         return when {
-            forceMock() -> snapshot.copy(source = TelemetrySource.MOCK)
-            source == TelemetrySource.MOCK -> snapshot.copy(source = TelemetrySource.MOCK)
+            forceMock() -> mockProvider.currentTelemetry().copy(source = TelemetrySource.MOCK)
+            source == TelemetrySource.MOCK -> mockProvider.currentTelemetry()
+            source == TelemetrySource.KAMEREON -> kamereonProvider.currentTelemetry()
             else -> {
-                Log.w(TAG, "Source $source indisponible en étape 1, repli sur Mock")
-                snapshot.copy(source = TelemetrySource.MOCK)
+                Log.w(TAG, "Source $source non implémentée, repli sur Mock")
+                mockProvider.currentTelemetry().copy(source = TelemetrySource.MOCK)
             }
         }
     }
@@ -52,8 +53,9 @@ class ActiveTelemetryProvider @Inject constructor(
             mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
         }
         source == TelemetrySource.MOCK -> mockProvider.observeTelemetry()
+        source == TelemetrySource.KAMEREON -> kamereonProvider.observeTelemetry()
         else -> {
-            Log.w(TAG, "Source $source indisponible en étape 1, repli sur Mock")
+            Log.w(TAG, "Source $source non implémentée, repli sur Mock")
             mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
         }
     }
