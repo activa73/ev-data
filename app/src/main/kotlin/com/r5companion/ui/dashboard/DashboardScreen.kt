@@ -99,7 +99,7 @@ fun DashboardScreen(
                 Text("Journal des trajets")
             }
             Button(onClick = onOpenCharges, modifier = Modifier.fillMaxWidth()) {
-                Text("Recharges")
+                Text("Journal des recharges")
             }
             Button(onClick = onOpenStats, modifier = Modifier.fillMaxWidth()) {
                 Text("Statistiques & bilans")

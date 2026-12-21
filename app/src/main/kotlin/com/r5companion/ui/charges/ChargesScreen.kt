@@ -35,7 +35,7 @@ fun ChargesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Recharges") },
+                title = { Text("Journal des recharges") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Retour") } },
             )
         },
