@@ -3,7 +3,6 @@ package com.r5companion.data.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -36,10 +35,6 @@ class SettingsDataStore(private val context: Context) {
             defaultChargeLocation = runCatching {
                 ChargeLocation.valueOf(prefs[CHARGE_LOCATION] ?: ChargeLocation.EXTERIEUR.name)
             }.getOrDefault(ChargeLocation.EXTERIEUR),
-            homeLatitude = prefs[HOME_LAT],
-            homeLongitude = prefs[HOME_LON],
-            workLatitude = prefs[WORK_LAT],
-            workLongitude = prefs[WORK_LON],
         )
     }
 
@@ -65,29 +60,11 @@ class SettingsDataStore(private val context: Context) {
         context.r5SettingsDataStore.edit { prefs -> prefs[CHARGE_LOCATION] = location.name }
     }
 
-    suspend fun setHomeCoordinates(latitude: Double?, longitude: Double?) {
-        context.r5SettingsDataStore.edit { prefs ->
-            if (latitude == null) prefs.remove(HOME_LAT) else prefs[HOME_LAT] = latitude
-            if (longitude == null) prefs.remove(HOME_LON) else prefs[HOME_LON] = longitude
-        }
-    }
-
-    suspend fun setWorkCoordinates(latitude: Double?, longitude: Double?) {
-        context.r5SettingsDataStore.edit { prefs ->
-            if (latitude == null) prefs.remove(WORK_LAT) else prefs[WORK_LAT] = latitude
-            if (longitude == null) prefs.remove(WORK_LON) else prefs[WORK_LON] = longitude
-        }
-    }
-
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
         val TELEMETRY_SOURCE = stringPreferencesKey("telemetry_source")
         val BLUETOOTH_MAC = stringPreferencesKey("bluetooth_mac")
         val CHARGE_LOCATION = stringPreferencesKey("charge_location")
-        val HOME_LAT = doublePreferencesKey("home_lat")
-        val HOME_LON = doublePreferencesKey("home_lon")
-        val WORK_LAT = doublePreferencesKey("work_lat")
-        val WORK_LON = doublePreferencesKey("work_lon")
     }
 }

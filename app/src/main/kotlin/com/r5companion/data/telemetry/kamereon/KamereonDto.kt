@@ -73,3 +73,24 @@ data class HvacResponse(@SerialName("hvacStatus") val hvacStatus: Status? = null
     @Serializable
     data class Status(val code: String? = null)
 }
+
+@Serializable
+data class VehicleDetailsResponse(
+    @SerialName("vehicleDetails") val vehicleDetails: VehicleDetailsDto? = null,
+)
+
+@Serializable
+data class VehicleDetailsDto(
+    val vin: String? = null,
+    val brand: DetailsGroupDto? = null,
+    val model: DetailsGroupDto? = null,
+    val energy: DetailsGroupDto? = null,
+    @SerialName("engineEnergyType") val engineEnergyType: String? = null,
+)
+
+@Serializable
+data class DetailsGroupDto(
+    val code: String? = null,
+    val label: String? = null,
+    val group: String? = null,
+)

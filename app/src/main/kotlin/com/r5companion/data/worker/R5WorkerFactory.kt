@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.r5companion.domain.repository.ChargeRepository
+import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
@@ -17,6 +18,7 @@ class R5WorkerFactory @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     private val settingsRepository: SettingsRepository,
     private val chargeRepository: ChargeRepository,
+    private val chargingPlaceRepository: ChargingPlaceRepository,
     private val costUseCase: ComputeChargeCostUseCase,
 ) : WorkerFactory() {
 
@@ -35,6 +37,7 @@ class R5WorkerFactory @Inject constructor(
                 telemetryRepository,
                 settingsRepository,
                 chargeRepository,
+                chargingPlaceRepository,
                 costUseCase,
             )
 

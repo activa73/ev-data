@@ -5,24 +5,30 @@ import androidx.room.Room
 import com.r5companion.data.datastore.SettingsDataStore
 import com.r5companion.data.export.AndroidCsvFileWriter
 import com.r5companion.data.local.dao.ChargeDao
+import com.r5companion.data.local.dao.ChargingPlaceDao
 import com.r5companion.data.local.dao.TripDao
 import com.r5companion.data.local.dao.TripPointDao
 import com.r5companion.data.local.db.AppDatabase
+import com.r5companion.data.local.db.MIGRATION_1_2
 import com.r5companion.data.repository.ChargeRepositoryImpl
+import com.r5companion.data.repository.ChargingPlaceRepositoryImpl
 import com.r5companion.data.repository.SettingsRepositoryImpl
 import com.r5companion.data.repository.SyncRepositoryImpl
 import com.r5companion.data.repository.TelemetryRepositoryImpl
 import com.r5companion.data.repository.TripRepositoryImpl
 import com.r5companion.data.telemetry.ActiveTelemetryProvider
 import com.r5companion.data.telemetry.MockTelemetryProvider
+import com.r5companion.data.telemetry.VehicleInfoProviderImpl
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
+import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.CsvFileWriter
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripRepository
+import com.r5companion.domain.repository.VehicleInfoProvider
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -69,11 +75,21 @@ abstract class AppModule {
 
     @Binds
     @Singleton
+    abstract fun bindChargingPlaceRepository(
+        impl: ChargingPlaceRepositoryImpl,
+    ): ChargingPlaceRepository
+
+    @Binds
+    @Singleton
     abstract fun bindSyncRepository(impl: SyncRepositoryImpl): SyncRepository
 
     @Binds
     @Singleton
     abstract fun bindCsvFileWriter(impl: AndroidCsvFileWriter): CsvFileWriter
+
+    @Binds
+    @Singleton
+    abstract fun bindVehicleInfoProvider(impl: VehicleInfoProviderImpl): VehicleInfoProvider
 
     companion object {
         @Provides
@@ -84,7 +100,9 @@ abstract class AppModule {
         @Provides
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
 
         @Provides
         @Singleton
@@ -97,5 +115,10 @@ abstract class AppModule {
         @Provides
         @Singleton
         fun provideChargeDao(database: AppDatabase): ChargeDao = database.chargeDao()
+
+        @Provides
+        @Singleton
+        fun provideChargingPlaceDao(database: AppDatabase): ChargingPlaceDao =
+            database.chargingPlaceDao()
     }
 }

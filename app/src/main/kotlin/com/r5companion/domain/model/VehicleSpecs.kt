@@ -21,4 +21,6 @@ data class VehicleSpecs(
     val maxRegenPowerKw: Double,
     val tractionEfficiency: Double = 0.90,
     val regenEfficiency: Double = 0.70,
+    val motorization: VehicleMotorization? = null,
+    val finish: VehicleFinish? = null,
 )

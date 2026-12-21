@@ -15,6 +15,4 @@ interface SettingsRepository {
     suspend fun setActiveProfile(specs: VehicleSpecs)
     suspend fun setBluetoothMacAddress(mac: String?)
     suspend fun setChargeLocation(location: ChargeLocation)
-    suspend fun setHomeCoordinates(latitude: Double?, longitude: Double?)
-    suspend fun setWorkCoordinates(latitude: Double?, longitude: Double?)
 }

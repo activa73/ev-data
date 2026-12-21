@@ -80,6 +80,16 @@ class KamereonTelemetryProvider @Inject constructor(
         }
     }
 
+    suspend fun fetchVehicleDetails(): VehicleDetailsDto? {
+        val jwt = ensureJwt()
+        val (account, vehicleVin) = ensureVehicleIds(jwt)
+        val response = getKamereon<VehicleDetailsResponse>(
+            "${BuildConfig.RENAULT_KAMEREON_URL}/commerce/v1/accounts/$account/vehicles/$vehicleVin/details",
+            jwt,
+        )
+        return response.vehicleDetails
+    }
+
     private suspend fun ensureJwt(): String {
         secureTokenStore.validJwt()?.let { return it }
 

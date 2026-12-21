@@ -5,9 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.r5companion.data.bluetooth.BluetoothDeviceCandidate
 import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.domain.model.ChargeLocation
+import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
+import com.r5companion.domain.model.VehicleBattery
+import com.r5companion.domain.model.VehicleFinish
+import com.r5companion.domain.model.VehicleMotorization
+import com.r5companion.domain.model.VehicleSpecs
+import com.r5companion.domain.model.VehicleVariants
+import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,16 +35,28 @@ data class BluetoothScanUiState(
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val bluetoothMacScanner: BluetoothMacScanner,
+    private val chargingPlaceRepository: ChargingPlaceRepository,
+    private val detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow(BluetoothScanUiState())
     val scanState: StateFlow<BluetoothScanUiState> = _scanState.asStateFlow()
+
+    private val _profileDetectionMessage = MutableStateFlow<String?>(null)
+    val profileDetectionMessage: StateFlow<String?> = _profileDetectionMessage.asStateFlow()
 
     val settings: StateFlow<UserSettings?> = settingsRepository.settings
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
+        )
+
+    val chargingPlaces: StateFlow<List<ChargingPlace>> = chargingPlaceRepository.observePlaces()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
         )
 
     fun selectSource(source: TelemetrySource) {
@@ -51,15 +71,46 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setChargeLocation(location) }
     }
 
-    fun saveHomeCoordinates(latitude: String, longitude: String) {
-        viewModelScope.launch {
-            settingsRepository.setHomeCoordinates(latitude.toCoordinate(), longitude.toCoordinate())
-        }
+    fun selectMotorization(motorization: VehicleMotorization) {
+        val profile = settings.value?.activeProfile ?: return
+        updateProfile(VehicleVariants.build(motorization, VehicleVariants.inferFinish(profile)))
     }
 
-    fun saveWorkCoordinates(latitude: String, longitude: String) {
+    fun selectBattery(battery: VehicleBattery) {
+        val profile = settings.value?.activeProfile ?: return
+        val currentMotorization = VehicleVariants.inferMotorization(profile)
+        val motorization = VehicleVariants.compatibleMotorization(currentMotorization, battery)
+        updateProfile(VehicleVariants.build(motorization, VehicleVariants.inferFinish(profile)))
+    }
+
+    fun selectFinish(finish: VehicleFinish) {
+        val profile = settings.value?.activeProfile ?: return
+        val motorization = VehicleVariants.inferMotorization(profile)
+        updateProfile(VehicleVariants.build(motorization, finish))
+    }
+
+    private fun updateProfile(specs: VehicleSpecs) {
+        viewModelScope.launch { settingsRepository.setActiveProfile(specs) }
+    }
+
+    fun renameChargingPlace(id: String, name: String) {
+        viewModelScope.launch { chargingPlaceRepository.rename(id, name) }
+    }
+
+    fun updateChargingPlaceType(id: String, location: ChargeLocation) {
+        viewModelScope.launch { chargingPlaceRepository.updateType(id, location) }
+    }
+
+    fun detectVehicleProfileFromCar() {
         viewModelScope.launch {
-            settingsRepository.setWorkCoordinates(latitude.toCoordinate(), longitude.toCoordinate())
+            _profileDetectionMessage.value = "Lecture des informations véhicule…"
+            val result = runCatching { detectVehicleProfileUseCase.detectAndApply() }.getOrNull()
+            _profileDetectionMessage.value = if (result != null) {
+                "Profil détecté : ${result.specs.name} (${result.specs.batteryCapacityKwh.toInt()} kWh, " +
+                    "${result.specs.massKg.toInt()} kg, ${result.finish.label})"
+            } else {
+                "Infos véhicule indisponibles (source réelle Kamereon requise et voiture connectée)."
+            }
         }
     }
 
@@ -86,7 +137,4 @@ class SettingsViewModel @Inject constructor(
     fun clearScanState() {
         _scanState.value = BluetoothScanUiState()
     }
-
-    private fun String.toCoordinate(): Double? =
-        trim().replace(',', '.').toDoubleOrNull()
 }

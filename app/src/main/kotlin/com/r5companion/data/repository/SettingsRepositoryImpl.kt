@@ -32,10 +32,4 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setChargeLocation(location: ChargeLocation) =
         dataStore.setChargeLocation(location)
-
-    override suspend fun setHomeCoordinates(latitude: Double?, longitude: Double?) =
-        dataStore.setHomeCoordinates(latitude, longitude)
-
-    override suspend fun setWorkCoordinates(latitude: Double?, longitude: Double?) =
-        dataStore.setWorkCoordinates(latitude, longitude)
 }

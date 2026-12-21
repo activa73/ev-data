@@ -69,7 +69,10 @@ private fun ChargeRow(charge: Charge) {
                 text = charge.startTime.toString().take(16).replace('T', ' '),
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(text = "Lieu : ${charge.locationType.name}")
+            Text(text = "Lieu : ${charge.locationName ?: charge.locationType.name}")
+            if (charge.latitude != null && charge.longitude != null) {
+                Text(text = "GPS : %.5f, %.5f".format(charge.latitude, charge.longitude))
+            }
             Text(text = "Profil : ${charge.vehicleProfileName}")
             Text(text = "Batterie : ${charge.startBatteryPct ?: "—"} % → ${charge.endBatteryPct ?: "—"} %")
             Text(text = "Énergie : ${charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—"}")

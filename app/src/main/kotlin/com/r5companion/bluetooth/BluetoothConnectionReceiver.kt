@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import com.r5companion.service.TripRecordingService
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ import javax.inject.Inject
 class BluetoothConnectionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var detectVehicleProfileUseCase: DetectVehicleProfileUseCase
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -49,6 +51,10 @@ class BluetoothConnectionReceiver : BroadcastReceiver() {
                     !configuredMac.equals(mac, ignoreCase = true)
                 ) {
                     return@launch
+                }
+
+                if (action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+                    runCatching { detectVehicleProfileUseCase.detectAndApply() }
                 }
 
                 val serviceIntent = Intent(context, TripRecordingService::class.java).apply {

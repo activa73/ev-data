@@ -10,16 +10,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -43,6 +49,10 @@ import com.r5companion.BuildConfig
 import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.model.VehicleBattery
+import com.r5companion.domain.model.VehicleFinish
+import com.r5companion.domain.model.VehicleMotorization
+import com.r5companion.domain.model.VehicleVariants
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -51,7 +61,9 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val places by viewModel.chargingPlaces.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
+    val profileDetectionMessage by viewModel.profileDetectionMessage.collectAsStateWithLifecycle()
     val forcedMock = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
     val context = LocalContext.current
     var permissionDenied by remember { mutableStateOf(false) }
@@ -134,6 +146,52 @@ fun SettingsScreen(
                 ) {
                     Text("Profil véhicule actif", style = MaterialTheme.typography.titleMedium)
                     val profile = settings?.activeProfile
+                    if (profile != null) {
+                        val motorization = VehicleVariants.inferMotorization(profile)
+                        val battery = VehicleVariants.inferBattery(profile)
+                        val finish = VehicleVariants.inferFinish(profile)
+
+                        DropdownSelector(
+                            label = "Motorisation",
+                            options = VehicleMotorization.entries,
+                            selected = motorization,
+                            optionLabel = { it.label },
+                            onSelect = { viewModel.selectMotorization(it) },
+                        )
+                        DropdownSelector(
+                            label = "Batterie",
+                            options = VehicleBattery.entries,
+                            selected = battery,
+                            optionLabel = { it.label },
+                            onSelect = { viewModel.selectBattery(it) },
+                        )
+                        DropdownSelector(
+                            label = "Finition",
+                            options = VehicleFinish.entries,
+                            selected = finish,
+                            optionLabel = { it.label },
+                            onSelect = { viewModel.selectFinish(it) },
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Masse ajustée : %.0f kg (%.0f à vide + %.0f conducteur + %.0f finition)".format(
+                                VehicleVariants.massKg(battery, finish),
+                                battery.baseMassKg,
+                                VehicleVariants.DRIVER_MASS_KG,
+                                finish.extraMassKg,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Button(
+                            onClick = { viewModel.detectVehicleProfileFromCar() },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Récupérer les infos depuis la voiture")
+                        }
+                        profileDetectionMessage?.let { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     Text("Nom : ${profile?.name ?: "—"}")
                     Text("Capacité batterie : ${profile?.batteryCapacityKwh?.let { "%.1f kWh".format(it) } ?: "—"}")
                     Text("Masse : ${profile?.massKg?.let { "%.0f kg".format(it) } ?: "—"}")
@@ -243,64 +301,60 @@ fun SettingsScreen(
                         }
                     }
 
-                    var homeLat by remember(settings?.homeLatitude) {
-                        mutableStateOf(settings?.homeLatitude?.toString().orEmpty())
-                    }
-                    var homeLon by remember(settings?.homeLongitude) {
-                        mutableStateOf(settings?.homeLongitude?.toString().orEmpty())
-                    }
-                    Text("Domicile (latitude / longitude)", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = homeLat,
-                            onValueChange = { homeLat = it },
-                            label = { Text("Lat.") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = homeLon,
-                            onValueChange = { homeLon = it },
-                            label = { Text("Lon.") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
+                    Text("Lieux de recharge enregistrés", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Coordonnées GPS capturées automatiquement au début de chaque recharge.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (places.isEmpty()) {
+                        Text(
+                            "Aucun lieu enregistré pour l'instant. Il sera créé dès qu'une recharge sera détectée.",
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    Button(
-                        onClick = { viewModel.saveHomeCoordinates(homeLat, homeLon) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Enregistrer domicile")
-                    }
-
-                    var workLat by remember(settings?.workLatitude) {
-                        mutableStateOf(settings?.workLatitude?.toString().orEmpty())
-                    }
-                    var workLon by remember(settings?.workLongitude) {
-                        mutableStateOf(settings?.workLongitude?.toString().orEmpty())
-                    }
-                    Text("Travail (latitude / longitude)", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = workLat,
-                            onValueChange = { workLat = it },
-                            label = { Text("Lat.") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = workLon,
-                            onValueChange = { workLon = it },
-                            label = { Text("Lon.") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Button(
-                        onClick = { viewModel.saveWorkCoordinates(workLat, workLon) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Enregistrer travail")
+                    places.forEach { place ->
+                        var placeName by remember(place.id, place.name) {
+                            mutableStateOf(place.name.orEmpty())
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                "GPS : %.5f, %.5f".format(place.latitude, place.longitude),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                OutlinedTextField(
+                                    value = placeName,
+                                    onValueChange = { placeName = it },
+                                    label = { Text("Nom du lieu (optionnel)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = {
+                                        viewModel.renameChargingPlace(place.id, placeName)
+                                    },
+                                ) {
+                                    Text("Nommer")
+                                }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ChargeLocation.entries.forEach { location ->
+                                    FilterChip(
+                                        selected = place.locationType == location,
+                                        onClick = {
+                                            viewModel.updateChargingPlaceType(place.id, location)
+                                        },
+                                        label = { Text(chargeLocationLabel(location)) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -323,4 +377,47 @@ private fun chargeLocationLabel(location: ChargeLocation) = when (location) {
     ChargeLocation.DOMICILE -> "Domicile"
     ChargeLocation.TRAVAIL -> "Travail"
     ChargeLocation.EXTERIEUR -> "Extérieur"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> DropdownSelector(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = optionLabel(selected),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel(option)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                )
+            }
+        }
+    }
 }

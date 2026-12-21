@@ -1,9 +1,11 @@
 package com.r5companion.data.mapper
 
 import com.r5companion.data.local.entity.ChargeEntity
+import com.r5companion.data.local.entity.ChargingPlaceEntity
 import com.r5companion.data.local.entity.TripEntity
 import com.r5companion.data.local.entity.TripPointEntity
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.TripMetrics
 import com.r5companion.domain.model.TripPoint
@@ -121,5 +123,23 @@ fun Charge.toEntity() = ChargeEntity(
     avgPowerKw = avgPowerKw,
     costEur = costEur,
     isSynced = isSynced,
+    createdAt = createdAt,
+)
+
+fun ChargingPlaceEntity.toDomain() = ChargingPlace(
+    id = id,
+    name = name,
+    latitude = latitude,
+    longitude = longitude,
+    locationType = locationType,
+    createdAt = createdAt,
+)
+
+fun ChargingPlace.toEntity() = ChargingPlaceEntity(
+    id = id,
+    name = name,
+    latitude = latitude,
+    longitude = longitude,
+    locationType = locationType,
     createdAt = createdAt,
 )
