@@ -1,0 +1,125 @@
+package com.r5companion.data.mapper
+
+import com.r5companion.data.local.entity.ChargeEntity
+import com.r5companion.data.local.entity.TripEntity
+import com.r5companion.data.local.entity.TripPointEntity
+import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.Trip
+import com.r5companion.domain.model.TripMetrics
+import com.r5companion.domain.model.TripPoint
+import com.r5companion.domain.model.TripSummary
+
+/** Mapping explicite Entity -> Domain : la couche Room ne fuite pas dans le domaine. */
+
+fun TripEntity.toSummary() = TripSummary(
+    id = id,
+    vehicleProfileId = vehicleProfileId,
+    vehicleProfileName = vehicleProfileName,
+    batteryCapacityKwh = batteryCapacityKwh,
+    startTime = startTime,
+    endTime = endTime,
+    startBatteryPct = startBatteryPct,
+    endBatteryPct = endBatteryPct,
+    category = category,
+    isSynced = isSynced,
+    createdAt = createdAt,
+)
+
+fun TripEntity.toMetrics() = TripMetrics(
+    distanceKm = distanceKm,
+    durationSec = durationSec,
+    avgSpeedKmh = avgSpeedKmh,
+    maxSpeedKmh = maxSpeedKmh,
+    elevationGainM = elevationGainM,
+    elevationLossM = elevationLossM,
+    energyConsumedKwh = energyConsumedKwh,
+    consumptionKwh100Km = consumptionKwh100Km,
+    estimatedCostEur = estimatedCostEur,
+    ecoScore = ecoScore,
+)
+
+fun TripPointEntity.toDomain() = TripPoint(
+    sequence = sequence,
+    latitude = latitude,
+    longitude = longitude,
+    speedKmh = speedKmh,
+    altitudeMeters = altitudeMeters,
+    powerKw = powerKw,
+    timestamp = timestamp,
+)
+
+/** Mapping Domain -> Entity : l'historique garde son snapshot de profil et isSynced. */
+fun Trip.toEntity() = TripEntity(
+    id = summary.id,
+    vehicleProfileId = summary.vehicleProfileId,
+    vehicleProfileName = summary.vehicleProfileName,
+    batteryCapacityKwh = summary.batteryCapacityKwh,
+    startTime = summary.startTime,
+    endTime = summary.endTime,
+    distanceKm = metrics.distanceKm,
+    durationSec = metrics.durationSec,
+    avgSpeedKmh = metrics.avgSpeedKmh,
+    maxSpeedKmh = metrics.maxSpeedKmh,
+    elevationGainM = metrics.elevationGainM,
+    elevationLossM = metrics.elevationLossM,
+    startBatteryPct = summary.startBatteryPct,
+    endBatteryPct = summary.endBatteryPct,
+    energyConsumedKwh = metrics.energyConsumedKwh,
+    consumptionKwh100Km = metrics.consumptionKwh100Km,
+    estimatedCostEur = metrics.estimatedCostEur,
+    ecoScore = metrics.ecoScore,
+    category = summary.category,
+    isSynced = summary.isSynced,
+    createdAt = summary.createdAt,
+)
+
+fun TripPoint.toEntity(tripId: String) = TripPointEntity(
+    tripId = tripId,
+    sequence = sequence,
+    latitude = latitude,
+    longitude = longitude,
+    speedKmh = speedKmh,
+    altitudeMeters = altitudeMeters,
+    powerKw = powerKw,
+    timestamp = timestamp,
+)
+
+fun ChargeEntity.toDomain() = Charge(
+    id = id,
+    vehicleProfileId = vehicleProfileId,
+    vehicleProfileName = vehicleProfileName,
+    batteryCapacityKwh = batteryCapacityKwh,
+    startTime = startTime,
+    endTime = endTime,
+    locationType = locationType,
+    locationName = locationName,
+    latitude = latitude,
+    longitude = longitude,
+    startBatteryPct = startBatteryPct,
+    endBatteryPct = endBatteryPct,
+    energyAddedKwh = energyAddedKwh,
+    avgPowerKw = avgPowerKw,
+    costEur = costEur,
+    isSynced = isSynced,
+    createdAt = createdAt,
+)
+
+fun Charge.toEntity() = ChargeEntity(
+    id = id,
+    vehicleProfileId = vehicleProfileId,
+    vehicleProfileName = vehicleProfileName,
+    batteryCapacityKwh = batteryCapacityKwh,
+    startTime = startTime,
+    endTime = endTime,
+    locationType = locationType,
+    locationName = locationName,
+    latitude = latitude,
+    longitude = longitude,
+    startBatteryPct = startBatteryPct,
+    endBatteryPct = endBatteryPct,
+    energyAddedKwh = energyAddedKwh,
+    avgPowerKw = avgPowerKw,
+    costEur = costEur,
+    isSynced = isSynced,
+    createdAt = createdAt,
+)

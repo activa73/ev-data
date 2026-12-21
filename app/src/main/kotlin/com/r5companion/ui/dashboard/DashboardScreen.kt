@@ -17,18 +17,44 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Button
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.VehicleSpecs
+import com.r5companion.service.TripRecordingService
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(viewModel: DashboardViewModel = hiltViewModel()) {
+fun DashboardScreen(
+    onOpenTrips: () -> Unit,
+    viewModel: DashboardViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        val locationOk = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val notificationsOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            granted[Manifest.permission.POST_NOTIFICATIONS] == true
+        if (locationOk && notificationsOk) {
+            context.startForegroundService(
+                Intent(context, TripRecordingService::class.java).apply {
+                    action = TripRecordingService.ACTION_START
+                },
+            )
+        }
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("R5 Companion") }) },
@@ -43,6 +69,35 @@ fun DashboardScreen(viewModel: DashboardViewModel = hiltViewModel()) {
         ) {
             VehicleStatusCard(state.profile, state.telemetry)
             LastTripCard()
+
+            Button(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
+                Text("Journal des trajets")
+            }
+            Button(
+                onClick = {
+                    permissionsLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Démarrer un trajet (test)")
+            }
+            Button(
+                onClick = {
+                    context.startService(
+                        Intent(context, TripRecordingService::class.java).apply {
+                            action = TripRecordingService.ACTION_STOP
+                        },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Arrêter l'enregistrement")
+            }
         }
     }
 }

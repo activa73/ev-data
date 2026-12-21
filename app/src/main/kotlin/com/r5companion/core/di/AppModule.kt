@@ -1,22 +1,29 @@
 package com.r5companion.core.di
 
+import android.content.Context
+import androidx.room.Room
 import com.r5companion.data.datastore.SettingsDataStore
+import com.r5companion.data.local.dao.ChargeDao
+import com.r5companion.data.local.dao.TripDao
+import com.r5companion.data.local.dao.TripPointDao
+import com.r5companion.data.local.db.AppDatabase
+import com.r5companion.data.repository.ChargeRepositoryImpl
 import com.r5companion.data.repository.SettingsRepositoryImpl
 import com.r5companion.data.repository.TelemetryRepositoryImpl
+import com.r5companion.data.repository.TripRepositoryImpl
 import com.r5companion.data.telemetry.ActiveTelemetryProvider
 import com.r5companion.data.telemetry.MockTelemetryProvider
 import com.r5companion.data.telemetry.TelemetryProvider
+import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
+import com.r5companion.domain.repository.TripRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.components.ActivityRetainedComponent
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dagger.hilt.android.scopes.ActivityRetainedScoped
 import dagger.hilt.components.SingletonComponent
-import android.content.Context
 import javax.inject.Named
 import javax.inject.Singleton
 
@@ -38,19 +45,39 @@ abstract class AppModule {
     @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
 
+    @Binds
+    @Singleton
+    abstract fun bindTelemetryRepository(impl: TelemetryRepositoryImpl): TelemetryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindTripRepository(impl: TripRepositoryImpl): TripRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChargeRepository(impl: ChargeRepositoryImpl): ChargeRepository
+
     companion object {
         @Provides
         @Singleton
         fun provideSettingsDataStore(@ApplicationContext context: Context): SettingsDataStore =
             SettingsDataStore(context)
+
+        @Provides
+        @Singleton
+        fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db").build()
+
+        @Provides
+        @Singleton
+        fun provideTripDao(database: AppDatabase): TripDao = database.tripDao()
+
+        @Provides
+        @Singleton
+        fun provideTripPointDao(database: AppDatabase): TripPointDao = database.tripPointDao()
+
+        @Provides
+        @Singleton
+        fun provideChargeDao(database: AppDatabase): ChargeDao = database.chargeDao()
     }
-}
-
-@Module
-@InstallIn(ActivityRetainedComponent::class)
-abstract class RepositoryModule {
-
-    @Binds
-    @ActivityRetainedScoped
-    abstract fun bindTelemetryRepository(impl: TelemetryRepositoryImpl): TelemetryRepository
 }

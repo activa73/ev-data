@@ -1,0 +1,13 @@
+package com.r5companion.domain.repository
+
+import com.r5companion.domain.model.Trip
+import com.r5companion.domain.model.TripPoint
+import kotlinx.coroutines.flow.Flow
+
+interface TripRepository {
+    fun observeTrips(): Flow<List<Trip>>
+    suspend fun insertTrip(trip: Trip)
+    suspend fun insertPoint(tripId: String, point: TripPoint)
+    suspend fun updateTrip(trip: Trip)
+    suspend fun findTrip(id: String): Trip?
+}

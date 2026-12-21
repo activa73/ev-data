@@ -1,0 +1,27 @@
+package com.r5companion.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.r5companion.data.local.entity.TripEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TripDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(trip: TripEntity)
+
+    @Update
+    suspend fun update(trip: TripEntity)
+
+    @Query("SELECT * FROM trips ORDER BY startTime DESC")
+    fun observeAll(): Flow<List<TripEntity>>
+
+    @Query("SELECT * FROM trips WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): TripEntity?
+
+    @Query("DELETE FROM trips WHERE id = :id")
+    suspend fun delete(id: String)
+}
