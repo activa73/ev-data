@@ -1,5 +1,9 @@
 package com.r5companion.ui.settings
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,16 +27,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.BuildConfig
+import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
 
@@ -43,7 +51,30 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val forcedMock = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
+    val context = LocalContext.current
+    var permissionDenied by remember { mutableStateOf(false) }
+
+    val requiredPermissions = remember {
+        buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(android.Manifest.permission.BLUETOOTH_SCAN)
+                add(android.Manifest.permission.BLUETOOTH_CONNECT)
+            }
+            add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        }.toTypedArray()
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (requiredPermissions.all { granted[it] == true }) {
+            permissionDenied = false
+            viewModel.scanBluetoothDevices()
+        } else {
+            permissionDenied = true
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -140,6 +171,65 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Enregistrer la MAC")
+                    }
+                    Button(
+                        onClick = {
+                            val allGranted = requiredPermissions.all {
+                                ContextCompat.checkSelfPermission(context, it) ==
+                                    PackageManager.PERMISSION_GRANTED
+                            }
+                            if (allGranted) {
+                                permissionDenied = false
+                                viewModel.scanBluetoothDevices()
+                            } else {
+                                permissionLauncher.launch(requiredPermissions)
+                            }
+                        },
+                        enabled = !scanState.scanning,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (scanState.scanning) "Recherche Bluetooth en cours…"
+                            else "Rechercher automatiquement la MAC",
+                        )
+                    }
+                    if (permissionDenied) {
+                        Text(
+                            "Permissions Bluetooth et localisation requises pour la recherche.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    scanState.error?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
+                    LaunchedEffect(scanState.candidates) {
+                        val best = scanState.candidates.firstOrNull { isLikelyVehicleName(it.name) }
+                        if (best != null) mac = best.address
+                    }
+                    if (scanState.candidates.isNotEmpty()) {
+                        Text(
+                            "Appareils détectés (touchez pour utiliser l'adresse) :",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        scanState.candidates.forEach { candidate ->
+                            val likely = isLikelyVehicleName(candidate.name)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { mac = candidate.address }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Text(
+                                    candidate.name + if (likely) " · véhicule probable" else "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    candidate.address,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
                     }
 
                     Text("Lieu de recharge par défaut", style = MaterialTheme.typography.titleSmall)
