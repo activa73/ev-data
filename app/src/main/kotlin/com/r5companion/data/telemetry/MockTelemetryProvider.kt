@@ -22,6 +22,9 @@ class MockTelemetryProvider @Inject constructor(
 
     private var tick = 0L
     private var batteryPct = 78
+    private var odometerKm = 12_480.0
+    private var latitude = 48.85
+    private var longitude = 2.35
 
     override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
         while (true) {
@@ -45,15 +48,23 @@ class MockTelemetryProvider @Inject constructor(
             else -> batteryPct
         }
 
+        val speedKmh = if (driving) 25.0 + (t % 5L) * 10.0 else 0.0
+        if (driving) {
+            odometerKm += 0.05
+            latitude += 0.0001
+            longitude += 0.0001
+        }
+
         return TelemetrySnapshot(
             timestamp = Clock.System.now(),
             batteryPct = batteryPct,
             rangeKm = specs.batteryCapacityKwh * batteryPct / 100.0 * 6.0,
-            odometerKm = 12_480.0 + t * 0.05,
+            odometerKm = odometerKm,
+            speedKmh = speedKmh,
             chargingStatus = if (charging) ChargingStatus.CHARGING else ChargingStatus.IDLE,
             chargingPowerKw = if (charging) specs.maxTractionPowerKw.coerceAtMost(22.0) else null,
-            latitude = 48.85 + (t % 100) * 0.0001,
-            longitude = 2.35 + (t % 100) * 0.0001,
+            latitude = latitude,
+            longitude = longitude,
             hvacStatus = if (t % 7L == 0L) HvacStatus.UNKNOWN else HvacStatus.OFF,
             source = TelemetrySource.MOCK,
         )

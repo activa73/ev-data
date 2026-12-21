@@ -14,6 +14,7 @@ data class TelemetrySnapshot(
     val batteryPct: Int? = null,
     val rangeKm: Double? = null,
     val odometerKm: Double? = null,
+    val speedKmh: Double? = null,
     val chargingStatus: ChargingStatus = ChargingStatus.UNKNOWN,
     val chargingPowerKw: Double? = null,
     val latitude: Double? = null,

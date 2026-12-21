@@ -20,6 +20,7 @@ import com.r5companion.data.telemetry.ActiveTelemetryProvider
 import com.r5companion.data.telemetry.MockTelemetryProvider
 import com.r5companion.data.telemetry.VehicleInfoProviderImpl
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
+import com.r5companion.data.trip.TripAutoDetectionManager
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
@@ -27,6 +28,7 @@ import com.r5companion.domain.repository.CsvFileWriter
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
+import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.repository.VehicleInfoProvider
 import dagger.Binds
@@ -90,6 +92,12 @@ abstract class AppModule {
     @Binds
     @Singleton
     abstract fun bindVehicleInfoProvider(impl: VehicleInfoProviderImpl): VehicleInfoProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindTripAutoDetectionController(
+        impl: TripAutoDetectionManager,
+    ): TripAutoDetectionController
 
     companion object {
         @Provides

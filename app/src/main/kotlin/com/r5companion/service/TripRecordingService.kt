@@ -106,8 +106,22 @@ class TripRecordingService : Service() {
 
     private fun startRecording() {
         if (summary != null) return
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            stopSelf()
+            return
+        }
         createChannel()
-        startForeground(NOTIFICATION_ID, buildNotification("Enregistrement du trajet en cours"))
+        val foregroundStarted = runCatching {
+            startForeground(NOTIFICATION_ID, buildNotification("Enregistrement du trajet en cours"))
+        }.isSuccess
+        if (!foregroundStarted) {
+            stopSelf()
+            return
+        }
 
         scope.launch {
             val specs = settingsRepository.activeProfile()

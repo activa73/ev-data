@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import com.r5companion.data.worker.ChargeDetectionWorker
 import com.r5companion.data.worker.R5WorkerFactory
 import com.r5companion.data.worker.SyncWorker
+import com.r5companion.data.worker.TripAutoDetectionWorker
 import dagger.hilt.android.HiltAndroidApp
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -38,6 +39,16 @@ class R5CompanionApp : Application(), Configuration.Provider {
             "charge_detection",
             ExistingPeriodicWorkPolicy.KEEP,
             chargeDetection,
+        )
+
+        val tripAutoDetection = PeriodicWorkRequestBuilder<TripAutoDetectionWorker>(
+            15,
+            TimeUnit.MINUTES,
+        ).build()
+        workManager.enqueueUniquePeriodicWork(
+            "trip_auto_detection",
+            ExistingPeriodicWorkPolicy.KEEP,
+            tripAutoDetection,
         )
 
         val sync = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)

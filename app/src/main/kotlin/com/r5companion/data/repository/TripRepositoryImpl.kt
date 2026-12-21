@@ -59,6 +59,15 @@ class TripRepositoryImpl @Inject constructor(
             )
         }
 
+    override suspend fun findActiveTrip(): Trip? =
+        tripDao.findActive()?.let { entity ->
+            Trip(
+                summary = entity.toSummary(),
+                metrics = entity.toMetrics(),
+                points = pointDao.findByTripId(entity.id).map { it.toDomain() },
+            )
+        }
+
     override suspend fun markSynced(id: String) {
         tripDao.markSynced(id)
     }

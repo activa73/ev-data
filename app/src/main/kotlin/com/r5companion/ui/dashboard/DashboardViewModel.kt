@@ -6,6 +6,7 @@ import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
+import com.r5companion.domain.repository.TripAutoDetectionController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +23,14 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     telemetryRepository: TelemetryRepository,
     settingsRepository: SettingsRepository,
+    tripAutoDetectionController: TripAutoDetectionController,
 ) : ViewModel() {
 
     val uiState: StateFlow<DashboardUiState> = combine(
         telemetryRepository.observeSnapshot(),
         settingsRepository.settings,
     ) { telemetry, settings ->
+        runCatching { tripAutoDetectionController.evaluate(telemetry) }
         DashboardUiState(telemetry = telemetry, profile = settings.activeProfile)
     }.stateIn(
         scope = viewModelScope,

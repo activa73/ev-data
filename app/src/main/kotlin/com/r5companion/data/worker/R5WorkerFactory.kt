@@ -9,6 +9,7 @@ import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
+import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.usecase.ComputeChargeCostUseCase
 import javax.inject.Inject
 
@@ -20,6 +21,7 @@ class R5WorkerFactory @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val costUseCase: ComputeChargeCostUseCase,
+    private val autoDetectionController: TripAutoDetectionController,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -40,6 +42,9 @@ class R5WorkerFactory @Inject constructor(
                 chargingPlaceRepository,
                 costUseCase,
             )
+
+        TripAutoDetectionWorker::class.java.name ->
+            TripAutoDetectionWorker(appContext, workerParameters, autoDetectionController)
 
         else -> null
     }

@@ -25,6 +25,9 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE isSynced = 0 ORDER BY startTime ASC")
     suspend fun findUnsynced(): List<TripEntity>
 
+    @Query("SELECT * FROM trips WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
+    suspend fun findActive(): TripEntity?
+
     @Query("UPDATE trips SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
 
