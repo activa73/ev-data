@@ -19,4 +19,17 @@ class ChargeRepositoryImpl @Inject constructor(
     override suspend fun insertCharge(charge: Charge) {
         chargeDao.insert(charge.toEntity())
     }
+
+    override suspend fun updateCharge(charge: Charge) {
+        chargeDao.update(charge.toEntity())
+    }
+
+    override suspend fun findActive(): Charge? = chargeDao.findActive()?.toDomain()
+
+    override suspend fun unsyncedCharges(): List<Charge> =
+        chargeDao.findUnsynced().map { it.toDomain() }
+
+    override suspend fun markSynced(id: String) {
+        chargeDao.markSynced(id)
+    }
 }

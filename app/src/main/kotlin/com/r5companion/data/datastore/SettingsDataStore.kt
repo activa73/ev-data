@@ -3,9 +3,11 @@ package com.r5companion.data.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -31,6 +33,13 @@ class SettingsDataStore(private val context: Context) {
                 TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.MOCK.name)
             }.getOrDefault(TelemetrySource.MOCK),
             bluetoothMacAddress = prefs[BLUETOOTH_MAC],
+            defaultChargeLocation = runCatching {
+                ChargeLocation.valueOf(prefs[CHARGE_LOCATION] ?: ChargeLocation.EXTERIEUR.name)
+            }.getOrDefault(ChargeLocation.EXTERIEUR),
+            homeLatitude = prefs[HOME_LAT],
+            homeLongitude = prefs[HOME_LON],
+            workLatitude = prefs[WORK_LAT],
+            workLongitude = prefs[WORK_LON],
         )
     }
 
@@ -50,5 +59,10 @@ class SettingsDataStore(private val context: Context) {
         val PROFILE_JSON = stringPreferencesKey("profile_json")
         val TELEMETRY_SOURCE = stringPreferencesKey("telemetry_source")
         val BLUETOOTH_MAC = stringPreferencesKey("bluetooth_mac")
+        val CHARGE_LOCATION = stringPreferencesKey("charge_location")
+        val HOME_LAT = doublePreferencesKey("home_lat")
+        val HOME_LON = doublePreferencesKey("home_lon")
+        val WORK_LAT = doublePreferencesKey("work_lat")
+        val WORK_LON = doublePreferencesKey("work_lon")
     }
 }

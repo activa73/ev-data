@@ -1,0 +1,125 @@
+package com.r5companion.ui.stats
+
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.r5companion.domain.usecase.Period
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun StatsScreen(
+    onBack: () -> Unit,
+    viewModel: StatsViewModel = hiltViewModel(),
+) {
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.exportEvent.collect { files ->
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                File(files.tripsPath),
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "text/csv")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching { context.startActivity(Intent.createChooser(intent, "Exporter les trajets")) }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Statistiques & bilans") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Retour") } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Period.entries.forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { viewModel.selectPeriod(period) },
+                        label = { Text(period.label()) },
+                    )
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Trajets : ${summary.tripCount}", style = MaterialTheme.typography.titleMedium)
+                    Text("Distance : %.1f km".format(summary.distanceKm))
+                    Text("Durée de conduite : %d s".format(summary.durationSec))
+                    Text(
+                        "Conso moyenne : " + (summary.consumptionKwh100Km
+                            ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
+                    )
+                    Text("Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh))
+                    Text("Énergie rechargée : %.1f kWh".format(summary.chargedKwh))
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Électrique vs thermique", style = MaterialTheme.typography.titleMedium)
+                    Text("Coût électricité : %.2f €".format(summary.electricityCostEur))
+                    Text("Coût essence équivalent : %.2f €".format(summary.thermalCostEur))
+                    Text("Économie nette : %.2f €".format(summary.savingsEur))
+                }
+            }
+
+            Button(onClick = { viewModel.exportCsv() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Exporter les CSV (trajets + recharges)")
+            }
+        }
+    }
+}
+
+private fun Period.label() = when (this) {
+    Period.SEMAINE -> "Semaine"
+    Period.MOIS -> "Mois"
+    Period.ANNEE -> "Année"
+    Period.TOUT -> "Tout"
+}

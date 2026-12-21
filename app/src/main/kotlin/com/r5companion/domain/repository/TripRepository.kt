@@ -10,4 +10,6 @@ interface TripRepository {
     suspend fun insertPoint(tripId: String, point: TripPoint)
     suspend fun updateTrip(trip: Trip)
     suspend fun findTrip(id: String): Trip?
+    suspend fun unsyncedTrips(): List<Trip>
+    suspend fun markSynced(id: String)
 }

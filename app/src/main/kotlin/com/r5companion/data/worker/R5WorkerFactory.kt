@@ -1,0 +1,43 @@
+package com.r5companion.data.worker
+
+import android.content.Context
+import androidx.work.ListenableWorker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import com.r5companion.domain.repository.ChargeRepository
+import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.repository.SyncRepository
+import com.r5companion.domain.repository.TelemetryRepository
+import com.r5companion.domain.usecase.ComputeChargeCostUseCase
+import javax.inject.Inject
+
+/** Factory explicite : évite l'annotation assistée tout en gardant l'injection Hilt. */
+class R5WorkerFactory @Inject constructor(
+    private val syncRepository: SyncRepository,
+    private val telemetryRepository: TelemetryRepository,
+    private val settingsRepository: SettingsRepository,
+    private val chargeRepository: ChargeRepository,
+    private val costUseCase: ComputeChargeCostUseCase,
+) : WorkerFactory() {
+
+    override fun createWorker(
+        appContext: Context,
+        workerClassName: String,
+        workerParameters: WorkerParameters,
+    ): ListenableWorker? = when (workerClassName) {
+        SyncWorker::class.java.name ->
+            SyncWorker(appContext, workerParameters, syncRepository)
+
+        ChargeDetectionWorker::class.java.name ->
+            ChargeDetectionWorker(
+                appContext,
+                workerParameters,
+                telemetryRepository,
+                settingsRepository,
+                chargeRepository,
+                costUseCase,
+            )
+
+        else -> null
+    }
+}

@@ -22,6 +22,12 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): TripEntity?
 
+    @Query("SELECT * FROM trips WHERE isSynced = 0 ORDER BY startTime ASC")
+    suspend fun findUnsynced(): List<TripEntity>
+
+    @Query("UPDATE trips SET isSynced = 1 WHERE id = :id")
+    suspend fun markSynced(id: String)
+
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: String)
 }

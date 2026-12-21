@@ -1,7 +1,56 @@
 package com.r5companion
 
 import android.app.Application
+import androidx.work.Configuration
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.r5companion.data.worker.ChargeDetectionWorker
+import com.r5companion.data.worker.R5WorkerFactory
+import com.r5companion.data.worker.SyncWorker
 import dagger.hilt.android.HiltAndroidApp
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
 @HiltAndroidApp
-class R5CompanionApp : Application()
+class R5CompanionApp : Application(), Configuration.Provider {
+
+    @Inject lateinit var workerFactory: R5WorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
+    override fun onCreate() {
+        super.onCreate()
+        scheduleWorkers()
+    }
+
+    private fun scheduleWorkers() {
+        val workManager = WorkManager.getInstance(this)
+
+        val chargeDetection = PeriodicWorkRequestBuilder<ChargeDetectionWorker>(
+            15,
+            TimeUnit.MINUTES,
+        ).build()
+        workManager.enqueueUniquePeriodicWork(
+            "charge_detection",
+            ExistingPeriodicWorkPolicy.KEEP,
+            chargeDetection,
+        )
+
+        val sync = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build(),
+            )
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            "supabase_sync",
+            ExistingPeriodicWorkPolicy.KEEP,
+            sync,
+        )
+    }
+}

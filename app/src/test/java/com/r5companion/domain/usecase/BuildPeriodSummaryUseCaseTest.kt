@@ -1,0 +1,85 @@
+package com.r5companion.domain.usecase
+
+import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.Trip
+import com.r5companion.domain.model.TripMetrics
+import com.r5companion.domain.model.TripSummary
+import com.r5companion.domain.model.UserSettings
+import com.r5companion.domain.model.VehicleProfilePreset
+import com.r5companion.domain.model.VehicleSpecs
+import kotlinx.datetime.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class BuildPeriodSummaryUseCaseTest {
+
+    private val useCase = BuildPeriodSummaryUseCase()
+    private val now = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+
+    private val settings = UserSettings(
+        activeProfile = VehicleSpecs(
+            id = "test",
+            name = "Test",
+            preset = VehicleProfilePreset.CUSTOM,
+            batteryCapacityKwh = 52.0,
+            massKg = 1500.0,
+            frontalAreaDrag = 0.68,
+            rollingResistance = 0.011,
+            maxTractionPowerKw = 110.0,
+            maxRegenPowerKw = -65.0,
+        ),
+        thermalConsumptionL100 = 6.0,
+        thermalFuelEurPerL = 1.80,
+    )
+
+    private fun trip(ageDays: Long, distanceKm: Double) = Trip(
+        summary = TripSummary(
+            id = "trip-$ageDays-$distanceKm",
+            vehicleProfileId = "test",
+            vehicleProfileName = "Test",
+            batteryCapacityKwh = 52.0,
+            startTime = Instant.fromEpochMilliseconds(
+                now.toEpochMilliseconds() - ageDays * 86_400_000L,
+            ),
+        ),
+        metrics = TripMetrics(distanceKm = distanceKm, energyConsumedKwh = distanceKm / 10.0),
+    )
+
+    @Test
+    fun `month filter excludes older trips`() {
+        val trips = listOf(trip(1, 100.0), trip(40, 500.0))
+
+        val summary = useCase(trips, emptyList(), Period.MOIS, settings, now)
+
+        assertEquals(1, summary.tripCount)
+        assertEquals(100.0, summary.distanceKm, 1e-9)
+        assertEquals(10.0, summary.consumptionKwh100Km ?: 0.0, 1e-9)
+    }
+
+    @Test
+    fun `thermal comparator computes net savings`() {
+        val charge = Charge(
+            id = "charge",
+            vehicleProfileId = "test",
+            vehicleProfileName = "Test",
+            batteryCapacityKwh = 52.0,
+            startTime = now,
+            energyAddedKwh = 10.0,
+            costEur = 2.0,
+        )
+
+        val summary = useCase(listOf(trip(1, 100.0)), listOf(charge), Period.MOIS, settings, now)
+
+        assertEquals(10.8, summary.thermalCostEur, 1e-9)
+        assertEquals(2.0, summary.electricityCostEur, 1e-9)
+        assertEquals(8.8, summary.savingsEur, 1e-9)
+    }
+
+    @Test
+    fun `all period includes old trips`() {
+        val summary = useCase(listOf(trip(400, 50.0)), emptyList(), Period.TOUT, settings, now)
+
+        assertEquals(1, summary.tripCount)
+        assertEquals(50.0, summary.distanceKm, 1e-9)
+    }
+}

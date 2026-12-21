@@ -49,4 +49,17 @@ class TripRepositoryImpl @Inject constructor(
                 points = pointDao.findByTripId(entity.id).map { it.toDomain() },
             )
         }
+
+    override suspend fun unsyncedTrips(): List<Trip> =
+        tripDao.findUnsynced().map { entity ->
+            Trip(
+                summary = entity.toSummary(),
+                metrics = entity.toMetrics(),
+                points = pointDao.findByTripId(entity.id).map { it.toDomain() },
+            )
+        }
+
+    override suspend fun markSynced(id: String) {
+        tripDao.markSynced(id)
+    }
 }

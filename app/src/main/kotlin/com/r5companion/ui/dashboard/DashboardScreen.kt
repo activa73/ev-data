@@ -37,6 +37,8 @@ import com.r5companion.service.TripRecordingService
 @Composable
 fun DashboardScreen(
     onOpenTrips: () -> Unit,
+    onOpenCharges: () -> Unit,
+    onOpenStats: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +74,12 @@ fun DashboardScreen(
 
             Button(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
                 Text("Journal des trajets")
+            }
+            Button(onClick = onOpenCharges, modifier = Modifier.fillMaxWidth()) {
+                Text("Recharges")
+            }
+            Button(onClick = onOpenStats, modifier = Modifier.fillMaxWidth()) {
+                Text("Statistiques & bilans")
             }
             Button(
                 onClick = {

@@ -3,19 +3,23 @@ package com.r5companion.core.di
 import android.content.Context
 import androidx.room.Room
 import com.r5companion.data.datastore.SettingsDataStore
+import com.r5companion.data.export.AndroidCsvFileWriter
 import com.r5companion.data.local.dao.ChargeDao
 import com.r5companion.data.local.dao.TripDao
 import com.r5companion.data.local.dao.TripPointDao
 import com.r5companion.data.local.db.AppDatabase
 import com.r5companion.data.repository.ChargeRepositoryImpl
 import com.r5companion.data.repository.SettingsRepositoryImpl
+import com.r5companion.data.repository.SyncRepositoryImpl
 import com.r5companion.data.repository.TelemetryRepositoryImpl
 import com.r5companion.data.repository.TripRepositoryImpl
 import com.r5companion.data.telemetry.ActiveTelemetryProvider
 import com.r5companion.data.telemetry.MockTelemetryProvider
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
+import com.r5companion.domain.repository.CsvFileWriter
 import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripRepository
 import dagger.Binds
@@ -56,6 +60,14 @@ abstract class AppModule {
     @Binds
     @Singleton
     abstract fun bindChargeRepository(impl: ChargeRepositoryImpl): ChargeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncRepository(impl: SyncRepositoryImpl): SyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCsvFileWriter(impl: AndroidCsvFileWriter): CsvFileWriter
 
     companion object {
         @Provides

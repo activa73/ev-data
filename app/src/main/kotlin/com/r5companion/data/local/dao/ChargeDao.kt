@@ -18,4 +18,13 @@ interface ChargeDao {
 
     @Query("SELECT * FROM charges ORDER BY startTime DESC")
     fun observeAll(): Flow<List<ChargeEntity>>
+
+    @Query("SELECT * FROM charges WHERE endTime IS NULL LIMIT 1")
+    suspend fun findActive(): ChargeEntity?
+
+    @Query("SELECT * FROM charges WHERE isSynced = 0 ORDER BY startTime ASC")
+    suspend fun findUnsynced(): List<ChargeEntity>
+
+    @Query("UPDATE charges SET isSynced = 1 WHERE id = :id")
+    suspend fun markSynced(id: String)
 }
