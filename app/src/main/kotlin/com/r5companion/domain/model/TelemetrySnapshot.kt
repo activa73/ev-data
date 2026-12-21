@@ -1,0 +1,23 @@
+package com.r5companion.domain.model
+
+import kotlinx.datetime.Instant
+
+enum class TelemetrySource { MOCK, KAMEREON, MQTT }
+
+enum class ChargingStatus { IDLE, CHARGING, COMPLETE, UNKNOWN }
+
+enum class HvacStatus { OFF, ON, UNKNOWN }
+
+/** Toutes les propriétés véhicule sont nullables : Kamereon peut être incomplet. */
+data class TelemetrySnapshot(
+    val timestamp: Instant,
+    val batteryPct: Int? = null,
+    val rangeKm: Double? = null,
+    val odometerKm: Double? = null,
+    val chargingStatus: ChargingStatus = ChargingStatus.UNKNOWN,
+    val chargingPowerKw: Double? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val hvacStatus: HvacStatus = HvacStatus.UNKNOWN,
+    val source: TelemetrySource = TelemetrySource.MOCK,
+)

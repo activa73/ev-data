@@ -1,0 +1,66 @@
+package com.r5companion.data.telemetry
+
+import android.util.Log
+import com.r5companion.BuildConfig
+import com.r5companion.domain.model.TelemetrySnapshot
+import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Named
+import javax.inject.Singleton
+
+/**
+ * Arbitrage des sources :
+ * - en debug/test, BuildConfig.USE_MOCK_TELEMETRY=true force MOCK ;
+ * - sinon, UserSettings.telemetrySource pilote le provider actif.
+ * Les providers non encore implémentés replient proprement sur Mock.
+ */
+@Singleton
+class ActiveTelemetryProvider @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    @Named("mock") private val mockProvider: TelemetryProvider,
+) : TelemetryProvider {
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observeTelemetry(): Flow<TelemetrySnapshot> =
+        settingsRepository.settings
+            .map { it.telemetrySource }
+            .distinctUntilChanged()
+            .flatMapLatest { source -> resolve(source) }
+
+    override suspend fun currentTelemetry(): TelemetrySnapshot {
+        val source = settingsRepository.settings.first().telemetrySource
+        val snapshot = mockProvider.currentTelemetry()
+        return when {
+            forceMock() -> snapshot.copy(source = TelemetrySource.MOCK)
+            source == TelemetrySource.MOCK -> snapshot.copy(source = TelemetrySource.MOCK)
+            else -> {
+                Log.w(TAG, "Source $source indisponible en étape 1, repli sur Mock")
+                snapshot.copy(source = TelemetrySource.MOCK)
+            }
+        }
+    }
+
+    private fun resolve(source: TelemetrySource): Flow<TelemetrySnapshot> = when {
+        forceMock() -> {
+            Log.d(TAG, "Mock forcé par BuildConfig.USE_MOCK_TELEMETRY (debug)")
+            mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
+        }
+        source == TelemetrySource.MOCK -> mockProvider.observeTelemetry()
+        else -> {
+            Log.w(TAG, "Source $source indisponible en étape 1, repli sur Mock")
+            mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
+        }
+    }
+
+    private fun forceMock(): Boolean = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
+
+    private companion object {
+        const val TAG = "ActiveTelemetry"
+    }
+}

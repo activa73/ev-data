@@ -1,0 +1,31 @@
+# AGENTS.md - Règles et Contexte du Projet
+
+## Contexte du projet
+Application Android native (**R5 Companion**) de suivi de télémétrie, trajets et recharges pour la gamme **Renault 5 E-Tech Electric** (et tout véhicule électrique compatible via profil configurable), avec synchronisation cloud Supabase et architecture extensible.
+Les spécifications fonctionnelles complètes se trouvent dans `CAHIER_DES_CHARGES.md`.
+
+## Stack Technique Imposée
+- **Langage** : Kotlin (100% Kotlin, pas de Java)
+- **UI** : Jetpack Compose + Material 3 (support thème clair/sombre)
+- **Architecture** : MVVM + Clean Architecture légère (`UI -> ViewModel -> Repository -> DataSources`)
+- **Injection de dépendances** : Hilt
+- **Base locale (Offline-First)** : Room (SQLite)
+- **Préférences** : Jetpack DataStore
+- **Synchro Cloud** : SDK officiel `supabase-kt` (Postgrest + Auth)
+- **Réseau** : Ktor Client + Kotlinx Serialization
+- **Cartographie** : MapLibre GL Native (sans clé API Google Maps payante)
+- **Graphiques** : Vico (Compose)
+- **Tâches de fond** : WorkManager + ForegroundService (GPS)
+
+## Commandes de vérification
+- Compiler le projet : `./gradlew assembleDebug`
+- Lancer les tests unitaires : `./gradlew testDebugUnitTest`
+
+## Règles de développement
+1. **Avancer étape par étape** : Ne jamais générer toute l'application d'un coup. Valider chaque module (Contrôleurs/Mock -> Base locale/GPS -> Synchro Supabase -> UI MapLibre/Stats -> API Renault réelle) en compilant avec `./gradlew assembleDebug`.
+2. **Abstraction `TelemetryProvider` & Mode Mock obligatoire** : Toujours découpler la source de données véhicule derrière une interface `TelemetryProvider`. Implémenter d'abord un `MockTelemetryProvider` activable par défaut (`USE_MOCK_TELEMETRY=true`) afin que l'application soit testable et compilable sans identifiants Renault réels.
+3. **Tolérance aux données manquantes** : L'API Renault (Kamereon) pouvant être lente, indisponible ou incomplète, toutes les propriétés de télémétrie doivent être nullables/gérées proprement sans jamais faire planter l'UI ni l'enregistrement GPS.
+4. **Sécurité** : Ne jamais coder en dur d'identifiants My Renault ou clés Supabase. Utiliser `local.properties` / `BuildConfig` pour les clés API et un stockage chiffré approprié (Android Keystore + `EncryptedSharedPreferences` ou équivalent sécurisé compatible avec la version de Jetpack Security retenue) pour les tokens utilisateur.
+5. **Offline-First** : Toute donnée GPS ou trajet doit d'abord être écrite dans Room avant d'être marquée `isSynced = false` pour envoi ultérieur vers Supabase.
+6. **Profil véhicule générique & paramétrable** : Ne **jamais** coder en dur une capacité de batterie (ex. `52.0`), une masse ou des bornes de puissance dans la logique métier. Toujours injecter un objet `VehicleSpecs` issu de `DataStore`, avec support de profils prédéfinis (ex. R5 40 kWh, R5 52 kWh, profil personnalisé).
+7. **Périmètre de sécurité** : L'application est dédiée à la lecture, la journalisation et l'analyse. Elle ne gère pas la régulation de charge critique du domicile (déléguée à la wallbox / TIC local).
