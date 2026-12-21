@@ -292,7 +292,7 @@ class TripRecordingService : Service() {
 
     private fun buildNotification(message: String) =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("R5 Companion")
+            .setContentTitle("R5 Connect")
             .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_dialog_map)
             .setOngoing(true)

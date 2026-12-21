@@ -60,7 +60,7 @@ fun DashboardScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("R5 Companion") }) },
+        topBar = { TopAppBar(title = { Text("R5 Connect") }) },
     ) { padding ->
         Column(
             modifier = Modifier
