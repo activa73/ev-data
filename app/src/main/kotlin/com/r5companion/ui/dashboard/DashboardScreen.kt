@@ -21,6 +21,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
@@ -47,18 +48,34 @@ fun DashboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val startRecordingNow: () -> Unit = {
+        val intent = Intent(context, TripRecordingService::class.java).apply {
+            action = TripRecordingService.ACTION_START
+        }
+        val started = runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
+        Toast.makeText(
+            context,
+            if (started) "Enregistrement du trajet démarré" else "Impossible de démarrer l'enregistrement",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
     val permissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
-        val locationOk = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        val notificationsOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            granted[Manifest.permission.POST_NOTIFICATIONS] == true
-        if (locationOk && notificationsOk) {
-            context.startForegroundService(
-                Intent(context, TripRecordingService::class.java).apply {
-                    action = TripRecordingService.ACTION_START
-                },
-            )
+        val locationOk = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        if (locationOk) {
+            startRecordingNow()
+        } else {
+            Toast.makeText(
+                context,
+                "Permission de localisation requise",
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -109,12 +126,20 @@ fun DashboardScreen(
             }
             Button(
                 onClick = {
-                    permissionsLauncher.launch(
-                        arrayOf(
+                    if (ContextCompat.checkSelfPermission(
+                            context,
                             Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        ),
-                    )
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        startRecordingNow()
+                    } else {
+                        permissionsLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ),
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -122,11 +147,15 @@ fun DashboardScreen(
             }
             Button(
                 onClick = {
-                    context.startService(
-                        Intent(context, TripRecordingService::class.java).apply {
-                            action = TripRecordingService.ACTION_STOP
-                        },
-                    )
+                    val intent = Intent(context, TripRecordingService::class.java).apply {
+                        action = TripRecordingService.ACTION_STOP
+                    }
+                    val stopped = runCatching { context.startService(intent) }.isSuccess
+                    Toast.makeText(
+                        context,
+                        if (stopped) "Arrêt de l'enregistrement demandé" else "Aucun enregistrement en cours",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
