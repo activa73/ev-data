@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,8 +22,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -40,6 +45,7 @@ fun StatsScreen(
     val weeklyStats by viewModel.weeklyStats.collectAsStateWithLifecycle()
     val monthlyStats by viewModel.monthlyStats.collectAsStateWithLifecycle()
     val yearlyStats by viewModel.yearlyStats.collectAsStateWithLifecycle()
+    val referenceDate by viewModel.referenceDate.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -84,6 +90,14 @@ fun StatsScreen(
                 }
             }
 
+            if (selectedPeriod != Period.TOUT) {
+                PeriodNavigator(
+                    label = periodNavigationLabel(selectedPeriod, referenceDate),
+                    onPrevious = viewModel::goToPreviousPeriod,
+                    onNext = viewModel::goToNextPeriod,
+                )
+            }
+
             when (selectedPeriod) {
                 Period.SEMAINE -> WeeklyStatsChart(stats = weeklyStats)
                 Period.MOIS -> MonthlyStatsChart(stats = monthlyStats)
@@ -123,6 +137,39 @@ fun StatsScreen(
             Button(onClick = { viewModel.exportCsv() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Exporter les CSV (trajets + recharges)")
             }
+        }
+    }
+}
+
+@Composable
+private fun PeriodNavigator(
+    label: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        TextButton(
+            onClick = onPrevious,
+            modifier = Modifier.semantics { contentDescription = "Période précédente" },
+        ) {
+            Text("‹", style = MaterialTheme.typography.titleLarge)
+        }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+        )
+        TextButton(
+            onClick = onNext,
+            modifier = Modifier.semantics { contentDescription = "Période suivante" },
+        ) {
+            Text("›", style = MaterialTheme.typography.titleLarge)
         }
     }
 }

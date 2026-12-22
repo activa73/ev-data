@@ -191,6 +191,32 @@ class BuildPeriodSummaryUseCaseTest {
     }
 
     @Test
+    fun `week summary is bounded between its first and next monday`() {
+        val reference = Instant.parse("2026-12-23T11:00:00Z")
+        val zone = ZoneId.of("Europe/Paris")
+        fun tripOn(id: String, instant: String) = Trip(
+            summary = TripSummary(
+                id = id,
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse(instant),
+            ),
+            metrics = TripMetrics(distanceKm = 10.0, energyConsumedKwh = 2.0),
+        )
+        val trips = listOf(
+            tripOn("previous-week", "2026-12-20T09:00:00Z"),
+            tripOn("selected-week", "2026-12-23T09:00:00Z"),
+            tripOn("next-week", "2026-12-28T09:00:00Z"),
+        )
+
+        val summary = useCase(trips, emptyList(), Period.SEMAINE, settings, reference, zone)
+
+        assertEquals(1, summary.tripCount)
+        assertEquals(10.0, summary.distanceKm, 1e-9)
+    }
+
+    @Test
     fun `all period includes old trips`() {
         val summary = useCase(listOf(trip(400, 50.0)), emptyList(), Period.TOUT, settings, now)
 

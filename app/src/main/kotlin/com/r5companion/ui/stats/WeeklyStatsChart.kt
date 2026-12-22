@@ -86,7 +86,7 @@ fun WeeklyStatsChart(
     modifier: Modifier = Modifier,
 ) {
     DailyStatsChart(
-        title = "Semaine en cours",
+        title = "Semaine",
         days = stats.days,
         dayLabels = listOf("L", "M", "M", "J", "V", "S", "D"),
         modifier = modifier,
@@ -107,7 +107,7 @@ fun MonthlyStatsChart(
         if (showLabel) dayOfMonth.toString() else ""
     }
     DailyStatsChart(
-        title = "Mois en cours",
+        title = "Mois",
         days = stats.days,
         dayLabels = dayLabels,
         modifier = modifier,
@@ -128,7 +128,7 @@ fun YearlyStatsChart(
         if (showLabel) weekNumber.toString() else ""
     }
     DailyStatsChart(
-        title = "Année en cours",
+        title = "Année",
         days = stats.weeks,
         dayLabels = weekLabels,
         modifier = modifier,

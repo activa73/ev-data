@@ -26,8 +26,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 @HiltViewModel
@@ -42,8 +45,13 @@ class StatsViewModel @Inject constructor(
     private val exportCsvUseCase: ExportCsvUseCase,
 ) : ViewModel() {
 
+    private val zone: ZoneId = ZoneId.systemDefault()
+
     private val _period = MutableStateFlow(Period.MOIS)
     val period: StateFlow<Period> = _period.asStateFlow()
+
+    private val _referenceDate = MutableStateFlow(LocalDate.now(zone))
+    val referenceDate: StateFlow<LocalDate> = _referenceDate.asStateFlow()
 
     private val _exportEvent = MutableSharedFlow<CsvFiles>()
     val exportEvent = _exportEvent.asSharedFlow()
@@ -53,8 +61,16 @@ class StatsViewModel @Inject constructor(
         chargeRepository.observeCharges(),
         settingsRepository.settings,
         _period,
-    ) { trips: List<Trip>, charges: List<Charge>, settings: UserSettings, period: Period ->
-        summaryUseCase(trips, charges, period, settings)
+        _referenceDate,
+    ) { trips: List<Trip>, charges: List<Charge>, settings: UserSettings, period: Period, date: LocalDate ->
+        summaryUseCase(
+            trips,
+            charges,
+            period,
+            settings,
+            now = date.toReferenceInstant(zone),
+            zone = zone,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -75,34 +91,52 @@ class StatsViewModel @Inject constructor(
     val weeklyStats: StateFlow<WeeklyStats> = combine(
         tripRepository.observeTrips(),
         chargeRepository.observeCharges(),
-    ) { trips: List<Trip>, charges: List<Charge> ->
-        weeklyStatsUseCase(trips, charges)
+        _referenceDate,
+    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
+        weeklyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = weeklyStatsUseCase(emptyList(), emptyList()),
+        initialValue = weeklyStatsUseCase(
+            emptyList(),
+            emptyList(),
+            _referenceDate.value.toReferenceInstant(zone),
+            zone,
+        ),
     )
 
     val monthlyStats: StateFlow<MonthlyStats> = combine(
         tripRepository.observeTrips(),
         chargeRepository.observeCharges(),
-    ) { trips: List<Trip>, charges: List<Charge> ->
-        monthlyStatsUseCase(trips, charges)
+        _referenceDate,
+    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
+        monthlyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = monthlyStatsUseCase(emptyList(), emptyList()),
+        initialValue = monthlyStatsUseCase(
+            emptyList(),
+            emptyList(),
+            _referenceDate.value.toReferenceInstant(zone),
+            zone,
+        ),
     )
 
     val yearlyStats: StateFlow<YearlyStats> = combine(
         tripRepository.observeTrips(),
         chargeRepository.observeCharges(),
-    ) { trips: List<Trip>, charges: List<Charge> ->
-        yearlyStatsUseCase(trips, charges)
+        _referenceDate,
+    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
+        yearlyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = yearlyStatsUseCase(emptyList(), emptyList()),
+        initialValue = yearlyStatsUseCase(
+            emptyList(),
+            emptyList(),
+            _referenceDate.value.toReferenceInstant(zone),
+            zone,
+        ),
     )
 
     val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
@@ -113,6 +147,16 @@ class StatsViewModel @Inject constructor(
 
     fun selectPeriod(period: Period) {
         _period.value = period
+    }
+
+    fun goToPreviousPeriod() = shiftReferenceDate(-1)
+
+    fun goToNextPeriod() = shiftReferenceDate(1)
+
+    private fun shiftReferenceDate(direction: Int) {
+        val period = _period.value
+        if (period == Period.TOUT) return
+        _referenceDate.update { date -> shiftReferenceDate(period, date, direction) }
     }
 
     fun exportCsv() {

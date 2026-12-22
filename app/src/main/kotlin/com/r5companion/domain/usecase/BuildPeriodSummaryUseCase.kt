@@ -34,24 +34,35 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         now: Instant = Clock.System.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): PeriodSummary {
-        val cutoff = when (period) {
+        val startDate: java.time.LocalDate? = when (period) {
             Period.SEMAINE -> currentWeekStartDate(now, zone)
-                .atStartOfDay(zone)
-                .toInstant()
-                .toEpochMilli()
             Period.MOIS -> currentMonthStartDate(now, zone)
-                .atStartOfDay(zone)
-                .toInstant()
-                .toEpochMilli()
             Period.ANNEE -> currentYearStartDate(now, zone)
-                .atStartOfDay(zone)
-                .toInstant()
-                .toEpochMilli()
-            Period.TOUT -> Long.MIN_VALUE
+            Period.TOUT -> null
         }
+        val endDate: java.time.LocalDate? = when (period) {
+            Period.SEMAINE -> startDate?.plusWeeks(1)
+            Period.MOIS -> startDate?.plusMonths(1)
+            Period.ANNEE -> startDate?.plusYears(1)
+            Period.TOUT -> null
+        }
+        val startMs = startDate
+            ?.atStartOfDay(zone)
+            ?.toInstant()
+            ?.toEpochMilli()
+        val endMs = endDate
+            ?.atStartOfDay(zone)
+            ?.toInstant()
+            ?.toEpochMilli()
 
-        val filteredTrips = trips.filter { it.summary.startTime.toEpochMilliseconds() >= cutoff }
-        val filteredCharges = charges.filter { it.startTime.toEpochMilliseconds() >= cutoff }
+        val filteredTrips = trips.filter { trip ->
+            val time = trip.summary.startTime.toEpochMilliseconds()
+            (startMs == null || time >= startMs) && (endMs == null || time < endMs)
+        }
+        val filteredCharges = charges.filter { charge ->
+            val time = charge.startTime.toEpochMilliseconds()
+            (startMs == null || time >= startMs) && (endMs == null || time < endMs)
+        }
 
         val distanceKm = filteredTrips.sumOf { it.metrics.distanceKm }
         val energyKwh = filteredTrips.sumOf { it.metrics.energyConsumedKwh }
