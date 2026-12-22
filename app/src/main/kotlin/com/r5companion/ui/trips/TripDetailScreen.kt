@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.r5companion.domain.model.Trip
 import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -127,34 +126,6 @@ fun TripDetailScreen(
                 onPointSelected = { selectedIndex = it },
             )
 
-            TripSummaryCard(currentTrip)
-        }
-    }
-}
-
-@Composable
-private fun TripSummaryCard(trip: Trip) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Résumé", style = MaterialTheme.typography.titleMedium)
-            Text("Distance : %.1f km".format(trip.metrics.distanceKm))
-            Text("Durée : %d s".format(trip.metrics.durationSec))
-            Text("Vitesse moy. : %.1f km/h".format(trip.metrics.avgSpeedKmh))
-            Text("Vitesse max : %.1f km/h".format(trip.metrics.maxSpeedKmh))
-            Text("Dénivelé + : %.0f m / - : %.0f m".format(
-                trip.metrics.elevationGainM, trip.metrics.elevationLossM,
-            ))
-            Text("Batterie : ${trip.summary.startBatteryPct ?: "—"} % → ${trip.summary.endBatteryPct ?: "—"} %")
-            Text("Énergie : %.2f kWh".format(trip.metrics.energyConsumedKwh))
-            Text(
-                "Conso : " + (trip.metrics.consumptionKwh100Km
-                    ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
-            )
-            Text("Coût : ${trip.metrics.estimatedCostEur?.let { "%.2f €".format(it) } ?: "—"}")
-            Text("Catégorie : ${trip.summary.category}")
         }
     }
 }
