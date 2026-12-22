@@ -147,9 +147,6 @@ private fun SummaryCard(
         InfoRow("Dernière mise à jour véhicule", formatInstant(details?.cockpitUpdatedAt))
         InfoRow("Dernière télémétrie", formatInstant(snapshot.timestamp))
         InfoRow("Dernière synchronisation complète", formatInstant(details?.syncedAt))
-        details?.fuelQuantity?.let { fuel ->
-            InfoRow("Quantité carburant", "%.1f".format(fuel))
-        }
     }
 }
 
