@@ -5,6 +5,7 @@ import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.UserSettings
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 
 enum class Period { SEMAINE, MOIS, ANNEE, TOUT }
@@ -31,9 +32,13 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         period: Period,
         settings: UserSettings,
         now: Instant = Clock.System.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ): PeriodSummary {
         val cutoff = when (period) {
-            Period.SEMAINE -> now.toEpochMilliseconds() - 7L * DAY_MS
+            Period.SEMAINE -> currentWeekStartDate(now, zone)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
             Period.MOIS -> now.toEpochMilliseconds() - 30L * DAY_MS
             Period.ANNEE -> now.toEpochMilliseconds() - 365L * DAY_MS
             Period.TOUT -> Long.MIN_VALUE

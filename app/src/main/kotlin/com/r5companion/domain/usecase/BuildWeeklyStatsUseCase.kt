@@ -1,0 +1,70 @@
+package com.r5companion.domain.usecase
+
+import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.Trip
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+import javax.inject.Inject
+
+data class DailyStats(
+    val date: LocalDate,
+    val tripCount: Int = 0,
+    val distanceKm: Double = 0.0,
+    val durationSec: Long = 0L,
+    val energyConsumedKwh: Double = 0.0,
+    val consumptionKwh100Km: Double? = null,
+    val chargedKwh: Double = 0.0,
+)
+
+data class WeeklyStats(
+    val days: List<DailyStats>,
+)
+
+/** Statistiques détaillées par jour de la semaine en cours (lundi → dimanche). */
+class BuildWeeklyStatsUseCase @Inject constructor() {
+
+    operator fun invoke(
+        trips: List<Trip>,
+        charges: List<Charge>,
+        now: Instant = Clock.System.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): WeeklyStats {
+        val monday = currentWeekStartDate(now, zone)
+        val dates = (0L..6L).map { monday.plusDays(it) }
+        val tripsByDate = trips.groupBy { localDate(it.summary.startTime, zone) }
+        val chargesByDate = charges.groupBy { localDate(it.startTime, zone) }
+
+        val days = dates.map { date ->
+            val dayTrips = tripsByDate[date].orEmpty()
+            val dayCharges = chargesByDate[date].orEmpty()
+            val distanceKm = dayTrips.sumOf { it.metrics.distanceKm }
+            val energyKwh = dayTrips.sumOf { it.metrics.energyConsumedKwh }
+            DailyStats(
+                date = date,
+                tripCount = dayTrips.size,
+                distanceKm = distanceKm,
+                durationSec = dayTrips.sumOf { it.metrics.durationSec },
+                energyConsumedKwh = energyKwh,
+                consumptionKwh100Km = if (distanceKm > 0.0) {
+                    energyKwh / distanceKm * 100.0
+                } else {
+                    null
+                },
+                chargedKwh = dayCharges.sumOf { it.energyAddedKwh ?: 0.0 },
+            )
+        }
+        return WeeklyStats(days = days)
+    }
+}
+
+internal fun currentWeekStartDate(now: Instant, zone: ZoneId): LocalDate {
+    val today = localDate(now, zone)
+    return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+}
+
+internal fun localDate(instant: Instant, zone: ZoneId): LocalDate =
+    java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zone).toLocalDate()

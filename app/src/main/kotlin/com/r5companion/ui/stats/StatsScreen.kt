@@ -37,6 +37,7 @@ fun StatsScreen(
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val weeklyStats by viewModel.weeklyStats.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -79,6 +80,10 @@ fun StatsScreen(
                         label = { Text(period.label()) },
                     )
                 }
+            }
+
+            if (selectedPeriod == Period.SEMAINE) {
+                WeeklyStatsChart(stats = weeklyStats)
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {

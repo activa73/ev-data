@@ -10,6 +10,7 @@ import com.r5companion.domain.model.VehicleSpecs
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.ZoneId
 
 class BuildPeriodSummaryUseCaseTest {
 
@@ -73,6 +74,44 @@ class BuildPeriodSummaryUseCaseTest {
         assertEquals(10.8, summary.thermalCostEur, 1e-9)
         assertEquals(2.0, summary.electricityCostEur, 1e-9)
         assertEquals(8.8, summary.savingsEur, 1e-9)
+    }
+
+    @Test
+    fun `week summary starts on monday of current week`() {
+        val now = Instant.parse("2026-12-23T11:00:00Z")
+        val zone = ZoneId.of("Europe/Paris")
+        val monday = Trip(
+            summary = TripSummary(
+                id = "monday",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse("2026-12-21T09:00:00Z"),
+            ),
+            metrics = TripMetrics(distanceKm = 10.0, energyConsumedKwh = 2.0),
+        )
+        val previousSunday = Trip(
+            summary = TripSummary(
+                id = "sunday",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse("2026-12-20T09:00:00Z"),
+            ),
+            metrics = TripMetrics(distanceKm = 100.0, energyConsumedKwh = 15.0),
+        )
+
+        val summary = useCase(
+            listOf(monday, previousSunday),
+            emptyList(),
+            Period.SEMAINE,
+            settings,
+            now,
+            zone,
+        )
+
+        assertEquals(1, summary.tripCount)
+        assertEquals(10.0, summary.distanceKm, 1e-9)
     }
 
     @Test

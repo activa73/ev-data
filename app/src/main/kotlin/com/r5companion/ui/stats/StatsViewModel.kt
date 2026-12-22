@@ -9,9 +9,11 @@ import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.BuildPeriodSummaryUseCase
+import com.r5companion.domain.usecase.BuildWeeklyStatsUseCase
 import com.r5companion.domain.usecase.CsvFiles
 import com.r5companion.domain.usecase.ExportCsvUseCase
 import com.r5companion.domain.usecase.Period
+import com.r5companion.domain.usecase.WeeklyStats
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +32,7 @@ class StatsViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     settingsRepository: SettingsRepository,
     private val summaryUseCase: BuildPeriodSummaryUseCase,
+    private val weeklyStatsUseCase: BuildWeeklyStatsUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
 ) : ViewModel() {
 
@@ -61,6 +64,17 @@ class StatsViewModel @Inject constructor(
             thermalCostEur = 0.0,
             savingsEur = 0.0,
         ),
+    )
+
+    val weeklyStats: StateFlow<WeeklyStats> = combine(
+        tripRepository.observeTrips(),
+        chargeRepository.observeCharges(),
+    ) { trips: List<Trip>, charges: List<Charge> ->
+        weeklyStatsUseCase(trips, charges)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = weeklyStatsUseCase(emptyList(), emptyList()),
     )
 
     val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
