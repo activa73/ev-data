@@ -110,7 +110,6 @@ private fun TripRow(
                     text = trip.summary.startTime.toString().take(16).replace('T', ' '),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(text = "Profil : ${trip.summary.vehicleProfileName}")
                 Text(text = "Distance : %.1f km".format(trip.metrics.distanceKm))
                 Text(text = "Durée : %d s".format(trip.metrics.durationSec))
                 Text(

@@ -124,7 +124,6 @@ private fun TripSummaryCard(trip: Trip) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("Résumé", style = MaterialTheme.typography.titleMedium)
-            Text("Profil : ${trip.summary.vehicleProfileName}")
             Text("Distance : %.1f km".format(trip.metrics.distanceKm))
             Text("Durée : %d s".format(trip.metrics.durationSec))
             Text("Vitesse moy. : %.1f km/h".format(trip.metrics.avgSpeedKmh))
