@@ -1,5 +1,10 @@
 package com.r5companion.ui.trips
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -8,12 +13,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.unit.dp
 import com.r5companion.domain.model.TripPoint
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -32,7 +40,7 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import kotlin.math.cos
 
-private const val STYLE_URL = "https://demotiles.maplibre.org/style.json"
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val SOURCE_ID = "r5-route-source"
 private const val LAYER_ID = "r5-route-layer"
 
@@ -109,29 +117,41 @@ fun RouteMap(
         }
     }
 
-    AndroidView(
-        modifier = modifier,
-        factory = {
-            mapView.apply {
-                getMapAsync { map ->
-                    mapInstance = map
-                    map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
-                        loadedStyle = style
-                        renderRoute(style, currentPoints, mode)
-                        map.addOnMapClickListener { latLng ->
-                            val index = nearestPointIndex(currentPoints, latLng)
-                            if (index >= 0) {
-                                currentOnSelected(index)
-                                true
-                            } else {
-                                false
+    Box(modifier = modifier) {
+        AndroidView(
+            modifier = Modifier.matchParentSize(),
+            factory = {
+                mapView.apply {
+                    getMapAsync { map ->
+                        mapInstance = map
+                        map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
+                            loadedStyle = style
+                            renderRoute(style, currentPoints, mode)
+                            map.addOnMapClickListener { latLng ->
+                                val index = nearestPointIndex(currentPoints, latLng)
+                                if (index >= 0) {
+                                    currentOnSelected(index)
+                                    true
+                                } else {
+                                    false
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-    )
+            },
+        )
+        Text(
+            text = "© OpenStreetMap contributors",
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(4.dp)
+                .background(Color.White.copy(alpha = 0.7f))
+                .padding(horizontal = 3.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.Black,
+        )
+    }
 }
 
 private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
