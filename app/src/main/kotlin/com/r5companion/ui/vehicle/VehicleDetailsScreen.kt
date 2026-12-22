@@ -205,6 +205,7 @@ private fun VcdCard(identity: VehicleIdentityTelemetry) {
         InfoRow("Réducteur (VCD)", vcd.reducerToken)
         InfoRow("Conduite (VCD)", vcd.steeringToken)
         InfoRow("Transmission (VCD)", vcd.drivetrainToken)
+        InfoRow("Millésime (VCD)", vcd.modelYearToken)
         InfoRow("Code modèle", identity.modelCode)
         InfoRow("Batterie", identity.battery)
         InfoRow("Code VCD brut", vcd.raw)

@@ -8,7 +8,7 @@ class RenaultVcdTest {
 
     @Test
     fun `decodes real 52 kwh vcd tokens`() {
-        val raw = "PAVEH/X1316/HTB/EA3/A1/ELECX/LHDG/TEMP/2WDRV/1EVGB/" +
+        val raw = "PAVEH/X1316/HTB/EA3/A1/ELECX/LHDG/TEMP/2WDRV/1EVGB/MY26/" +
             "52K0B/BTGAE/VEC033/R5E1VE"
 
         val vcd = RenaultVcd.parse(raw)
@@ -19,6 +19,12 @@ class RenaultVcdTest {
         assertEquals("1EVGB", vcd?.reducerToken)
         assertEquals("LHDG", vcd?.steeringToken)
         assertEquals("2WDRV", vcd?.drivetrainToken)
+        assertEquals("MY26", vcd?.modelYearToken)
+    }
+
+    @Test
+    fun `decodes model year suffix variant`() {
+        assertEquals("MY26B", RenaultVcd.parse("PAVEH/X1316/MY26B/52K0B")?.modelYearToken)
     }
 
     @Test

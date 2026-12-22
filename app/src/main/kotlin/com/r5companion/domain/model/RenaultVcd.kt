@@ -10,6 +10,7 @@ data class RenaultVcdInfo(
     val reducerToken: String? = null,
     val steeringToken: String? = null,
     val drivetrainToken: String? = null,
+    val modelYearToken: String? = null,
 )
 
 object RenaultVcd {
@@ -20,6 +21,7 @@ object RenaultVcd {
     private val ENERGY_TOKENS = setOf("ELEC", "ELECX", "PHEV")
     private val STEERING_TOKENS = setOf("LHDG", "RHDG")
     private val DRIVETRAIN_TOKENS = setOf("2WDRV", "4WDRV")
+    private val MODEL_YEAR_REGEX = Regex("^MY\\d{2}[A-Z]?$")
 
     fun parse(raw: String?): RenaultVcdInfo? {
         val cleaned = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -36,6 +38,7 @@ object RenaultVcd {
             reducerToken = tokens.firstOrNull { it.endsWith("EVGB") },
             steeringToken = tokens.firstOrNull { it in STEERING_TOKENS },
             drivetrainToken = tokens.firstOrNull { it in DRIVETRAIN_TOKENS },
+            modelYearToken = tokens.firstOrNull { MODEL_YEAR_REGEX.matches(it) },
         )
     }
 

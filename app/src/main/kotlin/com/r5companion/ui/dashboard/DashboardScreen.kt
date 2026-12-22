@@ -37,6 +37,7 @@ import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleSpecs
+import kotlin.math.roundToInt
 import com.r5companion.service.TripRecordingService
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,11 +187,13 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             val identity = telemetry?.details?.identity
             val vcd = RenaultVcd.parse(identity?.vcd)
             val realTitle = if (telemetry?.source == TelemetrySource.KAMEREON && identity != null) {
+                val horsepower = profile?.maxTractionPowerKw
+                    ?.let { (it * 1.35962).roundToInt().toString() + " ch" }
                 listOfNotNull(
                     identity.model?.takeIf { it.isNotBlank() } ?: identity.brand,
-                    vcd?.batteryCapacityKwh?.let { capacity ->
-                        "%.0f kWh · VCD %s".format(capacity, vcd.batteryToken ?: "?")
-                    },
+                    horsepower,
+                    vcd?.batteryCapacityKwh?.let { "%.0f kWh".format(it) },
+                    vcd?.modelYearToken,
                 ).joinToString(" · ")
             } else {
                 null
