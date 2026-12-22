@@ -1,0 +1,21 @@
+package com.r5companion.ui.trips
+
+import kotlinx.datetime.Instant
+import java.time.Instant as JavaInstant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Formate le début d'un trajet en français, ex. « lundi 1er décembre 10h35 ». */
+fun formatTripStartDateTime(
+    instant: Instant,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.FRENCH,
+): String {
+    val dateTime = JavaInstant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(zoneId)
+    val dayOfWeek = dateTime.dayOfWeek.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
+    val month = dateTime.month.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
+    val day = if (dateTime.dayOfMonth == 1) "1er" else dateTime.dayOfMonth.toString()
+    val minute = dateTime.minute.toString().padStart(2, '0')
+    return "$dayOfWeek $day $month ${dateTime.hour}h$minute"
+}

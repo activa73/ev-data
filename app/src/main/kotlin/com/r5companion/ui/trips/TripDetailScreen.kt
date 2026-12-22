@@ -68,6 +68,11 @@ fun TripDetailScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                text = formatTripStartDateTime(currentTrip.summary.startTime),
+                style = MaterialTheme.typography.titleMedium,
+            )
+
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MapMode.entries.forEach { candidate ->
                     FilterChip(
