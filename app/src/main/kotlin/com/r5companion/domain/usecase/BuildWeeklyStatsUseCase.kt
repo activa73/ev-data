@@ -24,6 +24,10 @@ data class WeeklyStats(
     val days: List<DailyStats>,
 )
 
+data class MonthlyStats(
+    val days: List<DailyStats>,
+)
+
 /** Statistiques détaillées par jour de la semaine en cours (lundi → dimanche). */
 class BuildWeeklyStatsUseCase @Inject constructor() {
 
@@ -35,29 +39,37 @@ class BuildWeeklyStatsUseCase @Inject constructor() {
     ): WeeklyStats {
         val monday = currentWeekStartDate(now, zone)
         val dates = (0L..6L).map { monday.plusDays(it) }
-        val tripsByDate = trips.groupBy { localDate(it.summary.startTime, zone) }
-        val chargesByDate = charges.groupBy { localDate(it.startTime, zone) }
+        return WeeklyStats(days = buildDailyStats(dates, trips, charges, zone))
+    }
+}
 
-        val days = dates.map { date ->
-            val dayTrips = tripsByDate[date].orEmpty()
-            val dayCharges = chargesByDate[date].orEmpty()
-            val distanceKm = dayTrips.sumOf { it.metrics.distanceKm }
-            val energyKwh = dayTrips.sumOf { it.metrics.energyConsumedKwh }
-            DailyStats(
-                date = date,
-                tripCount = dayTrips.size,
-                distanceKm = distanceKm,
-                durationSec = dayTrips.sumOf { it.metrics.durationSec },
-                energyConsumedKwh = energyKwh,
-                consumptionKwh100Km = if (distanceKm > 0.0) {
-                    energyKwh / distanceKm * 100.0
-                } else {
-                    null
-                },
-                chargedKwh = dayCharges.sumOf { it.energyAddedKwh ?: 0.0 },
-            )
-        }
-        return WeeklyStats(days = days)
+internal fun buildDailyStats(
+    dates: List<LocalDate>,
+    trips: List<Trip>,
+    charges: List<Charge>,
+    zone: ZoneId,
+): List<DailyStats> {
+    val tripsByDate = trips.groupBy { localDate(it.summary.startTime, zone) }
+    val chargesByDate = charges.groupBy { localDate(it.startTime, zone) }
+
+    return dates.map { date ->
+        val dayTrips = tripsByDate[date].orEmpty()
+        val dayCharges = chargesByDate[date].orEmpty()
+        val distanceKm = dayTrips.sumOf { it.metrics.distanceKm }
+        val energyKwh = dayTrips.sumOf { it.metrics.energyConsumedKwh }
+        DailyStats(
+            date = date,
+            tripCount = dayTrips.size,
+            distanceKm = distanceKm,
+            durationSec = dayTrips.sumOf { it.metrics.durationSec },
+            energyConsumedKwh = energyKwh,
+            consumptionKwh100Km = if (distanceKm > 0.0) {
+                energyKwh / distanceKm * 100.0
+            } else {
+                null
+            },
+            chargedKwh = dayCharges.sumOf { it.energyAddedKwh ?: 0.0 },
+        )
     }
 }
 

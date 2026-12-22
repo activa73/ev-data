@@ -39,7 +39,10 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
                 .atStartOfDay(zone)
                 .toInstant()
                 .toEpochMilli()
-            Period.MOIS -> now.toEpochMilliseconds() - 30L * DAY_MS
+            Period.MOIS -> currentMonthStartDate(now, zone)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
             Period.ANNEE -> now.toEpochMilliseconds() - 365L * DAY_MS
             Period.TOUT -> Long.MIN_VALUE
         }

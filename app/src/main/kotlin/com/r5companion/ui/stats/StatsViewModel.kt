@@ -9,9 +9,11 @@ import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.BuildPeriodSummaryUseCase
+import com.r5companion.domain.usecase.BuildMonthlyStatsUseCase
 import com.r5companion.domain.usecase.BuildWeeklyStatsUseCase
 import com.r5companion.domain.usecase.CsvFiles
 import com.r5companion.domain.usecase.ExportCsvUseCase
+import com.r5companion.domain.usecase.MonthlyStats
 import com.r5companion.domain.usecase.Period
 import com.r5companion.domain.usecase.WeeklyStats
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +35,7 @@ class StatsViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     private val summaryUseCase: BuildPeriodSummaryUseCase,
     private val weeklyStatsUseCase: BuildWeeklyStatsUseCase,
+    private val monthlyStatsUseCase: BuildMonthlyStatsUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
 ) : ViewModel() {
 
@@ -75,6 +78,17 @@ class StatsViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = weeklyStatsUseCase(emptyList(), emptyList()),
+    )
+
+    val monthlyStats: StateFlow<MonthlyStats> = combine(
+        tripRepository.observeTrips(),
+        chargeRepository.observeCharges(),
+    ) { trips: List<Trip>, charges: List<Charge> ->
+        monthlyStatsUseCase(trips, charges)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = monthlyStatsUseCase(emptyList(), emptyList()),
     )
 
     val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()

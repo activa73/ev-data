@@ -29,15 +29,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.r5companion.domain.usecase.DailyStats
+import com.r5companion.domain.usecase.MonthlyStats
 import com.r5companion.domain.usecase.WeeklyStats
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
-enum class WeeklyMetric(val label: String, val unit: String?) {
+enum class StatsMetric(val label: String, val unit: String?) {
     TRIPS("Nb trajets", null),
     DISTANCE("Distance", "km"),
     DURATION("Durée de conduite", "min"),
@@ -76,15 +79,51 @@ enum class WeeklyMetric(val label: String, val unit: String?) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeeklyStatsChart(
     stats: WeeklyStats,
     modifier: Modifier = Modifier,
 ) {
-    var selectedMetric by remember { mutableStateOf(WeeklyMetric.TRIPS) }
-    val values = stats.days.map { selectedMetric.value(it) ?: 0.0 }
-    val average = selectedMetric.average(stats.days)
+    DailyStatsChart(
+        title = "Semaine en cours",
+        days = stats.days,
+        dayLabels = listOf("L", "M", "M", "J", "V", "S", "D"),
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun MonthlyStatsChart(
+    stats: MonthlyStats,
+    modifier: Modifier = Modifier,
+) {
+    val lastIndex = stats.days.lastIndex
+    val dayLabels = stats.days.mapIndexed { index, day ->
+        val dayOfMonth = day.date.dayOfMonth
+        val showLabel = index == 0 ||
+            index == lastIndex ||
+            (dayOfMonth % 5 == 0 && lastIndex - index >= 2)
+        if (showLabel) dayOfMonth.toString() else ""
+    }
+    DailyStatsChart(
+        title = "Mois en cours",
+        days = stats.days,
+        dayLabels = dayLabels,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyStatsChart(
+    title: String,
+    days: List<DailyStats>,
+    dayLabels: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    var selectedMetric by remember { mutableStateOf(StatsMetric.TRIPS) }
+    val values = days.map { selectedMetric.value(it) ?: 0.0 }
+    val average = selectedMetric.average(days)
     val chartMax = niceAxisMax(values.maxOrNull() ?: 0.0)
     val colors = MaterialTheme.colorScheme
     val labelColor = colors.onSurfaceVariant
@@ -99,7 +138,7 @@ fun WeeklyStatsChart(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Semaine en cours", style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = selectedMetric.axisLabel(),
                     style = MaterialTheme.typography.bodySmall,
@@ -107,11 +146,12 @@ fun WeeklyStatsChart(
                 )
             }
 
-            WeeklyBarChart(
+            DailyBarChart(
                 values = values,
                 average = average,
                 chartMax = chartMax,
                 metric = selectedMetric,
+                dayLabels = dayLabels,
                 barColor = colors.primary,
                 averageColor = colors.error,
                 gridColor = colors.outlineVariant,
@@ -139,7 +179,7 @@ fun WeeklyStatsChart(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                WeeklyMetric.entries.forEach { metric ->
+                StatsMetric.entries.forEach { metric ->
                     FilterChip(
                         selected = metric == selectedMetric,
                         onClick = { selectedMetric = metric },
@@ -152,16 +192,26 @@ fun WeeklyStatsChart(
 }
 
 @Composable
-private fun WeeklyBarChart(
+private fun DailyBarChart(
     values: List<Double>,
     average: Double,
     chartMax: Double,
-    metric: WeeklyMetric,
+    metric: StatsMetric,
+    dayLabels: List<String>,
     barColor: Color,
     averageColor: Color,
     gridColor: Color,
     labelColor: Color,
 ) {
+    val compact = values.size > 10
+    val barSpacing = if (compact) 1.dp else 4.dp
+    val labelStyle: TextStyle = if (compact) {
+        MaterialTheme.typography.labelSmall
+    } else {
+        MaterialTheme.typography.labelMedium
+    }
+    val textMeasurer = rememberTextMeasurer()
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().height(170.dp),
@@ -192,7 +242,7 @@ private fun WeeklyBarChart(
 
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(barSpacing),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     values.forEach { value ->
@@ -208,7 +258,7 @@ private fun WeeklyBarChart(
                                 .fillMaxHeight(fraction)
                                 .background(
                                     color = if (value > 0.0) barColor else Color.Transparent,
-                                    shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                                    shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
                                 ),
                         )
                     }
@@ -229,21 +279,31 @@ private fun WeeklyBarChart(
             }
         }
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 52.dp, top = 4.dp)
-                .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(start = 52.dp, top = 4.dp),
         ) {
-            listOf("L", "M", "M", "J", "V", "S", "D").forEach { day ->
-                Text(
-                    text = day,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = labelColor,
-                )
+            Canvas(modifier = Modifier.fillMaxWidth().height(22.dp)) {
+                val horizontalPadding = 2.dp.toPx()
+                val spacing = barSpacing.toPx()
+                val count = dayLabels.size
+                if (count == 0) return@Canvas
+                val totalSpacing = spacing * (count - 1).coerceAtLeast(0)
+                val slotWidth = (size.width - horizontalPadding * 2 - totalSpacing) / count
+                dayLabels.forEachIndexed { index, label ->
+                    if (label.isNotEmpty()) {
+                        val measured = textMeasurer.measure(text = label, style = labelStyle)
+                        val centerX = horizontalPadding +
+                            index * (slotWidth + spacing) +
+                            slotWidth / 2f
+                        drawText(
+                            textLayoutResult = measured,
+                            color = labelColor,
+                            topLeft = Offset(centerX - measured.size.width / 2f, 0f),
+                        )
+                    }
+                }
             }
         }
     }

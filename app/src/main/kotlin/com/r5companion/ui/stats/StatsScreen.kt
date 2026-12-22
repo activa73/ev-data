@@ -38,6 +38,7 @@ fun StatsScreen(
 ) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val weeklyStats by viewModel.weeklyStats.collectAsStateWithLifecycle()
+    val monthlyStats by viewModel.monthlyStats.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -82,8 +83,10 @@ fun StatsScreen(
                 }
             }
 
-            if (selectedPeriod == Period.SEMAINE) {
-                WeeklyStatsChart(stats = weeklyStats)
+            when (selectedPeriod) {
+                Period.SEMAINE -> WeeklyStatsChart(stats = weeklyStats)
+                Period.MOIS -> MonthlyStatsChart(stats = monthlyStats)
+                else -> Unit
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
