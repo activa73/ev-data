@@ -1,5 +1,6 @@
 package com.r5companion.domain.usecase
 
+import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.VehicleBattery
 import com.r5companion.domain.model.VehicleFinish
 import com.r5companion.domain.model.VehicleMotorization
@@ -19,10 +20,16 @@ data class DetectedVehicleProfile(
 
 /** Déduit le profil batterie/finition à partir des infos véhicule et de la télémétrie réelle. */
 object VehicleInfoMatcher {
-    private const val RANGE_SPLIT_KM = 355.0
+    /** Séparation entre autonomie réelle pleine des 40 kWh (~250-300 km) et 52 kWh (~350-410 km). */
+    private const val RANGE_SPLIT_KM = 330.0
     private val ELECTRIC_CODES = setOf("ELEC", "ELECX", "PHEV")
 
     fun inferBattery(info: VehicleInfo): VehicleBattery? {
+        when (RenaultVcd.batteryCapacityKwh(info.vcd)) {
+            40.0 -> return VehicleBattery.KWH_40
+            52.0 -> return VehicleBattery.KWH_52
+        }
+
         val label = info.modelLabel?.lowercase().orEmpty()
         if (label.contains("52")) return VehicleBattery.KWH_52
         if (label.contains("40")) return VehicleBattery.KWH_40
@@ -69,6 +76,22 @@ class DetectVehicleProfileUseCase @Inject constructor(
             VehicleBattery.KWH_52 -> VehicleMotorization.P110
         }
 
+        val specs = VehicleVariants.build(motorization, finish)
+        settingsRepository.setActiveProfile(specs)
+        return DetectedVehicleProfile(specs = specs, battery = battery, finish = finish)
+    }
+
+    /** Aligne le profil de calcul sur la capacité réelle lue dans le VCD du véhicule. */
+    suspend fun reconcileBatteryFromVcd(vcd: String?): DetectedVehicleProfile? {
+        val battery = VehicleInfoMatcher.inferBattery(VehicleInfo(vcd = vcd)) ?: return null
+        val current = settingsRepository.settings.first().activeProfile
+        if (VehicleVariants.inferBattery(current) == battery) return null
+
+        val finish = VehicleVariants.inferFinish(current)
+        val motorization = when (battery) {
+            VehicleBattery.KWH_40 -> VehicleMotorization.P90
+            VehicleBattery.KWH_52 -> VehicleMotorization.P110
+        }
         val specs = VehicleVariants.build(motorization, finish)
         settingsRepository.setActiveProfile(specs)
         return DetectedVehicleProfile(specs = specs, battery = battery, finish = finish)

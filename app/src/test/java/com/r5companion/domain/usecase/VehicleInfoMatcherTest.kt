@@ -24,6 +24,29 @@ class VehicleInfoMatcherTest {
     }
 
     @Test
+    fun `vcd battery code takes precedence`() {
+        val vcd = "PAVEH/X1316/HTB/EA3/A1/ELECX/LHDG/TEMP/2WDRV/52K0B/BTGAE"
+        assertEquals(
+            VehicleBattery.KWH_52,
+            VehicleInfoMatcher.inferBattery(
+                VehicleInfo(modelLabel = "RENAULT 5", rangeKm = 290.0, batteryPct = 82, vcd = vcd),
+            ),
+        )
+        assertEquals(
+            VehicleBattery.KWH_40,
+            VehicleInfoMatcher.inferBattery(VehicleInfo(vcd = "PAVEH/X1316/40K0B/BTGAE")),
+        )
+    }
+
+    @Test
+    fun `real 52 kwh range estimate is not mistaken for 40 kwh`() {
+        assertEquals(
+            VehicleBattery.KWH_52,
+            VehicleInfoMatcher.inferBattery(VehicleInfo(rangeKm = 290.0, batteryPct = 82)),
+        )
+    }
+
+    @Test
     fun `model label capacity takes precedence`() {
         assertEquals(
             VehicleBattery.KWH_52,

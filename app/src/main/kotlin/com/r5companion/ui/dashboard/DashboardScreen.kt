@@ -33,7 +33,9 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.TelemetrySnapshot
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.service.TripRecordingService
 
@@ -181,8 +183,20 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val identity = telemetry?.details?.identity
+            val vcd = RenaultVcd.parse(identity?.vcd)
+            val realTitle = if (telemetry?.source == TelemetrySource.KAMEREON && identity != null) {
+                listOfNotNull(
+                    identity.model?.takeIf { it.isNotBlank() } ?: identity.brand,
+                    vcd?.batteryCapacityKwh?.let { capacity ->
+                        "%.0f kWh · VCD %s".format(capacity, vcd.batteryToken ?: "?")
+                    },
+                ).joinToString(" · ")
+            } else {
+                null
+            }
             Text(
-                text = profile?.name ?: "Profil non chargé",
+                text = realTitle ?: profile?.name ?: "Profil non chargé",
                 style = MaterialTheme.typography.titleLarge,
             )
 

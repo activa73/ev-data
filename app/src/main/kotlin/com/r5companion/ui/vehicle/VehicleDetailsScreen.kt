@@ -28,6 +28,7 @@ import com.r5companion.domain.model.EvProgramTelemetry
 import com.r5companion.domain.model.EvSettingsTelemetry
 import com.r5companion.domain.model.HvacStatus
 import com.r5companion.domain.model.LocationTelemetry
+import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleContractTelemetry
@@ -76,8 +77,11 @@ fun VehicleDetailsScreen(
                 )
             }
 
-            SummaryCard(state.profileName, snapshot, details)
-            details?.identity?.let { IdentityCard(it) }
+            SummaryCard(snapshot, details)
+            details?.identity?.let { identity ->
+                IdentityCard(identity)
+                if (!identity.vcd.isNullOrBlank()) VcdCard(identity)
+            }
             BatteryCard(snapshot, details?.battery)
             details?.evSettings?.let { EvSettingsCard(it) }
             ClimateCard(snapshot, details?.climate)
@@ -123,12 +127,21 @@ private fun InfoRow(label: String, value: String?) {
 
 @Composable
 private fun SummaryCard(
-    profileName: String?,
     snapshot: TelemetrySnapshot,
     details: VehicleTelemetryDetails?,
 ) {
+    val identity = details?.identity
+    val vcd = RenaultVcd.parse(identity?.vcd)
+    val vehicleLabel = (identity?.model?.takeIf { it.isNotBlank() } ?: identity?.brand)
+        ?.takeIf { it.isNotBlank() }
     InfoCard("Résumé") {
-        InfoRow("Profil véhicule", profileName)
+        InfoRow("Véhicule (Kamereon)", vehicleLabel)
+        InfoRow(
+            "Batterie réelle (VCD)",
+            vcd?.batteryCapacityKwh?.let { capacity ->
+                "%.0f kWh · %s".format(capacity, vcd.batteryToken ?: "VCD")
+            },
+        )
         InfoRow("Source", snapshot.source.name)
         InfoRow("Kilométrage", snapshot.odometerKm?.let { formatKm(it) })
         InfoRow("Dernière mise à jour véhicule", formatInstant(details?.cockpitUpdatedAt))
@@ -175,7 +188,26 @@ private fun IdentityCard(identity: VehicleIdentityTelemetry) {
         InfoRow("Easy Connect Store", yesNo(identity.easyConnectStore))
         InfoRow("Électrique", yesNo(identity.electrical))
         InfoRow("Abonnement Premium", yesNo(identity.premiumSubscribed))
-        InfoRow("Code VCD", identity.vcd)
+    }
+}
+
+@Composable
+private fun VcdCard(identity: VehicleIdentityTelemetry) {
+    val vcd = RenaultVcd.parse(identity.vcd) ?: return
+    InfoCard("Données constructeur (VCD)") {
+        InfoRow(
+            "Batterie réelle",
+            vcd.batteryCapacityKwh?.let { capacity ->
+                "%.0f kWh · %s".format(capacity, vcd.batteryToken ?: "VCD")
+            },
+        )
+        InfoRow("Énergie (VCD)", vcd.energyToken)
+        InfoRow("Réducteur (VCD)", vcd.reducerToken)
+        InfoRow("Conduite (VCD)", vcd.steeringToken)
+        InfoRow("Transmission (VCD)", vcd.drivetrainToken)
+        InfoRow("Code modèle", identity.modelCode)
+        InfoRow("Batterie", identity.battery)
+        InfoRow("Code VCD brut", vcd.raw)
     }
 }
 

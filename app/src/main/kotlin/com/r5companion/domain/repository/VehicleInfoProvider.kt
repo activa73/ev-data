@@ -5,6 +5,7 @@ data class VehicleInfo(
     val energyCode: String? = null,
     val rangeKm: Double? = null,
     val batteryPct: Int? = null,
+    val vcd: String? = null,
 )
 
 interface VehicleInfoProvider {

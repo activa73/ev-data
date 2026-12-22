@@ -25,6 +25,7 @@ class VehicleInfoProviderImpl @Inject constructor(
             energyCode = details?.energy?.code ?: details?.engineEnergyType,
             rangeKm = snapshot.rangeKm,
             batteryPct = snapshot.batteryPct,
+            vcd = details?.vcd,
         )
     }
 }
