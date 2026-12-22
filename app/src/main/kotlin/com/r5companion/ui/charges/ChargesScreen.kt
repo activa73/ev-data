@@ -39,6 +39,7 @@ fun ChargesScreen(
     viewModel: ChargesViewModel = hiltViewModel(),
 ) {
     val charges by viewModel.charges.collectAsStateWithLifecycle()
+    val simulations by viewModel.simulations.collectAsStateWithLifecycle()
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -49,18 +50,20 @@ fun ChargesScreen(
             )
         },
     ) { padding ->
-        if (charges.isEmpty()) {
-            Box(
-                Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Aucune recharge enregistrée pour le moment.")
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (charges.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Aucune recharge enregistrée pour le moment.")
+                    }
+                }
+            } else {
                 items(charges, key = { it.id }) { charge ->
                     ChargeRow(
                         charge = charge,
@@ -74,6 +77,30 @@ fun ChargesScreen(
                     )
                 }
             }
+
+            item {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text("Simulations d’aperçu", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Recharges fictives non enregistrées",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(simulations, key = { "sim-${it.id}" }) { charge ->
+                ChargeRow(
+                    charge = charge,
+                    showDelete = false,
+                    onClick = {},
+                    onLongClick = {},
+                    onDeleteClick = {},
+                    isSimulation = true,
+                )
+            }
         }
     }
 }
@@ -86,6 +113,7 @@ private fun ChargeRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    isSimulation: Boolean = false,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -111,8 +139,15 @@ private fun ChargeRow(
                 Text(text = "Profil : ${charge.vehicleProfileName}")
                 Text(text = "Batterie : ${charge.startBatteryPct ?: "—"} % → ${charge.endBatteryPct ?: "—"} %")
                 Text(text = "Énergie : ${charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—"}")
+                Text(text = "Puissance moy. : ${charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—"}")
                 Text(text = "Coût : ${charge.costEur?.let { "%.2f €".format(it) } ?: "—"}")
-                Text(text = "Synchronisé : ${charge.isSynced}")
+                Text(
+                    text = if (isSimulation) {
+                        "Simulation · non enregistrée"
+                    } else {
+                        "Synchronisé : ${charge.isSynced}"
+                    },
+                )
             }
             if (showDelete) {
                 TextButton(
