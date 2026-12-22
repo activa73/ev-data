@@ -193,7 +193,6 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
                     identity.model?.takeIf { it.isNotBlank() } ?: identity.brand,
                     horsepower,
                     vcd?.batteryCapacityKwh?.let { "%.0f kWh".format(it) },
-                    vcd?.modelYearToken,
                 ).joinToString(" · ")
             } else {
                 null
