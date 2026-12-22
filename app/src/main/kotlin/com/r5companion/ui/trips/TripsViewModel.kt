@@ -2,7 +2,8 @@ package com.r5companion.ui.trips
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.r5companion.data.geocoding.ReverseGeocoder
+import com.r5companion.data.geocoding.TripAddressResolver
+import com.r5companion.data.geocoding.TripAddresses
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.repository.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -13,13 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
-
-data class TripAddresses(
-    val start: String,
-    val end: String,
-)
 
 data class TripItem(
     val trip: Trip,
@@ -30,7 +25,7 @@ data class TripItem(
 @HiltViewModel
 class TripsViewModel @Inject constructor(
     private val tripRepository: TripRepository,
-    private val reverseGeocoder: ReverseGeocoder,
+    private val tripAddressResolver: TripAddressResolver,
 ) : ViewModel() {
 
     private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
@@ -45,16 +40,11 @@ class TripsViewModel @Inject constructor(
 
     val tripItems: StateFlow<List<TripItem>> = combine(trips, _addresses) { trips, addresses ->
         trips.map { trip ->
-            val points = trip.points.sortedBy { it.sequence }
-            val resolved = addresses[trip.summary.id]
+            val resolved = addresses[trip.summary.id] ?: tripAddressResolver.fallback(trip)
             TripItem(
                 trip = trip,
-                startAddress = resolved?.start
-                    ?: points.firstOrNull()?.let { fallbackAddress(it.latitude, it.longitude) }
-                    ?: NO_POINT,
-                endAddress = resolved?.end
-                    ?: points.lastOrNull()?.let { fallbackAddress(it.latitude, it.longitude) }
-                    ?: NO_POINT,
+                startAddress = resolved.start,
+                endAddress = resolved.end,
             )
         }
     }.stateIn(
@@ -80,34 +70,13 @@ class TripsViewModel @Inject constructor(
     }
 
     private suspend fun resolveAddresses(trip: Trip) {
-        val points = trip.points.sortedBy { it.sequence }
-        val startPoint = points.firstOrNull()
-        val endPoint = points.lastOrNull()
-        val startAddress = startPoint?.let { point ->
-            reverseGeocoder.resolve(point.latitude, point.longitude)
-                ?: fallbackAddress(point.latitude, point.longitude)
-        } ?: NO_POINT
-        val endAddress = when {
-            endPoint == null -> NO_POINT
-            startPoint != null &&
-                endPoint.latitude == startPoint.latitude &&
-                endPoint.longitude == startPoint.longitude -> startAddress
-            else -> reverseGeocoder.resolve(endPoint.latitude, endPoint.longitude)
-                ?: fallbackAddress(endPoint.latitude, endPoint.longitude)
-        }
+        val addresses = tripAddressResolver.resolve(trip)
         _addresses.update { map ->
-            map + (trip.summary.id to TripAddresses(startAddress, endAddress))
+            map + (trip.summary.id to addresses)
         }
     }
 
     fun deleteTrip(id: String) {
         viewModelScope.launch { tripRepository.deleteTrip(id) }
-    }
-
-    private fun fallbackAddress(latitude: Double, longitude: Double): String =
-        String.format(Locale.US, "%.4f, %.4f", latitude, longitude)
-
-    private companion object {
-        const val NO_POINT = "Adresse indisponible"
     }
 }

@@ -38,7 +38,7 @@ fun TripDetailScreen(
     onBack: () -> Unit,
     viewModel: TripDetailViewModel = hiltViewModel(),
 ) {
-    val trip by viewModel.trip.collectAsStateWithLifecycle()
+    val tripItem by viewModel.tripItem.collectAsStateWithLifecycle()
     var mode by remember { mutableStateOf(MapMode.VITESSE) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -50,8 +50,9 @@ fun TripDetailScreen(
             )
         },
     ) { padding ->
-        val currentTrip = trip
-        if (currentTrip == null) {
+        val currentItem = tripItem
+        val currentTrip = currentItem?.trip
+        if (currentItem == null || currentTrip == null) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,
@@ -73,6 +74,14 @@ fun TripDetailScreen(
                 text = formatFrenchDateTime(currentTrip.summary.startTime),
                 style = MaterialTheme.typography.titleMedium,
             )
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                TripHighlights(
+                    item = currentItem,
+                    showCategory = false,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                )
+            }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MapMode.entries.forEach { candidate ->
