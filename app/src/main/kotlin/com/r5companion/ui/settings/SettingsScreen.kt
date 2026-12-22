@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +55,6 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val places by viewModel.chargingPlaces.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
-    val profileDetectionMessage by viewModel.profileDetectionMessage.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val renaultConfigured = renaultCredentials.isConfigured
@@ -261,7 +258,8 @@ fun SettingsScreen(
                         val finish = VehicleVariants.inferFinish(profile)
 
                         Text(
-                            "Motorisation : ${motorization.label}",
+                            "Motorisation : ${motorization.label} · récupération " +
+                                "%.0f kW".format(profile.maxRegenPowerKw),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
@@ -272,9 +270,8 @@ fun SettingsScreen(
                             "Finition : ${finish.label}",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Masse ajustée : %.0f kg (%.0f à vide + %.0f conducteur + %.0f finition)".format(
+                            "Masse : %.0f kg (%.0f à vide + %.0f conducteur + %.0f finition)".format(
                                 VehicleVariants.massKg(battery, finish),
                                 battery.baseMassKg,
                                 VehicleVariants.DRIVER_MASS_KG,
@@ -282,21 +279,7 @@ fun SettingsScreen(
                             ),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Button(
-                            onClick = { viewModel.detectVehicleProfileFromCar() },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Récupérer les infos depuis la voiture")
-                        }
-                        profileDetectionMessage?.let { message ->
-                            Text(message, style = MaterialTheme.typography.bodySmall)
-                        }
                     }
-                    Text("Nom : ${profile?.name ?: "—"}")
-                    Text("Capacité batterie : ${profile?.batteryCapacityKwh?.let { "%.1f kWh".format(it) } ?: "—"}")
-                    Text("Masse : ${profile?.massKg?.let { "%.0f kg".format(it) } ?: "—"}")
-                    Text("P_max / P_regen : ${profile?.maxTractionPowerKw ?: "—"} / ${profile?.maxRegenPowerKw ?: "—"} kW")
-                    Text("MAC Bluetooth : ${settings?.bluetoothMacAddress ?: "non configurée"}")
                     Text(
                         "Tarifs : HC %.2f €/kWh · HP %.2f €/kWh".format(
                             settings?.tariffHcEurPerKwh ?: 0.0,

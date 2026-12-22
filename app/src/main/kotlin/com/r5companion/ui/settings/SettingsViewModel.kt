@@ -16,7 +16,6 @@ import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
-import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +38,6 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val bluetoothMacScanner: BluetoothMacScanner,
     private val chargingPlaceRepository: ChargingPlaceRepository,
-    private val detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     @ApplicationContext private val appContext: Context,
@@ -47,9 +45,6 @@ class SettingsViewModel @Inject constructor(
 
     private val _scanState = MutableStateFlow(BluetoothScanUiState())
     val scanState: StateFlow<BluetoothScanUiState> = _scanState.asStateFlow()
-
-    private val _profileDetectionMessage = MutableStateFlow<String?>(null)
-    val profileDetectionMessage: StateFlow<String?> = _profileDetectionMessage.asStateFlow()
 
     private val _renaultMessage = MutableStateFlow<String?>(null)
     val renaultMessage: StateFlow<String?> = _renaultMessage.asStateFlow()
@@ -177,19 +172,6 @@ class SettingsViewModel @Inject constructor(
 
     fun updateChargingPlaceType(id: String, location: ChargeLocation) {
         viewModelScope.launch { chargingPlaceRepository.updateType(id, location) }
-    }
-
-    fun detectVehicleProfileFromCar() {
-        viewModelScope.launch {
-            _profileDetectionMessage.value = "Lecture des informations véhicule…"
-            val result = runCatching { detectVehicleProfileUseCase.detectAndApply() }.getOrNull()
-            _profileDetectionMessage.value = if (result != null) {
-                "Profil détecté : ${result.specs.name} (${result.specs.batteryCapacityKwh.toInt()} kWh, " +
-                    "${result.specs.massKg.toInt()} kg, ${result.finish.label})"
-            } else {
-                "Infos véhicule indisponibles (source réelle Kamereon requise et voiture connectée)."
-            }
-        }
     }
 
     fun scanBluetoothDevices() {
