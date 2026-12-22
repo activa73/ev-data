@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -40,18 +41,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.r5companion.domain.model.Charge
-import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ChargeRow(
     charge: Charge,
+    address: String,
     showDelete: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onCostClick: () -> Unit,
+    onCategoryClick: () -> Unit,
     isSimulation: Boolean = false,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -76,29 +78,38 @@ internal fun ChargeRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ChargeIcon(ChargeIconKind.LOCATION, color = muted, description = "Lieu")
+                    ChargeIcon(ChargeIconKind.LOCATION, color = muted, description = "Adresse")
                     Text(
-                        text = charge.locationName ?: charge.locationType.label(),
+                        text = address,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val category = charge.locationName?.takeIf { it.isNotBlank() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onCategoryClick)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ChargeIcon(ChargeIconKind.CATEGORY, color = muted, description = "Catégorie")
+                    Text(
+                        text = category ?: "Non catégorisée",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (category == null) muted else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        "▾",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )
-                }
-                if (charge.latitude != null && charge.longitude != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        ChargeIcon(
-                            ChargeIconKind.COORDINATES,
-                            color = muted,
-                            description = "Coordonnées GPS",
-                        )
-                        Text(
-                            text = "%.5f, %.5f".format(charge.latitude, charge.longitude),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = muted,
-                        )
-                    }
                 }
                 Text(
                     text = if (isSimulation) {
@@ -233,6 +244,71 @@ internal fun CostEditDialog(
 }
 
 @Composable
+internal fun CategoryEditDialog(
+    charge: Charge,
+    address: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val existing = charge.locationName?.trim().orEmpty()
+    val isCategorized = existing.isNotEmpty()
+    var category by remember(charge.id) { mutableStateOf(existing) }
+    val trimmed = category.trim()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (isCategorized) "Catégorie de la recharge" else "Catégoriser cette adresse")
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = address,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!isCategorized) {
+                    Text(
+                        "Cette adresse n'est pas encore catégorisée. " +
+                            "Saisissez une catégorie libre ou choisissez PERSO/PRO.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = category.equals("PERSO", ignoreCase = true),
+                        onClick = { category = "PERSO" },
+                        label = { Text("PERSO") },
+                    )
+                    FilterChip(
+                        selected = category.equals("PRO", ignoreCase = true),
+                        onClick = { category = "PRO" },
+                        label = { Text("PRO") },
+                    )
+                }
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    label = { Text("Catégorie (texte libre)") },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(trimmed) },
+                enabled = trimmed.isNotEmpty(),
+            ) {
+                Text("Valider")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+        },
+    )
+}
+
+@Composable
 private fun ChargeMetricItem(
     icon: @Composable () -> Unit,
     value: String,
@@ -255,7 +331,7 @@ private fun ChargeMetricItem(
 
 private enum class ChargeIconKind {
     LOCATION,
-    COORDINATES,
+    CATEGORY,
     BATTERY,
     ENERGY,
     POWER,
@@ -297,43 +373,25 @@ private fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String) 
                     center = Offset(8.dp.toPx(), 6.dp.toPx()),
                 )
             }
-            ChargeIconKind.COORDINATES -> {
-                val center = Offset(8.dp.toPx(), 8.dp.toPx())
+            ChargeIconKind.CATEGORY -> {
+                val tag = Path().apply {
+                    moveTo(2.dp.toPx(), 8.dp.toPx())
+                    lineTo(6.dp.toPx(), 4.dp.toPx())
+                    lineTo(14.dp.toPx(), 4.dp.toPx())
+                    lineTo(14.dp.toPx(), 12.dp.toPx())
+                    lineTo(6.dp.toPx(), 12.dp.toPx())
+                    close()
+                }
+                drawPath(
+                    path = tag,
+                    color = color,
+                    style = Stroke(width = stroke, join = StrokeJoin.Round),
+                )
                 drawCircle(
                     color = color,
-                    radius = 4.5.dp.toPx(),
-                    center = center,
-                    style = Stroke(width = stroke),
+                    radius = 1.1.dp.toPx(),
+                    center = Offset(6.5.dp.toPx(), 8.dp.toPx()),
                 )
-                drawLine(
-                    color = color,
-                    start = Offset(8.dp.toPx(), 1.dp.toPx()),
-                    end = Offset(8.dp.toPx(), 4.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = Offset(8.dp.toPx(), 12.dp.toPx()),
-                    end = Offset(8.dp.toPx(), 15.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = Offset(1.dp.toPx(), 8.dp.toPx()),
-                    end = Offset(4.dp.toPx(), 8.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = Offset(12.dp.toPx(), 8.dp.toPx()),
-                    end = Offset(15.dp.toPx(), 8.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
-                )
-                drawCircle(color = color, radius = 1.dp.toPx(), center = center)
             }
             ChargeIconKind.BATTERY -> {
                 drawRoundRect(
@@ -401,10 +459,4 @@ private fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String) 
             }
         }
     }
-}
-
-private fun ChargeLocation.label(): String = when (this) {
-    ChargeLocation.DOMICILE -> "Domicile"
-    ChargeLocation.TRAVAIL -> "Travail"
-    ChargeLocation.EXTERIEUR -> "Extérieur"
 }

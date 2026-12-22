@@ -32,5 +32,8 @@ class ChargeSimulationsTest {
             1e-9,
         )
         assertNull(simulations.firstOrNull { it.endTime == null })
+        assertEquals("PERSO", simulations[0].locationName)
+        assertEquals("PRO", simulations[1].locationName)
+        assertNull(simulations[2].locationName)
     }
 }

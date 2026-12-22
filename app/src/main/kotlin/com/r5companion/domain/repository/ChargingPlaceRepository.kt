@@ -16,4 +16,9 @@ interface ChargingPlaceRepository {
 
     suspend fun rename(id: String, name: String?)
     suspend fun updateType(id: String, locationType: ChargeLocation)
+
+    companion object {
+        /** Marge GPS pour reconnaître un même lieu de recharge. */
+        const val MATCH_RADIUS_M = 150.0
+    }
 }

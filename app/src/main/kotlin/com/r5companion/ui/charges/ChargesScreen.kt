@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.r5companion.domain.model.Charge
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,10 +31,11 @@ fun ChargesScreen(
     onBack: () -> Unit,
     viewModel: ChargesViewModel = hiltViewModel(),
 ) {
-    val charges by viewModel.charges.collectAsStateWithLifecycle()
-    val simulations by viewModel.simulations.collectAsStateWithLifecycle()
+    val charges by viewModel.realChargeItems.collectAsStateWithLifecycle()
+    val simulations by viewModel.simulationItems.collectAsStateWithLifecycle()
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
-    var costEditTarget by remember { mutableStateOf<Charge?>(null) }
+    var costEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
+    var categoryEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
 
     Scaffold(
         topBar = {
@@ -59,17 +59,19 @@ fun ChargesScreen(
                     }
                 }
             } else {
-                items(charges, key = { it.id }) { charge ->
+                items(charges, key = { it.charge.id }) { item ->
                     ChargeRow(
-                        charge = charge,
-                        showDelete = deleteCandidateId == charge.id,
+                        charge = item.charge,
+                        address = item.address,
+                        showDelete = deleteCandidateId == item.charge.id,
                         onClick = { deleteCandidateId = null },
-                        onLongClick = { deleteCandidateId = charge.id },
+                        onLongClick = { deleteCandidateId = item.charge.id },
                         onDeleteClick = {
                             deleteCandidateId = null
-                            viewModel.deleteCharge(charge.id)
+                            viewModel.deleteCharge(item.charge.id)
                         },
-                        onCostClick = { costEditTarget = charge },
+                        onCostClick = { costEditTarget = item },
+                        onCategoryClick = { categoryEditTarget = item },
                     )
                 }
             }
@@ -87,27 +89,41 @@ fun ChargesScreen(
                     )
                 }
             }
-            items(simulations, key = { "sim-${it.id}" }) { charge ->
+            items(simulations, key = { "sim-${it.charge.id}" }) { item ->
                 ChargeRow(
-                    charge = charge,
+                    charge = item.charge,
+                    address = item.address,
                     showDelete = false,
                     onClick = {},
                     onLongClick = {},
                     onDeleteClick = {},
-                    onCostClick = { costEditTarget = charge },
-                    isSimulation = true,
+                    onCostClick = { costEditTarget = item },
+                    onCategoryClick = { categoryEditTarget = item },
+                    isSimulation = item.isSimulation,
                 )
             }
         }
     }
 
-    costEditTarget?.let { charge ->
+    costEditTarget?.let { item ->
         CostEditDialog(
-            charge = charge,
+            charge = item.charge,
             onDismiss = { costEditTarget = null },
             onConfirm = { cost ->
-                viewModel.updateChargeCost(charge.id, cost)
+                viewModel.updateChargeCost(item.charge.id, cost)
                 costEditTarget = null
+            },
+        )
+    }
+
+    categoryEditTarget?.let { item ->
+        CategoryEditDialog(
+            charge = item.charge,
+            address = item.address,
+            onDismiss = { categoryEditTarget = null },
+            onConfirm = { category ->
+                viewModel.updateChargeCategory(item.charge.id, category)
+                categoryEditTarget = null
             },
         )
     }

@@ -29,7 +29,8 @@ class ChargingPlaceRepositoryImpl @Inject constructor(
             .minByOrNull { Geo.distanceMeters(latitude, longitude, it.latitude, it.longitude) }
 
         if (nearest != null &&
-            Geo.distanceMeters(latitude, longitude, nearest.latitude, nearest.longitude) <= MATCH_RADIUS_M
+            Geo.distanceMeters(latitude, longitude, nearest.latitude, nearest.longitude) <=
+            ChargingPlaceRepository.MATCH_RADIUS_M
         ) {
             return nearest
         }
@@ -53,7 +54,4 @@ class ChargingPlaceRepositoryImpl @Inject constructor(
         dao.updateType(id, locationType)
     }
 
-    private companion object {
-        const val MATCH_RADIUS_M = 150.0
-    }
 }
