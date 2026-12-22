@@ -269,21 +269,21 @@ internal fun CategoryEditDialog(
                 if (!isCategorized) {
                     Text(
                         "Cette adresse n'est pas encore catégorisée. " +
-                            "Saisissez une catégorie libre ou choisissez PERSO/PRO.",
+                            "Saisissez une catégorie libre ou choisissez DOMICILE/TRAVAIL.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
-                        selected = category.equals("PERSO", ignoreCase = true),
-                        onClick = { category = "PERSO" },
-                        label = { Text("PERSO") },
+                        selected = category.equals("DOMICILE", ignoreCase = true),
+                        onClick = { category = "DOMICILE" },
+                        label = { Text("DOMICILE") },
                     )
                     FilterChip(
-                        selected = category.equals("PRO", ignoreCase = true),
-                        onClick = { category = "PRO" },
-                        label = { Text("PRO") },
+                        selected = category.equals("TRAVAIL", ignoreCase = true),
+                        onClick = { category = "TRAVAIL" },
+                        label = { Text("TRAVAIL") },
                     )
                 }
                 OutlinedTextField(
