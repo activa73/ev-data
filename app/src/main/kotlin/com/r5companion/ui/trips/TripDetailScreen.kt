@@ -79,6 +79,7 @@ fun TripDetailScreen(
                 TripHighlights(
                     item = currentItem,
                     showCategory = false,
+                    extended = true,
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }

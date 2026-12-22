@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ fun TripHighlights(
     item: TripItem,
     modifier: Modifier = Modifier,
     showCategory: Boolean = true,
+    extended: Boolean = false,
 ) {
     val trip = item.trip
     Column(
@@ -64,6 +67,53 @@ fun TripHighlights(
                 value = trip.metrics.consumptionKwh100Km
                     ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
                 modifier = Modifier.weight(1.5f),
+            )
+        }
+        if (extended) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.AVG_SPEED) },
+                    value = "moy. %.1f km/h".format(trip.metrics.avgSpeedKmh),
+                    modifier = Modifier.weight(1f),
+                )
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.MAX_SPEED) },
+                    value = "max %.1f km/h".format(trip.metrics.maxSpeedKmh),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.ELEVATION) },
+                    value = "+%.0f m / -%.0f m".format(
+                        trip.metrics.elevationGainM,
+                        trip.metrics.elevationLossM,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.BATTERY) },
+                    value = "${trip.summary.startBatteryPct ?: "—"} % → " +
+                        "${trip.summary.endBatteryPct ?: "—"} %",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            MetricItem(
+                icon = { MetricIcon(MetricKind.CATEGORY) },
+                value = trip.summary.category,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -136,7 +186,16 @@ private fun FlagIcon(checkered: Boolean, color: Color) {
     }
 }
 
-private enum class MetricKind { DISTANCE, DURATION, CONSUMPTION }
+private enum class MetricKind {
+    DISTANCE,
+    DURATION,
+    CONSUMPTION,
+    AVG_SPEED,
+    MAX_SPEED,
+    ELEVATION,
+    BATTERY,
+    CATEGORY,
+}
 
 @Composable
 private fun MetricItem(
@@ -166,6 +225,11 @@ private fun MetricIcon(kind: MetricKind) {
         MetricKind.DISTANCE -> "Distance"
         MetricKind.DURATION -> "Durée"
         MetricKind.CONSUMPTION -> "Consommation"
+        MetricKind.AVG_SPEED -> "Vitesse moyenne"
+        MetricKind.MAX_SPEED -> "Vitesse maximale"
+        MetricKind.ELEVATION -> "Dénivelé"
+        MetricKind.BATTERY -> "Batterie"
+        MetricKind.CATEGORY -> "Catégorie"
     }
     Canvas(
         modifier = Modifier
@@ -228,6 +292,80 @@ private fun MetricIcon(kind: MetricKind) {
                     close()
                 }
                 drawPath(path = bolt, color = color)
+            }
+            MetricKind.AVG_SPEED, MetricKind.MAX_SPEED -> {
+                val center = Offset(8.dp.toPx(), 10.dp.toPx())
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(2.dp.toPx(), 4.dp.toPx()),
+                    size = Size(12.dp.toPx(), 12.dp.toPx()),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+                val needleEnd = if (kind == MetricKind.AVG_SPEED) {
+                    Offset(5.5.dp.toPx(), 6.5.dp.toPx())
+                } else {
+                    Offset(11.5.dp.toPx(), 5.5.dp.toPx())
+                }
+                drawLine(
+                    color = color,
+                    start = center,
+                    end = needleEnd,
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(color = color, radius = 1.2.dp.toPx(), center = center)
+            }
+            MetricKind.ELEVATION -> {
+                val mountain = Path().apply {
+                    moveTo(1.dp.toPx(), 14.dp.toPx())
+                    lineTo(6.dp.toPx(), 4.dp.toPx())
+                    lineTo(9.dp.toPx(), 9.dp.toPx())
+                    lineTo(11.dp.toPx(), 6.dp.toPx())
+                    lineTo(15.dp.toPx(), 14.dp.toPx())
+                    close()
+                }
+                drawPath(path = mountain, color = color)
+            }
+            MetricKind.BATTERY -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(1.5.dp.toPx(), 4.5.dp.toPx()),
+                    size = Size(11.dp.toPx(), 7.dp.toPx()),
+                    cornerRadius = CornerRadius(1.5.dp.toPx()),
+                    style = Stroke(width = stroke),
+                )
+                drawRoundRect(
+                    color = color.copy(alpha = 0.65f),
+                    topLeft = Offset(3.2.dp.toPx(), 6.2.dp.toPx()),
+                    size = Size(7.6.dp.toPx(), 3.6.dp.toPx()),
+                    cornerRadius = CornerRadius(0.8.dp.toPx()),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(13.5.dp.toPx(), 6.5.dp.toPx()),
+                    end = Offset(13.5.dp.toPx(), 9.5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            MetricKind.CATEGORY -> {
+                val tag = Path().apply {
+                    moveTo(2.dp.toPx(), 8.dp.toPx())
+                    lineTo(6.dp.toPx(), 4.dp.toPx())
+                    lineTo(14.dp.toPx(), 4.dp.toPx())
+                    lineTo(14.dp.toPx(), 12.dp.toPx())
+                    lineTo(6.dp.toPx(), 12.dp.toPx())
+                    close()
+                }
+                drawPath(
+                    path = tag,
+                    color = color,
+                    style = Stroke(width = stroke, join = StrokeJoin.Round),
+                )
+                drawCircle(color = color, radius = 1.1.dp.toPx(), center = Offset(6.5.dp.toPx(), 8.dp.toPx()))
             }
         }
     }
