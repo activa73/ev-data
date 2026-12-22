@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Formate le début d'un trajet en français, ex. « lundi 1er décembre 10h35 ». */
+/** Formate le début d'un trajet en français, ex. « lundi 1er décembre 2026 10h35 ». */
 fun formatFrenchDateTime(
     instant: Instant,
     zoneId: ZoneId = ZoneId.systemDefault(),
@@ -17,5 +17,5 @@ fun formatFrenchDateTime(
     val month = dateTime.month.getDisplayName(TextStyle.FULL, locale).lowercase(locale)
     val day = if (dateTime.dayOfMonth == 1) "1er" else dateTime.dayOfMonth.toString()
     val minute = dateTime.minute.toString().padStart(2, '0')
-    return "$dayOfWeek $day $month ${dateTime.hour}h$minute"
+    return "$dayOfWeek $day $month ${dateTime.year} ${dateTime.hour}h$minute"
 }

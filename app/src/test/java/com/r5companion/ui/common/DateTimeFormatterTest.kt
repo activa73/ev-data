@@ -18,7 +18,7 @@ class DateTimeFormatterTest {
             locale = Locale.FRENCH,
         )
 
-        assertEquals("lundi 1er décembre 10h35", text)
+        assertEquals("lundi 1er décembre 2025 10h35", text)
     }
 
     @Test
@@ -31,6 +31,6 @@ class DateTimeFormatterTest {
             locale = Locale.FRENCH,
         )
 
-        assertEquals("mardi 2 décembre 9h05", text)
+        assertEquals("mardi 2 décembre 2025 9h05", text)
     }
 }
