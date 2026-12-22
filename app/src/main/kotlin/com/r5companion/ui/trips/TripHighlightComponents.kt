@@ -1,6 +1,7 @@
 package com.r5companion.ui.trips
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ fun TripHighlights(
     modifier: Modifier = Modifier,
     showCategory: Boolean = true,
     extended: Boolean = false,
+    onCategoryClick: (() -> Unit)? = null,
 ) {
     val trip = item.trip
     Column(
@@ -113,7 +115,19 @@ fun TripHighlights(
             MetricItem(
                 icon = { MetricIcon(MetricKind.CATEGORY) },
                 value = trip.summary.category,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                onClick = onCategoryClick,
+                trailing = if (onCategoryClick != null) {
+                    {
+                        Text(
+                            "▾",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
     }
@@ -202,9 +216,13 @@ private fun MetricItem(
     icon: @Composable () -> Unit,
     value: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -215,6 +233,7 @@ private fun MetricItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        trailing?.invoke()
     }
 }
 

@@ -1,5 +1,6 @@
 package com.r5companion.ui.trips
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,13 +9,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +44,7 @@ fun TripDetailScreen(
     val tripItem by viewModel.tripItem.collectAsStateWithLifecycle()
     var mode by remember { mutableStateOf(MapMode.VITESSE) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    var showCategoryDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -79,6 +84,7 @@ fun TripDetailScreen(
                     item = currentItem,
                     showCategory = false,
                     extended = true,
+                    onCategoryClick = { showCategoryDialog = true },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }
@@ -125,7 +131,49 @@ fun TripDetailScreen(
                 selectedIndex = selectedIndex,
                 onPointSelected = { selectedIndex = it },
             )
-
         }
+
+        if (showCategoryDialog) {
+            val selectedCategory = currentTrip.summary.category
+            AlertDialog(
+                onDismissRequest = { showCategoryDialog = false },
+                title = { Text("Catégorie du trajet") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("PERSO", "PRO").forEach { option ->
+                            CategoryOption(
+                                label = option,
+                                selected = selectedCategory.equals(option, ignoreCase = true),
+                                onSelect = {
+                                    viewModel.updateCategory(option)
+                                    showCategoryDialog = false
+                                },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCategoryDialog = false }) { Text("Annuler") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryOption(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSelect)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(label, modifier = Modifier.padding(start = 4.dp))
     }
 }

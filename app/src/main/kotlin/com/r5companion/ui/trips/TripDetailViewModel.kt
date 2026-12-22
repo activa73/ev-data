@@ -19,7 +19,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class TripDetailViewModel @Inject constructor(
-    tripRepository: TripRepository,
+    private val tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -50,6 +50,21 @@ class TripDetailViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    fun updateCategory(category: String) {
+        val current = trip.value ?: return
+        if (current.summary.category == category) return
+        viewModelScope.launch {
+            tripRepository.updateTrip(
+                current.copy(
+                    summary = current.summary.copy(
+                        category = category,
+                        isSynced = false,
+                    ),
+                ),
+            )
+        }
+    }
 
     init {
         viewModelScope.launch {
