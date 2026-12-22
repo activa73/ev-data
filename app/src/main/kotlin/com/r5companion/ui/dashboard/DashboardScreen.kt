@@ -212,8 +212,6 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             Text(text = "Autonomie : ${telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—"}")
             Text(text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}")
             Text(text = "Statut : ${statusLabel(telemetry)}")
-            Text(text = "Source : ${telemetry?.source?.name ?: "—"}")
-            Text(text = "Horodatage : ${telemetry?.timestamp?.toString()?.take(19)?.replace('T', ' ') ?: "—"}")
         }
     }
 }
