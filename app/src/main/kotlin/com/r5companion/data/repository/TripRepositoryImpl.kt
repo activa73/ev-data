@@ -71,4 +71,8 @@ class TripRepositoryImpl @Inject constructor(
     override suspend fun markSynced(id: String) {
         tripDao.markSynced(id)
     }
+
+    override suspend fun deleteTrip(id: String) {
+        tripDao.deleteWithPoints(id)
+    }
 }

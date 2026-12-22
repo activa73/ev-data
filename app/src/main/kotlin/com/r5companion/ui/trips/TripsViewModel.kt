@@ -8,11 +8,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class TripsViewModel @Inject constructor(
-    tripRepository: TripRepository,
+    private val tripRepository: TripRepository,
 ) : ViewModel() {
 
     val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
@@ -21,4 +22,8 @@ class TripsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
+
+    fun deleteTrip(id: String) {
+        viewModelScope.launch { tripRepository.deleteTrip(id) }
+    }
 }

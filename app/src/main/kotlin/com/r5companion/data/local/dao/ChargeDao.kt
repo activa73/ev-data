@@ -27,4 +27,7 @@ interface ChargeDao {
 
     @Query("UPDATE charges SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
+
+    @Query("DELETE FROM charges WHERE id = :id")
+    suspend fun delete(id: String)
 }

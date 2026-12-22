@@ -10,4 +10,5 @@ interface ChargeRepository {
     suspend fun findActive(): Charge?
     suspend fun unsyncedCharges(): List<Charge>
     suspend fun markSynced(id: String)
+    suspend fun deleteCharge(id: String)
 }

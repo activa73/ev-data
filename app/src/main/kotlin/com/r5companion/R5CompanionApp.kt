@@ -12,6 +12,8 @@ import com.r5companion.data.worker.R5WorkerFactory
 import com.r5companion.data.worker.SyncWorker
 import com.r5companion.data.worker.TripAutoDetectionWorker
 import dagger.hilt.android.HiltAndroidApp
+import org.maplibre.android.MapLibre
+import org.maplibre.android.WellKnownTileServer
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -25,6 +27,7 @@ class R5CompanionApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        MapLibre.getInstance(this, "", WellKnownTileServer.MapLibre)
         scheduleWorkers()
     }
 

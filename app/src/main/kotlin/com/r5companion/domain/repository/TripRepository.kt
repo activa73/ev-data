@@ -13,4 +13,5 @@ interface TripRepository {
     suspend fun unsyncedTrips(): List<Trip>
     suspend fun findActiveTrip(): Trip?
     suspend fun markSynced(id: String)
+    suspend fun deleteTrip(id: String)
 }

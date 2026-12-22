@@ -32,4 +32,8 @@ class ChargeRepositoryImpl @Inject constructor(
     override suspend fun markSynced(id: String) {
         chargeDao.markSynced(id)
     }
+
+    override suspend fun deleteCharge(id: String) {
+        chargeDao.delete(id)
+    }
 }

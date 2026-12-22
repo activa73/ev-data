@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.r5companion.data.local.entity.TripEntity
 import kotlinx.coroutines.flow.Flow
@@ -33,4 +34,13 @@ interface TripDao {
 
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("DELETE FROM trip_points WHERE tripId = :id")
+    suspend fun deletePointsByTripId(id: String)
+
+    @Transaction
+    suspend fun deleteWithPoints(id: String) {
+        deletePointsByTripId(id)
+        delete(id)
+    }
 }
