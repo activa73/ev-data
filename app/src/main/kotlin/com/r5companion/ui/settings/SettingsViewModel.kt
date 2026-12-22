@@ -1,9 +1,13 @@
 package com.r5companion.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.bluetooth.BluetoothDeviceCandidate
 import com.r5companion.data.bluetooth.BluetoothMacScanner
+import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.model.RenaultCredentials
@@ -19,12 +23,14 @@ import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class BluetoothScanUiState(
@@ -40,6 +46,8 @@ class SettingsViewModel @Inject constructor(
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
+    private val kamereonTelemetryProvider: KamereonTelemetryProvider,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow(BluetoothScanUiState())
@@ -115,6 +123,40 @@ class SettingsViewModel @Inject constructor(
             _renaultMessage.value = result.fold(
                 onSuccess = { it },
                 onFailure = { "Échec : ${it.message ?: "connexion impossible"}" },
+            )
+        }
+    }
+
+    fun runKamereonDiagnostic() {
+        viewModelScope.launch {
+            _renaultMessage.value = "Diagnostic Kamereon complet en cours…"
+            val result = withContext(Dispatchers.IO) {
+                runCatching { kamereonTelemetryProvider.runDiagnostic() }
+            }
+            result.fold(
+                onSuccess = { entries ->
+                    val report = buildString {
+                        appendLine("GENERATED_AT=${System.currentTimeMillis()}")
+                        entries.forEach { entry ->
+                            appendLine("=== ${entry.name} ===")
+                            appendLine("URL=${entry.url}")
+                            appendLine("STATUS=${entry.status ?: "ERROR"}")
+                            entry.error?.let { appendLine("ERROR=$it") }
+                            appendLine(entry.body.orEmpty())
+                            appendLine()
+                        }
+                    }
+                    withContext(Dispatchers.IO) {
+                        File(appContext.filesDir, "kamereon_diag.txt").writeText(report)
+                    }
+                    val okCount = entries.count { it.status in 200..299 }
+                    _renaultMessage.value =
+                        "Diagnostic terminé : $okCount/${entries.size} endpoints OK " +
+                            "(rapport kamereon_diag.txt)."
+                },
+                onFailure = {
+                    _renaultMessage.value = "Échec diagnostic : ${it.message ?: "erreur inconnue"}"
+                },
             )
         }
     }

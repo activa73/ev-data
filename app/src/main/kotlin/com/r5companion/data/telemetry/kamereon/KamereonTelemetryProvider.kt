@@ -3,11 +3,19 @@ package com.r5companion.data.telemetry.kamereon
 import android.util.Log
 import com.r5companion.data.telemetry.SecureTokenStore
 import com.r5companion.data.telemetry.TelemetryProvider
+import com.r5companion.domain.model.BatteryTelemetry
 import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.ClimateTelemetry
+import com.r5companion.domain.model.EvProgramTelemetry
+import com.r5companion.domain.model.EvSettingsTelemetry
 import com.r5companion.domain.model.HvacStatus
+import com.r5companion.domain.model.LocationTelemetry
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.model.VehicleContractTelemetry
+import com.r5companion.domain.model.VehicleIdentityTelemetry
+import com.r5companion.domain.model.VehicleTelemetryDetails
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.forms.submitForm
@@ -22,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -57,11 +66,158 @@ class KamereonTelemetryProvider @Inject constructor(
             val (account, vehicleVin) = ensureVehicleIds(jwt, credentials)
             val batteryBase = carAdapterUrl(credentials, account, vehicleVin, version = 2)
             val base = carAdapterUrl(credentials, account, vehicleVin)
+            val commerce = "${credentials.kamereonUrl}/commerce/v1/accounts/$account"
+            val kcm = "$commerce/kamereon/kcm"
 
             val battery = runCatching { getKamereon<BatteryStatusResponse>("$batteryBase/battery-status", jwt, credentials) }.getOrNull()
             val cockpit = runCatching { getKamereon<CockpitResponse>("$base/cockpit", jwt, credentials) }.getOrNull()
             val location = runCatching { getKamereon<LocationResponse>("$base/location", jwt, credentials) }.getOrNull()
             val hvac = runCatching { getKamereon<HvacResponse>("$base/hvac-status", jwt, credentials) }.getOrNull()
+            val vehicleDetails = runCatching {
+                getKamereon<VehicleDetailsDto>("$commerce/vehicles/$vehicleVin/details", jwt, credentials)
+            }.getOrNull()
+            val contracts = runCatching {
+                getKamereon<List<VehicleContractDto>>(
+                    "$commerce/vehicles/$vehicleVin/contracts",
+                    jwt,
+                    credentials,
+                    extraParams = mapOf(
+                        "locale" to "fr_FR",
+                        "brand" to "RENAULT",
+                        "connectedServicesContracts" to "true",
+                        "warranty" to "true",
+                        "warrantyMaintenanceContracts" to "true",
+                    ),
+                )
+            }.getOrNull()
+            val evSettings = runCatching {
+                getKamereon<EvSettingsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/settings", jwt, credentials)
+            }.getOrNull()
+            val socLevels = runCatching {
+                getKamereon<EvSocLevelsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/soc-levels", jwt, credentials)
+            }.getOrNull()
+
+            val batteryTelemetry = battery?.attributes?.let { attrs ->
+                BatteryTelemetry(
+                    levelPct = attrs.batteryLevel,
+                    autonomyKm = attrs.batteryAutonomy,
+                    temperatureC = attrs.batteryTemperature,
+                    capacityKwh = attrs.batteryCapacity,
+                    availableEnergyKwh = attrs.batteryAvailableEnergy,
+                    plugStatus = attrs.plugStatus,
+                    chargingStatusRaw = attrs.chargingStatus,
+                    chargingPowerKw = attrs.chargingInstantaneousPower,
+                    chargingRemainingTimeMin = attrs.chargingRemainingTime,
+                    v2lStatusDisplay = attrs.v2lStatusDisplay,
+                    updatedAt = parseInstant(attrs.timestamp),
+                    chargingStatusUpdatedAt = parseInstant(attrs.chargingStatusLastUpdate),
+                    chargingRemainingUpdatedAt = parseInstant(attrs.chargingRemainingLastUpdate),
+                )
+            }
+            val evTelemetry = if (evSettings != null || socLevels != null) {
+                EvSettingsTelemetry(
+                    delegatedActivated = evSettings?.delegatedActivated,
+                    chargeMode = evSettings?.chargeModeRq,
+                    chargeTimeStart = evSettings?.chargeTimeStart,
+                    chargeDurationMin = evSettings?.chargeDuration,
+                    preconditioningTemperatureC = evSettings?.preconditioningTemperature,
+                    preconditioningHeatedSteeringWheel = evSettings?.preconditioningHeatedStrgWheel,
+                    preconditioningHeatedLeftSeat = evSettings?.preconditioningHeatedLeftSeat,
+                    preconditioningHeatedRightSeat = evSettings?.preconditioningHeatedRightSeat,
+                    programs = evSettings?.programs.orEmpty().map { program ->
+                        EvProgramTelemetry(
+                            activationStatus = program.programActivationStatus,
+                            type = program.programType,
+                            departureTime = program.programDepartureTime,
+                            monday = program.monday,
+                            tuesday = program.tuesday,
+                            wednesday = program.wednesday,
+                            thursday = program.thursday,
+                            friday = program.friday,
+                            saturday = program.saturday,
+                            sunday = program.sunday,
+                        )
+                    },
+                    settingsUpdatedAt = parseInstant(evSettings?.lastSettingsUpdateTimestamp),
+                    socMinPct = socLevels?.socMin,
+                    socTargetPct = socLevels?.socTarget,
+                    socLevelsUpdatedAt = parseInstant(socLevels?.lastEnergyUpdateTimestamp),
+                )
+            } else {
+                null
+            }
+            val climateTelemetry = hvac?.let { response ->
+                ClimateTelemetry(
+                    status = mapHvacStatus(response.statusCode),
+                    internalTemperatureC = response.internalTemperatureC,
+                    socThresholdPct = response.socThresholdPct,
+                    updatedAt = parseInstant(response.updatedAtRaw),
+                )
+            }
+            val locationTelemetry = location?.let { response ->
+                LocationTelemetry(
+                    latitude = response.latitude,
+                    longitude = response.longitude,
+                    updatedAt = parseInstant(response.updatedAtRaw),
+                )
+            }
+            val identityTelemetry = vehicleDetails?.let { details ->
+                VehicleIdentityTelemetry(
+                    vin = details.vin,
+                    registrationNumber = details.registrationNumber,
+                    registrationDate = details.registrationDate,
+                    firstRegistrationDate = details.firstRegistrationDate,
+                    manufacturingDate = details.manufacturingDate,
+                    deliveryDate = details.deliveryDate,
+                    passToSalesDate = details.passToSalesDate,
+                    brand = details.brand?.label,
+                    model = details.model?.label,
+                    modelCode = details.model?.code,
+                    version = details.version?.code,
+                    energy = details.energy?.label,
+                    energyCode = details.energy?.code,
+                    engineEnergyType = details.engineEnergyType,
+                    batteryType = details.batteryType,
+                    battery = details.battery?.label ?: details.battery?.code,
+                    engineType = details.engineType,
+                    engineRatio = details.engineRatio,
+                    gearbox = details.gearbox?.label ?: details.gearbox?.code,
+                    bodyType = details.bodyType?.label ?: details.bodyType?.code,
+                    steeringSide = details.steeringSide?.label ?: details.steeringSide?.code,
+                    radioType = details.radioType?.label ?: details.radioType?.code,
+                    tcu = details.tcu?.label ?: details.tcu?.code,
+                    family = details.family?.label ?: details.family?.code,
+                    deliveryCountry = details.deliveryCountry?.label ?: details.deliveryCountry?.code,
+                    registrationCountry = details.registrationCountry?.label
+                        ?: details.registrationCountry?.code,
+                    geographicalDeliveryArea = details.geographicalDeliveryArea?.label
+                        ?: details.geographicalDeliveryArea?.code,
+                    yearsOfMaintenance = details.yearsOfMaintenance,
+                    connectivityTechnology = details.connectivityTechnology,
+                    easyConnectStore = details.easyConnectStore,
+                    electrical = details.electrical,
+                    premiumSubscribed = details.premiumSubscribed,
+                    radioCode = details.radioCode,
+                    vcd = details.vcd,
+                )
+            }
+            val contractsTelemetry = contracts.orEmpty().map { contract ->
+                VehicleContractTelemetry(
+                    code = contract.code,
+                    type = contract.type,
+                    description = contract.description,
+                    status = contract.status,
+                    statusLabel = contract.statusLabel,
+                    startDate = contract.startDate,
+                    endDate = contract.endDate,
+                    durationMonths = contract.durationMonths,
+                    connectivityType = contract.connectivityType,
+                    manager = contract.manager,
+                    salesOption = contract.salesOption,
+                    price = contract.price,
+                    currency = contract.currency,
+                )
+            }
 
             snapshot.copy(
                 batteryPct = battery?.batteryPct,
@@ -72,6 +228,17 @@ class KamereonTelemetryProvider @Inject constructor(
                 latitude = location?.latitude,
                 longitude = location?.longitude,
                 hvacStatus = mapHvacStatus(hvac?.statusCode),
+                details = VehicleTelemetryDetails(
+                    battery = batteryTelemetry,
+                    evSettings = evTelemetry,
+                    climate = climateTelemetry,
+                    location = locationTelemetry,
+                    identity = identityTelemetry,
+                    contracts = contractsTelemetry,
+                    cockpitUpdatedAt = parseInstant(cockpit?.updatedAtRaw),
+                    fuelQuantity = cockpit?.fuelQuantity,
+                    syncedAt = Clock.System.now(),
+                ),
             )
         } catch (exception: Exception) {
             Log.w(TAG, "Kamereon indisponible : ${exception.message}")
@@ -112,6 +279,88 @@ class KamereonTelemetryProvider @Inject constructor(
             credentials,
         )
     }
+
+    suspend fun runDiagnostic(): List<KamereonEndpointDiagnostic> {
+        val credentials = secureTokenStore.loadCredentials()
+        if (!credentials.isConfigured) {
+            error("Identifiants Renault incomplets (à renseigner dans Réglages)")
+        }
+        val jwt = ensureJwt(credentials)
+        val (account, vehicleVin) = ensureVehicleIds(jwt, credentials)
+
+        val commerce = "${credentials.kamereonUrl}/commerce/v1/accounts/$account"
+        val kca = "$commerce/kamereon/kca/car-adapter"
+        val kcm = "$commerce/kamereon/kcm"
+        val endpoints = listOf(
+            DiagEndpoint("vehicles", "$commerce/vehicles"),
+            DiagEndpoint("details", "$commerce/vehicles/$vehicleVin/details"),
+            DiagEndpoint(
+                "contracts",
+                "$commerce/vehicles/$vehicleVin/contracts",
+                mapOf(
+                    "locale" to "fr_FR",
+                    "brand" to "RENAULT",
+                    "connectedServicesContracts" to "true",
+                    "warranty" to "true",
+                    "warrantyMaintenanceContracts" to "true",
+                ),
+            ),
+            DiagEndpoint("alerts", "$commerce/kamereon/vehicles/$vehicleVin/alerts"),
+            DiagEndpoint("battery-status-v2", "$kca/v2/cars/$vehicleVin/battery-status"),
+            DiagEndpoint("cockpit-v2", "$kca/v2/cars/$vehicleVin/cockpit"),
+            DiagEndpoint("cockpit-v1", "$kca/v1/cars/$vehicleVin/cockpit"),
+            DiagEndpoint("location", "$kca/v1/cars/$vehicleVin/location"),
+            DiagEndpoint("hvac-status", "$kca/v1/cars/$vehicleVin/hvac-status"),
+            DiagEndpoint("lock-status", "$kca/v1/cars/$vehicleVin/lock-status"),
+            DiagEndpoint("pressure", "$kca/v1/cars/$vehicleVin/pressure"),
+            DiagEndpoint("res-state", "$kca/v1/cars/$vehicleVin/res-state"),
+            DiagEndpoint("charge-mode", "$kca/v1/cars/$vehicleVin/charge-mode"),
+            DiagEndpoint("charge-schedule", "$kca/v1/cars/$vehicleVin/charge-schedule"),
+            DiagEndpoint("charging-settings", "$kca/v1/cars/$vehicleVin/charging-settings"),
+            DiagEndpoint("charge-history", "$kca/v1/cars/$vehicleVin/charge-history"),
+            DiagEndpoint("charges", "$kca/v1/cars/$vehicleVin/charges"),
+            DiagEndpoint("hvac-settings", "$kca/v1/cars/$vehicleVin/hvac-settings"),
+            DiagEndpoint("hvac-history", "$kca/v1/cars/$vehicleVin/hvac-history"),
+            DiagEndpoint("hvac-sessions", "$kca/v1/cars/$vehicleVin/hvac-sessions"),
+            DiagEndpoint("notification-settings", "$kca/v1/cars/$vehicleVin/notification-settings"),
+            DiagEndpoint("kcm-ev-settings", "$kcm/v1/vehicles/$vehicleVin/ev/settings"),
+            DiagEndpoint("kcm-ev-soc-levels", "$kcm/v1/vehicles/$vehicleVin/ev/soc-levels"),
+            DiagEndpoint("kcm-ev-soc-level", "$kcm/v1/vehicles/$vehicleVin/ev/soc-level"),
+        )
+
+        return endpoints.map { endpoint ->
+            try {
+                val response = client.get(endpoint.url) {
+                    header("Content-type", "application/vnd.api+json")
+                    header("apikey", credentials.kamereonApiKey)
+                    header("x-gigya-id_token", jwt)
+                    parameter("country", credentials.country)
+                    endpoint.params.forEach { (key, value) -> parameter(key, value) }
+                }
+                KamereonEndpointDiagnostic(
+                    name = endpoint.name,
+                    url = endpoint.url,
+                    status = response.status.value,
+                    body = response.bodyAsText(),
+                    error = null,
+                )
+            } catch (exception: Exception) {
+                KamereonEndpointDiagnostic(
+                    name = endpoint.name,
+                    url = endpoint.url,
+                    status = null,
+                    body = null,
+                    error = "${exception::class.simpleName}: ${exception.message}",
+                )
+            }
+        }
+    }
+
+    private data class DiagEndpoint(
+        val name: String,
+        val url: String,
+        val params: Map<String, String> = emptyMap(),
+    )
 
     private suspend fun ensureJwt(credentials: RenaultCredentials): String {
         secureTokenStore.validJwt()?.let { return it }
@@ -232,12 +481,14 @@ class KamereonTelemetryProvider @Inject constructor(
         url: String,
         jwt: String,
         credentials: RenaultCredentials,
+        extraParams: Map<String, String> = emptyMap(),
     ): T =
         client.get(url) {
             header("Content-type", "application/vnd.api+json")
             header("apikey", credentials.kamereonApiKey)
             header("x-gigya-id_token", jwt)
             parameter("country", credentials.country)
+            extraParams.forEach { (key, value) -> parameter(key, value) }
         }.decodeJson<T>()
 
     private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decodeJson(): T =
@@ -263,6 +514,11 @@ class KamereonTelemetryProvider @Inject constructor(
         "OFF" -> HvacStatus.OFF
         else -> HvacStatus.UNKNOWN
     }
+
+    private fun parseInstant(raw: String?): Instant? =
+        raw?.takeIf { it.isNotBlank() }?.let { value ->
+            runCatching { Instant.parse(value) }.getOrNull()
+        }
 
     private companion object {
         const val TAG = "KamereonTelemetry"

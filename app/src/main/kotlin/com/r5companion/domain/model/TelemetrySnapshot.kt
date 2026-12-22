@@ -20,5 +20,6 @@ data class TelemetrySnapshot(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val hvacStatus: HvacStatus = HvacStatus.UNKNOWN,
+    val details: VehicleTelemetryDetails? = null,
     val source: TelemetrySource = TelemetrySource.MOCK,
 )

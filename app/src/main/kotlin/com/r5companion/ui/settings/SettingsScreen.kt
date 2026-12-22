@@ -237,6 +237,12 @@ fun SettingsScreen(
                     ) {
                         Text("Tester la connexion")
                     }
+                    Button(
+                        onClick = { viewModel.runKamereonDiagnostic() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Diagnostic complet Kamereon")
+                    }
                     TextButton(
                         onClick = { viewModel.clearRenaultCredentials() },
                         modifier = Modifier.fillMaxWidth(),

@@ -12,6 +12,7 @@ import com.r5companion.ui.settings.SettingsScreen
 import com.r5companion.ui.stats.StatsScreen
 import com.r5companion.ui.trips.TripDetailScreen
 import com.r5companion.ui.trips.TripsScreen
+import com.r5companion.ui.vehicle.VehicleDetailsScreen
 
 @Composable
 fun AppNavHost() {
@@ -26,6 +27,7 @@ fun AppNavHost() {
                 onOpenTrips = { navController.navigate(Screen.Trips.route) },
                 onOpenCharges = { navController.navigate(Screen.Charges.route) },
                 onOpenStats = { navController.navigate(Screen.Stats.route) },
+                onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
                 onOpenSettings = { navController.navigate(Screen.Settings.route) },
             )
         }
@@ -46,6 +48,9 @@ fun AppNavHost() {
         }
         composable(Screen.Stats.route) {
             StatsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Screen.VehicleDetails.route) {
+            VehicleDetailsScreen(onBack = { navController.popBackStack() })
         }
         composable(Screen.Settings.route) {
             SettingsScreen(onBack = { navController.popBackStack() })

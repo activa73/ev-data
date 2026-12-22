@@ -43,6 +43,7 @@ fun DashboardScreen(
     onOpenTrips: () -> Unit,
     onOpenCharges: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -110,6 +111,9 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             VehicleStatusCard(state.profile, state.telemetry)
+            Button(onClick = onOpenVehicleDetails, modifier = Modifier.fillMaxWidth()) {
+                Text("Toutes les infos véhicule")
+            }
             LastTripCard()
 
             Button(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
