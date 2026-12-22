@@ -10,15 +10,34 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 
+interface StatsBucket {
+    val tripCount: Int
+    val distanceKm: Double
+    val durationSec: Long
+    val energyConsumedKwh: Double
+    val consumptionKwh100Km: Double?
+    val chargedKwh: Double
+}
+
 data class DailyStats(
     val date: LocalDate,
-    val tripCount: Int = 0,
-    val distanceKm: Double = 0.0,
-    val durationSec: Long = 0L,
-    val energyConsumedKwh: Double = 0.0,
-    val consumptionKwh100Km: Double? = null,
-    val chargedKwh: Double = 0.0,
-)
+    override val tripCount: Int = 0,
+    override val distanceKm: Double = 0.0,
+    override val durationSec: Long = 0L,
+    override val energyConsumedKwh: Double = 0.0,
+    override val consumptionKwh100Km: Double? = null,
+    override val chargedKwh: Double = 0.0,
+) : StatsBucket
+
+data class WeeklyPeriodStats(
+    val weekNumber: Int,
+    override val tripCount: Int = 0,
+    override val distanceKm: Double = 0.0,
+    override val durationSec: Long = 0L,
+    override val energyConsumedKwh: Double = 0.0,
+    override val consumptionKwh100Km: Double? = null,
+    override val chargedKwh: Double = 0.0,
+) : StatsBucket
 
 data class WeeklyStats(
     val days: List<DailyStats>,
@@ -26,6 +45,10 @@ data class WeeklyStats(
 
 data class MonthlyStats(
     val days: List<DailyStats>,
+)
+
+data class YearlyStats(
+    val weeks: List<WeeklyPeriodStats>,
 )
 
 /** Statistiques détaillées par jour de la semaine en cours (lundi → dimanche). */

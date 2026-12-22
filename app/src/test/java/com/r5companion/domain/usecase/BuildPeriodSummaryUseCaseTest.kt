@@ -153,6 +153,44 @@ class BuildPeriodSummaryUseCaseTest {
     }
 
     @Test
+    fun `year summary starts on first day of current year`() {
+        val now = Instant.parse("2026-12-23T11:00:00Z")
+        val zone = ZoneId.of("Europe/Paris")
+        val currentYear = Trip(
+            summary = TripSummary(
+                id = "current-year",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse("2026-01-01T09:00:00Z"),
+            ),
+            metrics = TripMetrics(distanceKm = 10.0, energyConsumedKwh = 2.0),
+        )
+        val previousYear = Trip(
+            summary = TripSummary(
+                id = "previous-year",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse("2025-12-31T09:00:00Z"),
+            ),
+            metrics = TripMetrics(distanceKm = 100.0, energyConsumedKwh = 15.0),
+        )
+
+        val summary = useCase(
+            listOf(currentYear, previousYear),
+            emptyList(),
+            Period.ANNEE,
+            settings,
+            now,
+            zone,
+        )
+
+        assertEquals(1, summary.tripCount)
+        assertEquals(10.0, summary.distanceKm, 1e-9)
+    }
+
+    @Test
     fun `all period includes old trips`() {
         val summary = useCase(listOf(trip(400, 50.0)), emptyList(), Period.TOUT, settings, now)
 

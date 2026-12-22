@@ -1,0 +1,62 @@
+package com.r5companion.domain.usecase
+
+import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.Trip
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.IsoFields
+import javax.inject.Inject
+
+/** Statistiques détaillées par semaine ISO de l'année en cours (1 → 52 ou 53). */
+class BuildYearlyStatsUseCase @Inject constructor() {
+
+    operator fun invoke(
+        trips: List<Trip>,
+        charges: List<Charge>,
+        now: Instant = Clock.System.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): YearlyStats {
+        val weekBasedYear = localDate(now, zone).get(IsoFields.WEEK_BASED_YEAR)
+        val totalWeeks = weeksInYear(weekBasedYear)
+        val tripsByWeek = trips.groupBy { weekNumber(it.summary.startTime, zone, weekBasedYear) }
+        val chargesByWeek = charges.groupBy { weekNumber(it.startTime, zone, weekBasedYear) }
+
+        val weeks = (1..totalWeeks).map { week ->
+            val weekTrips = tripsByWeek[week].orEmpty()
+            val weekCharges = chargesByWeek[week].orEmpty()
+            val distanceKm = weekTrips.sumOf { it.metrics.distanceKm }
+            val energyKwh = weekTrips.sumOf { it.metrics.energyConsumedKwh }
+            WeeklyPeriodStats(
+                weekNumber = week,
+                tripCount = weekTrips.size,
+                distanceKm = distanceKm,
+                durationSec = weekTrips.sumOf { it.metrics.durationSec },
+                energyConsumedKwh = energyKwh,
+                consumptionKwh100Km = if (distanceKm > 0.0) {
+                    energyKwh / distanceKm * 100.0
+                } else {
+                    null
+                },
+                chargedKwh = weekCharges.sumOf { it.energyAddedKwh ?: 0.0 },
+            )
+        }
+        return YearlyStats(weeks = weeks)
+    }
+}
+
+internal fun weeksInYear(year: Int): Int =
+    LocalDate.of(year, 12, 28).get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+
+private fun weekNumber(instant: Instant, zone: ZoneId, year: Int): Int? {
+    val date = localDate(instant, zone)
+    return if (date.get(IsoFields.WEEK_BASED_YEAR) == year) {
+        date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+    } else {
+        null
+    }
+}
+
+internal fun currentYearStartDate(now: Instant, zone: ZoneId): LocalDate =
+    LocalDate.of(localDate(now, zone).year, 1, 1)

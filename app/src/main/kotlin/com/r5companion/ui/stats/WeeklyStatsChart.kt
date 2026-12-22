@@ -33,9 +33,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.r5companion.domain.usecase.DailyStats
 import com.r5companion.domain.usecase.MonthlyStats
+import com.r5companion.domain.usecase.StatsBucket
 import com.r5companion.domain.usecase.WeeklyStats
+import com.r5companion.domain.usecase.YearlyStats
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -48,17 +49,17 @@ enum class StatsMetric(val label: String, val unit: String?) {
     ENERGY_CONSUMED("Énergie consommée", "kWh"),
     ENERGY_CHARGED("Énergie rechargée", "kWh");
 
-    fun value(day: DailyStats): Double? = when (this) {
-        TRIPS -> day.tripCount.toDouble()
-        DISTANCE -> day.distanceKm
-        DURATION -> day.durationSec / 60.0
-        AVG_CONSUMPTION -> day.consumptionKwh100Km
-        ENERGY_CONSUMED -> day.energyConsumedKwh
-        ENERGY_CHARGED -> day.chargedKwh
+    fun value(bucket: StatsBucket): Double? = when (this) {
+        TRIPS -> bucket.tripCount.toDouble()
+        DISTANCE -> bucket.distanceKm
+        DURATION -> bucket.durationSec / 60.0
+        AVG_CONSUMPTION -> bucket.consumptionKwh100Km
+        ENERGY_CONSUMED -> bucket.energyConsumedKwh
+        ENERGY_CHARGED -> bucket.chargedKwh
     }
 
-    fun average(days: List<DailyStats>): Double {
-        val values = days.mapNotNull { value(it) }
+    fun average(buckets: List<StatsBucket>): Double {
+        val values = buckets.mapNotNull { value(it) }
         return if (values.isEmpty()) 0.0 else values.average()
     }
 
@@ -113,11 +114,32 @@ fun MonthlyStatsChart(
     )
 }
 
+@Composable
+fun YearlyStatsChart(
+    stats: YearlyStats,
+    modifier: Modifier = Modifier,
+) {
+    val lastIndex = stats.weeks.lastIndex
+    val weekLabels = stats.weeks.mapIndexed { index, week ->
+        val weekNumber = week.weekNumber
+        val showLabel = index == 0 ||
+            index == lastIndex ||
+            (weekNumber % 5 == 0 && lastIndex - index >= 2)
+        if (showLabel) weekNumber.toString() else ""
+    }
+    DailyStatsChart(
+        title = "Année en cours",
+        days = stats.weeks,
+        dayLabels = weekLabels,
+        modifier = modifier,
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailyStatsChart(
     title: String,
-    days: List<DailyStats>,
+    days: List<StatsBucket>,
     dayLabels: List<String>,
     modifier: Modifier = Modifier,
 ) {

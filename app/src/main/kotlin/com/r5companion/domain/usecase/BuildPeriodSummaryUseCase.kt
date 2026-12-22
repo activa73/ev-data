@@ -43,7 +43,10 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
                 .atStartOfDay(zone)
                 .toInstant()
                 .toEpochMilli()
-            Period.ANNEE -> now.toEpochMilliseconds() - 365L * DAY_MS
+            Period.ANNEE -> currentYearStartDate(now, zone)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
             Period.TOUT -> Long.MIN_VALUE
         }
 
@@ -72,7 +75,4 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         )
     }
 
-    private companion object {
-        const val DAY_MS = 86_400_000L
-    }
 }
