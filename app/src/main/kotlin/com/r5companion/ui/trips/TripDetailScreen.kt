@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.model.Trip
+import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -69,7 +70,7 @@ fun TripDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = formatTripStartDateTime(currentTrip.summary.startTime),
+                text = formatFrenchDateTime(currentTrip.summary.startTime),
                 style = MaterialTheme.typography.titleMedium,
             )
 

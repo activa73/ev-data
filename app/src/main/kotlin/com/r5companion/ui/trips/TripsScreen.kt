@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.model.Trip
+import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,7 +108,7 @@ private fun TripRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = trip.summary.startTime.toString().take(16).replace('T', ' '),
+                    text = formatFrenchDateTime(trip.summary.startTime),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(text = "Distance : %.1f km".format(trip.metrics.distanceKm))

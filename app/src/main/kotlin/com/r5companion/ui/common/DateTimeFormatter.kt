@@ -1,4 +1,4 @@
-package com.r5companion.ui.trips
+package com.r5companion.ui.common
 
 import kotlinx.datetime.Instant
 import java.time.Instant as JavaInstant
@@ -7,7 +7,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /** Formate le début d'un trajet en français, ex. « lundi 1er décembre 10h35 ». */
-fun formatTripStartDateTime(
+fun formatFrenchDateTime(
     instant: Instant,
     zoneId: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.FRENCH,

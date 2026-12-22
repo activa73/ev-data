@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.model.Charge
+import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +101,7 @@ private fun ChargeRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = charge.startTime.toString().take(16).replace('T', ' '),
+                    text = formatFrenchDateTime(charge.startTime),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(text = "Lieu : ${charge.locationName ?: charge.locationType.name}")
