@@ -6,6 +6,7 @@ import com.r5companion.data.bluetooth.BluetoothDeviceCandidate
 import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.ChargingPlace
+import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleBattery
@@ -14,6 +15,7 @@ import com.r5companion.domain.model.VehicleMotorization
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.domain.model.VehicleVariants
 import com.r5companion.domain.repository.ChargingPlaceRepository
+import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +39,7 @@ class SettingsViewModel @Inject constructor(
     private val bluetoothMacScanner: BluetoothMacScanner,
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
+    private val renaultCredentialsRepository: RenaultCredentialsRepository,
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow(BluetoothScanUiState())
@@ -44,6 +47,11 @@ class SettingsViewModel @Inject constructor(
 
     private val _profileDetectionMessage = MutableStateFlow<String?>(null)
     val profileDetectionMessage: StateFlow<String?> = _profileDetectionMessage.asStateFlow()
+
+    private val _renaultMessage = MutableStateFlow<String?>(null)
+    val renaultMessage: StateFlow<String?> = _renaultMessage.asStateFlow()
+
+    val renaultCredentials: StateFlow<RenaultCredentials> = renaultCredentialsRepository.credentials
 
     val settings: StateFlow<UserSettings?> = settingsRepository.settings
         .stateIn(
@@ -61,6 +69,61 @@ class SettingsViewModel @Inject constructor(
 
     fun selectSource(source: TelemetrySource) {
         viewModelScope.launch { settingsRepository.setTelemetrySource(source) }
+    }
+
+    fun saveRenaultCredentials(
+        email: String,
+        password: String,
+        gigyaApiKey: String,
+        kamereonApiKey: String,
+        country: String,
+        gigyaUrl: String,
+        kamereonUrl: String,
+    ) {
+        viewModelScope.launch {
+            val credentials = RenaultCredentials(
+                email = email,
+                password = password,
+                gigyaApiKey = gigyaApiKey,
+                kamereonApiKey = kamereonApiKey,
+                country = country,
+                gigyaUrl = gigyaUrl,
+                kamereonUrl = kamereonUrl,
+            ).normalized()
+            renaultCredentialsRepository.saveCredentials(credentials)
+            val switched = credentials.isConfigured &&
+                settings.value?.telemetrySource != TelemetrySource.KAMEREON
+            if (switched) {
+                settingsRepository.setTelemetrySource(TelemetrySource.KAMEREON)
+            }
+            _renaultMessage.value = if (credentials.isConfigured) {
+                if (switched) {
+                    "Identifiants enregistrés (chiffrés). Source passée sur Renault Kamereon."
+                } else {
+                    "Identifiants enregistrés (stockage chiffré)."
+                }
+            } else {
+                "Identifiants incomplets : renseignez email, mot de passe et les deux clés API."
+            }
+        }
+    }
+
+    fun testRenaultConnection() {
+        viewModelScope.launch {
+            _renaultMessage.value = "Test de connexion à My Renault…"
+            val result = renaultCredentialsRepository.testConnection()
+            _renaultMessage.value = result.fold(
+                onSuccess = { it },
+                onFailure = { "Échec : ${it.message ?: "connexion impossible"}" },
+            )
+        }
+    }
+
+    fun clearRenaultCredentials() {
+        viewModelScope.launch {
+            renaultCredentialsRepository.clearCredentials()
+            _renaultMessage.value = "Identifiants Renault effacés."
+        }
     }
 
     fun saveBluetoothMac(mac: String) {

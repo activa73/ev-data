@@ -28,56 +28,98 @@ data class GigyaAccountResponse(val data: Data? = null) {
 @Serializable
 data class PersonResponse(val accounts: List<Account>? = null) {
     @Serializable
-    data class Account(@SerialName("accountId") val accountId: String? = null)
+    data class Account(
+        @SerialName("accountId") val accountId: String? = null,
+        @SerialName("accountType") val accountType: String? = null,
+        @SerialName("accountStatus") val accountStatus: String? = null,
+    )
 }
 
 @Serializable
-data class VehiclesResponse(val accounts: List<Account>? = null) {
+data class VehiclesResponse(
+    @SerialName("accountId") val accountId: String? = null,
+    @SerialName("vehicleLinks") val vehicleLinks: List<VehicleLink>? = null,
+) {
     @Serializable
-    data class Account(val vehicles: List<Vehicle>? = null)
-
-    @Serializable
-    data class Vehicle(val vin: String? = null)
+    data class VehicleLink(val vin: String? = null)
 }
 
 @Serializable
 data class BatteryStatusResponse(
-    @SerialName("batteryStatus") val batteryStatus: BatteryStatus? = null,
+    @SerialName("data") val data: Data? = null,
 ) {
     @Serializable
-    data class BatteryStatus(
+    data class Data(val attributes: Attributes? = null)
+
+    @Serializable
+    data class Attributes(
         @SerialName("batteryLevel") val batteryLevel: Int? = null,
-        @SerialName("remainingRange") val remainingRange: Double? = null,
-        @SerialName("chargingStatus") val chargingStatus: Status? = null,
-        @SerialName("chargingPower") val chargingPower: Double? = null,
+        @SerialName("batteryAutonomy") val batteryAutonomy: Double? = null,
+        @SerialName("chargingStatus") val chargingStatus: Double? = null,
+        @SerialName("chargingInstantaneousPower") val chargingInstantaneousPower: Double? = null,
+        @SerialName("plugStatus") val plugStatus: Int? = null,
+    )
+
+    val batteryPct: Int? get() = data?.attributes?.batteryLevel
+    val rangeKm: Double? get() = data?.attributes?.batteryAutonomy
+    val chargingStatus: Double? get() = data?.attributes?.chargingStatus
+    val chargingPowerKw: Double? get() = data?.attributes?.chargingInstantaneousPower
+}
+
+@Serializable
+data class CockpitResponse(
+    @SerialName("data") val data: Data? = null,
+    @SerialName("cockpit") val cockpit: Cockpit? = null,
+) {
+    @Serializable
+    data class Data(val attributes: Attributes? = null)
+
+    @Serializable
+    data class Attributes(@SerialName("totalMileage") val totalMileage: Double? = null)
+
+    @Serializable
+    data class Cockpit(@SerialName("mileage") val mileage: Double? = null)
+
+    val odometerKm: Double? get() = data?.attributes?.totalMileage ?: cockpit?.mileage
+}
+
+@Serializable
+data class LocationResponse(
+    @SerialName("data") val data: Data? = null,
+    @SerialName("location") val location: Location? = null,
+) {
+    @Serializable
+    data class Data(val attributes: Attributes? = null)
+
+    @Serializable
+    data class Attributes(
+        @SerialName("gpsLatitude") val latitude: Double? = null,
+        @SerialName("gpsLongitude") val longitude: Double? = null,
     )
 
     @Serializable
-    data class Status(val code: String? = null)
-}
-
-@Serializable
-data class CockpitResponse(@SerialName("cockpit") val cockpit: Cockpit? = null) {
-    @Serializable
-    data class Cockpit(@SerialName("mileage") val mileage: Double? = null)
-}
-
-@Serializable
-data class LocationResponse(@SerialName("location") val location: Location? = null) {
-    @Serializable
     data class Location(val latitude: Double? = null, val longitude: Double? = null)
+
+    val latitude: Double? get() = data?.attributes?.latitude ?: location?.latitude
+    val longitude: Double? get() = data?.attributes?.longitude ?: location?.longitude
 }
 
 @Serializable
-data class HvacResponse(@SerialName("hvacStatus") val hvacStatus: Status? = null) {
+data class HvacResponse(
+    @SerialName("data") val data: Data? = null,
+    @SerialName("hvacStatus") val hvacStatus: Status? = null,
+) {
+    @Serializable
+    data class Data(val attributes: Attributes? = null)
+
+    @Serializable
+    data class Attributes(@SerialName("hvacStatus") val hvacStatus: String? = null)
+
     @Serializable
     data class Status(val code: String? = null)
-}
 
-@Serializable
-data class VehicleDetailsResponse(
-    @SerialName("vehicleDetails") val vehicleDetails: VehicleDetailsDto? = null,
-)
+    val statusCode: String? get() = data?.attributes?.hvacStatus ?: hvacStatus?.code
+}
 
 @Serializable
 data class VehicleDetailsDto(

@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,9 +65,20 @@ fun SettingsScreen(
     val places by viewModel.chargingPlaces.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val profileDetectionMessage by viewModel.profileDetectionMessage.collectAsStateWithLifecycle()
+    val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
+    val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
+    val renaultConfigured = renaultCredentials.isConfigured
     val forcedMock = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
     val context = LocalContext.current
     var permissionDenied by remember { mutableStateOf(false) }
+
+    var renaultEmail by remember(renaultCredentials.email) { mutableStateOf(renaultCredentials.email) }
+    var renaultPassword by remember(renaultCredentials.password) { mutableStateOf(renaultCredentials.password) }
+    var gigyaApiKey by remember(renaultCredentials.gigyaApiKey) { mutableStateOf(renaultCredentials.gigyaApiKey) }
+    var kamereonApiKey by remember(renaultCredentials.kamereonApiKey) { mutableStateOf(renaultCredentials.kamereonApiKey) }
+    var renaultCountry by remember(renaultCredentials.country) { mutableStateOf(renaultCredentials.country) }
+    var gigyaUrl by remember(renaultCredentials.gigyaUrl) { mutableStateOf(renaultCredentials.gigyaUrl) }
+    var kamereonUrl by remember(renaultCredentials.kamereonUrl) { mutableStateOf(renaultCredentials.kamereonUrl) }
 
     val requiredPermissions = remember {
         buildList {
@@ -111,11 +123,14 @@ fun SettingsScreen(
                 ) {
                     Text("Source de télémétrie", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = if (forcedMock) {
-                            "Mock forcé par BuildConfig.DEBUG && USE_MOCK_TELEMETRY. " +
-                                "Le choix ci-dessous sera ignoré dans ce build."
-                        } else {
-                            "La source choisie pilote le provider actif."
+                        text = when {
+                            settings?.telemetrySource == TelemetrySource.KAMEREON && !renaultConfigured ->
+                                "Renault Kamereon sélectionné mais identifiants non renseignés : " +
+                                    "repli temporaire sur Mock."
+                            forcedMock && !renaultConfigured ->
+                                "Mock par défaut en debug. Renseignez les identifiants My Renault " +
+                                    "ci-dessous puis choisissez Renault Kamereon."
+                            else -> "La source choisie pilote le provider actif."
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -135,6 +150,101 @@ fun SettingsScreen(
                             )
                             Text(sourceLabel(source))
                         }
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Compte My Renault", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Clés API Gigya et Kamereon préremplies. Saisis ton email et ton mot de passe " +
+                            "My Renault : stockage chiffré sur le téléphone (Keystore).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = renaultEmail,
+                        onValueChange = { renaultEmail = it },
+                        label = { Text("Email My Renault") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = renaultPassword,
+                        onValueChange = { renaultPassword = it },
+                        label = { Text("Mot de passe") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = gigyaApiKey,
+                        onValueChange = { gigyaApiKey = it },
+                        label = { Text("Clé API Gigya") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = kamereonApiKey,
+                        onValueChange = { kamereonApiKey = it },
+                        label = { Text("Clé API Kamereon") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = renaultCountry,
+                        onValueChange = { renaultCountry = it },
+                        label = { Text("Pays (FR par défaut)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = gigyaUrl,
+                        onValueChange = { gigyaUrl = it },
+                        label = { Text("URL Gigya") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = kamereonUrl,
+                        onValueChange = { kamereonUrl = it },
+                        label = { Text("URL Kamereon") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.saveRenaultCredentials(
+                                email = renaultEmail,
+                                password = renaultPassword,
+                                gigyaApiKey = gigyaApiKey,
+                                kamereonApiKey = kamereonApiKey,
+                                country = renaultCountry,
+                                gigyaUrl = gigyaUrl,
+                                kamereonUrl = kamereonUrl,
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Enregistrer les identifiants")
+                    }
+                    Button(
+                        onClick = { viewModel.testRenaultConnection() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Tester la connexion")
+                    }
+                    TextButton(
+                        onClick = { viewModel.clearRenaultCredentials() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Effacer les identifiants Renault")
+                    }
+                    renaultMessage?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -360,7 +470,8 @@ fun SettingsScreen(
             }
 
             Text(
-                "Identifiants Renault et Supabase : renseignés dans local.properties (non commité).",
+                "Identifiants Renault : saisis ci-dessus et stockés chiffrés sur le téléphone. " +
+                    "Clés Supabase : local.properties (non commité).",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

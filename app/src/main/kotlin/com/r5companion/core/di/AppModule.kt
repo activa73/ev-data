@@ -12,6 +12,7 @@ import com.r5companion.data.local.db.AppDatabase
 import com.r5companion.data.local.db.MIGRATION_1_2
 import com.r5companion.data.repository.ChargeRepositoryImpl
 import com.r5companion.data.repository.ChargingPlaceRepositoryImpl
+import com.r5companion.data.repository.RenaultCredentialsRepositoryImpl
 import com.r5companion.data.repository.SettingsRepositoryImpl
 import com.r5companion.data.repository.SyncRepositoryImpl
 import com.r5companion.data.repository.TelemetryRepositoryImpl
@@ -25,6 +26,7 @@ import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.CsvFileWriter
+import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
@@ -62,6 +64,12 @@ abstract class AppModule {
     @Binds
     @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRenaultCredentialsRepository(
+        impl: RenaultCredentialsRepositoryImpl,
+    ): RenaultCredentialsRepository
 
     @Binds
     @Singleton
