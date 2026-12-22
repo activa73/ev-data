@@ -19,13 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -50,9 +46,6 @@ import com.r5companion.BuildConfig
 import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
-import com.r5companion.domain.model.VehicleBattery
-import com.r5companion.domain.model.VehicleFinish
-import com.r5companion.domain.model.VehicleMotorization
 import com.r5companion.domain.model.VehicleVariants
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -267,26 +260,17 @@ fun SettingsScreen(
                         val battery = VehicleVariants.inferBattery(profile)
                         val finish = VehicleVariants.inferFinish(profile)
 
-                        DropdownSelector(
-                            label = "Motorisation",
-                            options = VehicleMotorization.entries,
-                            selected = motorization,
-                            optionLabel = { it.label },
-                            onSelect = { viewModel.selectMotorization(it) },
+                        Text(
+                            "Motorisation : ${motorization.label}",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                        DropdownSelector(
-                            label = "Batterie",
-                            options = VehicleBattery.entries,
-                            selected = battery,
-                            optionLabel = { it.label },
-                            onSelect = { viewModel.selectBattery(it) },
+                        Text(
+                            "Batterie : ${battery.label}",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
-                        DropdownSelector(
-                            label = "Finition",
-                            options = VehicleFinish.entries,
-                            selected = finish,
-                            optionLabel = { it.label },
-                            onSelect = { viewModel.selectFinish(it) },
+                        Text(
+                            "Finition : ${finish.label}",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -494,47 +478,4 @@ private fun chargeLocationLabel(location: ChargeLocation) = when (location) {
     ChargeLocation.DOMICILE -> "Domicile"
     ChargeLocation.TRAVAIL -> "Travail"
     ChargeLocation.EXTERIEUR -> "Extérieur"
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> DropdownSelector(
-    label: String,
-    options: List<T>,
-    selected: T,
-    optionLabel: (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        OutlinedTextField(
-            value = optionLabel(selected),
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    },
-                )
-            }
-        }
-    }
 }

@@ -13,11 +13,6 @@ import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
-import com.r5companion.domain.model.VehicleBattery
-import com.r5companion.domain.model.VehicleFinish
-import com.r5companion.domain.model.VehicleMotorization
-import com.r5companion.domain.model.VehicleSpecs
-import com.r5companion.domain.model.VehicleVariants
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
@@ -174,28 +169,6 @@ class SettingsViewModel @Inject constructor(
 
     fun selectChargeLocation(location: ChargeLocation) {
         viewModelScope.launch { settingsRepository.setChargeLocation(location) }
-    }
-
-    fun selectMotorization(motorization: VehicleMotorization) {
-        val profile = settings.value?.activeProfile ?: return
-        updateProfile(VehicleVariants.build(motorization, VehicleVariants.inferFinish(profile)))
-    }
-
-    fun selectBattery(battery: VehicleBattery) {
-        val profile = settings.value?.activeProfile ?: return
-        val currentMotorization = VehicleVariants.inferMotorization(profile)
-        val motorization = VehicleVariants.compatibleMotorization(currentMotorization, battery)
-        updateProfile(VehicleVariants.build(motorization, VehicleVariants.inferFinish(profile)))
-    }
-
-    fun selectFinish(finish: VehicleFinish) {
-        val profile = settings.value?.activeProfile ?: return
-        val motorization = VehicleVariants.inferMotorization(profile)
-        updateProfile(VehicleVariants.build(motorization, finish))
-    }
-
-    private fun updateProfile(specs: VehicleSpecs) {
-        viewModelScope.launch { settingsRepository.setActiveProfile(specs) }
     }
 
     fun renameChargingPlace(id: String, name: String) {
