@@ -109,29 +109,66 @@ fun StatsScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Trajets : ${summary.tripCount}", style = MaterialTheme.typography.titleMedium)
-                    Text("Distance : %.1f km".format(summary.distanceKm))
-                    Text("Durée de conduite : %d s".format(summary.durationSec))
-                    Text(
-                        "Conso moyenne : " + (summary.consumptionKwh100Km
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.TRIPS,
+                        text = "Nb trajets : ${summary.tripCount}",
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.DISTANCE,
+                        text = "Distance : %.1f km".format(summary.distanceKm),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.DURATION,
+                        text = "Durée de conduite : %d s".format(summary.durationSec),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.CONSUMPTION,
+                        text = "Conso moyenne : " + (summary.consumptionKwh100Km
                             ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
                     )
-                    Text("Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh))
-                    Text("Énergie régénérée : %.1f kWh".format(summary.chargedKwh))
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.ENERGY,
+                        text = "Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.CHARGES,
+                        text = "Nb recharges : ${summary.chargeCount}",
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.CHARGED_KWH,
+                        text = "kWh rechargé : %.1f kWh".format(summary.chargedKwh),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.REGENERATED,
+                        text = "Énergie régénérée : %.1f kWh".format(summary.chargedKwh),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.COST,
+                        text = "Coût : %.2f €".format(summary.electricityCostEur),
+                    )
                 }
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text("Électrique vs thermique", style = MaterialTheme.typography.titleMedium)
-                    Text("Coût électricité : %.2f €".format(summary.electricityCostEur))
-                    Text("Coût essence équivalent : %.2f €".format(summary.thermalCostEur))
-                    Text("Économie nette : %.2f €".format(summary.savingsEur))
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.COST,
+                        text = "Coût électricité : %.2f €".format(summary.electricityCostEur),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.THERMAL,
+                        text = "Coût essence équivalent : %.2f €".format(summary.thermalCostEur),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.SAVINGS,
+                        text = "Économie nette : %.2f €".format(summary.savingsEur),
+                    )
                 }
             }
 

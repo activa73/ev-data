@@ -18,6 +18,7 @@ data class PeriodSummary(
     val energyConsumedKwh: Double,
     val consumptionKwh100Km: Double?,
     val chargedKwh: Double,
+    val chargeCount: Int,
     val electricityCostEur: Double,
     val thermalCostEur: Double,
     val savingsEur: Double,
@@ -68,6 +69,7 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         val energyKwh = filteredTrips.sumOf { it.metrics.energyConsumedKwh }
         val durationSec = filteredTrips.sumOf { it.metrics.durationSec }
         val chargedKwh = filteredCharges.sumOf { it.energyAddedKwh ?: 0.0 }
+        val chargeCount = filteredCharges.size
         val electricityCost = filteredCharges.sumOf { it.costEur ?: 0.0 }
         val thermalCost = distanceKm / 100.0 *
             settings.thermalConsumptionL100 * settings.thermalFuelEurPerL
@@ -80,6 +82,7 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
             energyConsumedKwh = energyKwh,
             consumptionKwh100Km = if (distanceKm > 0) energyKwh / distanceKm * 100.0 else null,
             chargedKwh = chargedKwh,
+            chargeCount = chargeCount,
             electricityCostEur = electricityCost,
             thermalCostEur = thermalCost,
             savingsEur = thermalCost - electricityCost,

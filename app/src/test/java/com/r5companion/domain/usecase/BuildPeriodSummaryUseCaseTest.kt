@@ -72,6 +72,7 @@ class BuildPeriodSummaryUseCaseTest {
         val summary = useCase(listOf(trip(1, 100.0)), listOf(charge), Period.MOIS, settings, now)
 
         assertEquals(10.8, summary.thermalCostEur, 1e-9)
+        assertEquals(1, summary.chargeCount)
         assertEquals(2.0, summary.electricityCostEur, 1e-9)
         assertEquals(8.8, summary.savingsEur, 1e-9)
     }

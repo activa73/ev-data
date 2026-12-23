@@ -85,6 +85,7 @@ class StatsViewModel @Inject constructor(
             energyConsumedKwh = 0.0,
             consumptionKwh100Km = null,
             chargedKwh = 0.0,
+            chargeCount = 0,
             electricityCostEur = 0.0,
             thermalCostEur = 0.0,
             savingsEur = 0.0,
