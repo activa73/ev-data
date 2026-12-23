@@ -14,5 +14,8 @@ internal fun countPendingSync(trips: List<Trip>, charges: List<Charge>): Int {
     return pendingTrips + pendingCharges
 }
 
-internal fun syncBadgeLabel(pendingCount: Int): String =
-    if (pendingCount <= 0) "Synchronisé" else "En attente · $pendingCount"
+internal fun syncBadgeLabel(pendingCount: Int, isSyncing: Boolean = false): String = when {
+    isSyncing -> "Synchronisation…"
+    pendingCount <= 0 -> "Synchronisé"
+    else -> "En attente · $pendingCount"
+}

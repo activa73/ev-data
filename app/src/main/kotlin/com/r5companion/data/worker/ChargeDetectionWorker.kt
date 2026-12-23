@@ -103,6 +103,7 @@ class ChargeDetectionWorker(
                             costEur = cost,
                         ),
                     )
+                    SyncScheduling.requestImmediate(applicationContext)
                 }
             }
 

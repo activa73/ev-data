@@ -91,6 +91,7 @@ class TripPostStopRefreshWorker(
                     metrics = updatedTrip.metrics.copy(estimatedCostEur = cost),
                 ),
             )
+            runCatching { SyncScheduling.requestImmediate(applicationContext) }
         }
         return Result.success()
     }

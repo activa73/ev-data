@@ -91,6 +91,8 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
+    val syncFailed by viewModel.syncFailed.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val startRecordingNow: () -> Unit = {
         val intent = Intent(context, TripRecordingService::class.java).apply {
@@ -148,6 +150,16 @@ fun DashboardScreen(
         }
         viewModel.autoDetectBluetoothMac()
     }
+    LaunchedEffect(syncFailed) {
+        if (syncFailed) {
+            Toast.makeText(
+                context,
+                "Synchronisation impossible",
+                Toast.LENGTH_SHORT,
+            ).show()
+            viewModel.clearSyncFailed()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -163,7 +175,11 @@ fun DashboardScreen(
                             modifier = Modifier.height(24.dp).width(48.dp),
                         )
                         Text("EV Data")
-                        SyncStatusBadge(pendingCount = pendingSyncCount)
+                        SyncStatusBadge(
+                            pendingCount = pendingSyncCount,
+                            isSyncing = isSyncing,
+                            onClick = viewModel::syncNow,
+                        )
                     }
                 },
             )
@@ -320,28 +336,54 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun SyncStatusBadge(pendingCount: Int) {
+private fun SyncStatusBadge(
+    pendingCount: Int,
+    isSyncing: Boolean,
+    onClick: () -> Unit,
+) {
     val pending = pendingCount > 0
-    val label = syncBadgeLabel(pendingCount)
+    val label = syncBadgeLabel(pendingCount, isSyncing)
     val dotColor = if (pending) Color(0xFFF59E0B) else R5Green
+    val canSync = pending && !isSyncing
+    val description = if (canSync) {
+        "Synchroniser maintenant : $label"
+    } else {
+        "État de synchronisation : $label"
+    }
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.semantics {
-            contentDescription = "État de synchronisation : $label"
-        },
+        modifier = Modifier
+            .then(
+                if (canSync) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .semantics {
+                contentDescription = description
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dotColor),
-            )
+            if (isSyncing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(10.dp),
+                    strokeWidth = 1.5.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,

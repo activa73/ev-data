@@ -25,6 +25,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.r5companion.MainActivity
 import com.r5companion.data.datastore.TripDetectionStore
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.data.worker.TripPostStopRefreshWorker
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.TripMetrics
@@ -584,6 +585,7 @@ class TripRecordingService : Service() {
             }
             detectionStore.setAutoRecordingActive(false)
             schedulePostStopRefresh(finishedSummary.id)
+            runCatching { SyncScheduling.requestImmediate(applicationContext) }
 
             withContext(Dispatchers.Main) {
                 unregisterLocationListener()

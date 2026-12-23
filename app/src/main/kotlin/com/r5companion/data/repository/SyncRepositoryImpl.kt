@@ -8,6 +8,8 @@ import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.SyncStats
 import com.r5companion.domain.repository.TripRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** Offline-first : on n'écrase isSynced qu'après acknowledgement du cloud. */
@@ -17,7 +19,10 @@ class SyncRepositoryImpl @Inject constructor(
     private val chargeRepository: ChargeRepository,
 ) : SyncRepository {
 
-    override suspend fun syncUnsynced(): Result<SyncStats> = runCatching {
+    private val syncMutex = Mutex()
+
+    override suspend fun syncUnsynced(): Result<SyncStats> = syncMutex.withLock {
+        runCatching {
         val trips = tripRepository.unsyncedTrips()
         val charges = chargeRepository.unsyncedCharges()
         if (trips.isEmpty() && charges.isEmpty()) {
@@ -37,5 +42,6 @@ class SyncRepositoryImpl @Inject constructor(
         }
 
         SyncStats(trips.size, charges.size)
+        }
     }
 }

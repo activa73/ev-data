@@ -12,6 +12,7 @@ import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.repository.TripRepository
@@ -43,6 +44,7 @@ class DashboardViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val tripRepository: TripRepository,
     private val chargeRepository: ChargeRepository,
+    private val syncRepository: SyncRepository,
     private val tripAddressResolver: TripAddressResolver,
     private val bluetoothMacScanner: BluetoothMacScanner,
     tripAutoDetectionController: TripAutoDetectionController,
@@ -54,6 +56,10 @@ class DashboardViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     private val _refreshFailed = MutableStateFlow(false)
     private val _refreshedTelemetry = MutableStateFlow<TelemetrySnapshot?>(null)
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing
+    private val _syncFailed = MutableStateFlow(false)
+    val syncFailed: StateFlow<Boolean> = _syncFailed
 
     private val lastTripRaw: StateFlow<Trip?> = tripRepository.observeTrips()
         .map { trips -> trips.maxByOrNull { it.summary.startTime } }
@@ -205,5 +211,21 @@ class DashboardViewModel @Inject constructor(
             )
             _isRefreshing.value = false
         }
+    }
+
+    fun syncNow() {
+        if (_isSyncing.value) return
+        viewModelScope.launch {
+            _isSyncing.value = true
+            _syncFailed.value = false
+            val failed = runCatching { syncRepository.syncUnsynced().isFailure }
+                .getOrDefault(true)
+            if (failed) _syncFailed.value = true
+            _isSyncing.value = false
+        }
+    }
+
+    fun clearSyncFailed() {
+        _syncFailed.value = false
     }
 }

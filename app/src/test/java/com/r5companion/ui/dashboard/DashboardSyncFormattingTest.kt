@@ -63,5 +63,6 @@ class DashboardSyncFormattingTest {
         assertEquals("Synchronisé", syncBadgeLabel(0))
         assertEquals("Synchronisé", syncBadgeLabel(-1))
         assertEquals("En attente · 3", syncBadgeLabel(3))
+        assertEquals("Synchronisation…", syncBadgeLabel(3, isSyncing = true))
     }
 }
