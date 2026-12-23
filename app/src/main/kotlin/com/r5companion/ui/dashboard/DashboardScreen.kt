@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -141,31 +142,6 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             VehicleStatusCard(state.profile, state.telemetry)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = { viewModel.refresh() },
-                    enabled = !state.isRefreshing,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(if (state.isRefreshing) "Actualisation…" else "Actualiser maintenant")
-                }
-                if (state.isRefreshing) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                }
-            }
-            if (state.refreshFailed) {
-                Text(
-                    text = "Actualisation impossible, dernière donnée conservée.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            Button(onClick = onOpenVehicleDetails, modifier = Modifier.fillMaxWidth()) {
-                Text("Toutes les infos véhicule")
-            }
             LastTripCard(
                 lastTrip = lastTrip,
                 onClick = lastTrip?.let { item ->
@@ -181,6 +157,48 @@ fun DashboardScreen(
             }
             Button(onClick = onOpenStats, modifier = Modifier.fillMaxWidth()) {
                 Text("Statistiques & bilans")
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = { viewModel.refresh() },
+                    enabled = !state.isRefreshing,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    if (state.isRefreshing) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = LocalContentColor.current,
+                            )
+                            Text("Actualisation…", textAlign = TextAlign.Center)
+                        }
+                    } else {
+                        Text("Actualiser maintenant", textAlign = TextAlign.Center)
+                    }
+                }
+                Button(
+                    onClick = onOpenVehicleDetails,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text("Toutes les infos véhicule", textAlign = TextAlign.Center)
+                }
+            }
+            if (state.refreshFailed) {
+                Text(
+                    text = "Actualisation impossible, dernière donnée conservée.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text("Réglages")
