@@ -17,3 +17,10 @@
 
 ## 6. Indicateur de synchronisation
 - [ ] Ajouter un badge discret « synchronisé / en attente » avec le nombre d’éléments non synchronisés, pour rassurer sur le fonctionnement offline-first.
+
+## Nom et icône de l'application
+- [ ] Choisir un nom et une icône pour l'application, généralisables aux autres véhicules électriques Renault.
+  - Éviter d’utiliser « Renault », « R5 » ou le logo losange dans le nom et l’icône (risque de marque) ; vérifier la disponibilité INPI/EUIPO et sur les stores.
+  - Si la compatibilité Renault est mentionnée : formule descriptive et disclaimer « application non officielle, non affiliée à Renault ».
+  - Pistes de noms : Voltlog, WattRoute, ChargeRoute, ElecTrip, Voltine, Watt Companion.
+  - Pistes d’icônes : éclair dans une épingle de carte, batterie/route fusionnées, prise avec tracé de route, monogramme abstrait neutre.
