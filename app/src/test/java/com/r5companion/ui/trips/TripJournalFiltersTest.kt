@@ -98,4 +98,22 @@ class TripJournalFiltersTest {
 
         assertEquals(null, totals.consumptionKwh100Km)
     }
+
+    @Test
+    fun `totals clamp negative energy and cost to zero`() {
+        val negativeTrip = item(
+            id = "negative",
+            start = "2026-12-23T08:00:00Z",
+            category = "PERSO",
+            distanceKm = 1.0,
+            durationSec = 60,
+            costEur = -0.5,
+            energyKwh = -0.2,
+        )
+
+        val totals = tripJournalTotals(listOf(negativeTrip))
+
+        assertEquals(0.0, totals.consumptionKwh100Km ?: -1.0, 1e-9)
+        assertEquals(0.0, totals.costEur, 1e-9)
+    }
 }

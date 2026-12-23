@@ -75,13 +75,13 @@ fun TripHighlights(
             MetricItem(
                 icon = { MetricIcon(MetricKind.CONSUMPTION) },
                 value = trip.metrics.consumptionKwh100Km
-                    ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
+                    ?.let { "%.1f kWh/100 km".format(it.coerceAtLeast(0.0)) } ?: "—",
                 modifier = Modifier.weight(1.7f),
             )
             MetricItem(
                 icon = { MetricIcon(MetricKind.COST) },
                 value = trip.metrics.estimatedCostEur
-                    ?.let { "%.2f €".format(it) } ?: "—",
+                    ?.let { "%.2f €".format(it.coerceAtLeast(0.0)) } ?: "—",
                 modifier = Modifier.weight(0.95f),
             )
         }

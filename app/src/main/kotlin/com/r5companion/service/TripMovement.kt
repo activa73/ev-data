@@ -2,6 +2,7 @@ package com.r5companion.service
 
 internal const val MIN_MOVING_SPEED_KMH = 1.0
 internal const val MIN_MOVEMENT_DISTANCE_M = 3.0
+internal const val SAMPLE_INTERVAL_TOLERANCE_MS = 2_500L
 
 internal data class TripMovementAssessment(
     val speedKmh: Double,
@@ -32,3 +33,6 @@ internal fun assessTripMovement(
     }
     return TripMovementAssessment(speedKmh = speedKmh, moving = moving)
 }
+
+internal fun shouldSampleLocation(nowMs: Long, lastSampleMs: Long): Boolean =
+    lastSampleMs <= 0L || nowMs - lastSampleMs >= SAMPLE_INTERVAL_TOLERANCE_MS

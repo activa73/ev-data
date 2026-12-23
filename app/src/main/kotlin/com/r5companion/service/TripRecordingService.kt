@@ -13,6 +13,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.r5companion.MainActivity
@@ -93,7 +94,10 @@ class TripRecordingService : Service() {
             }
 
             lastMoveMs = nowMs
-            if (nowMs - lastSampleMs < SAMPLE_INTERVAL_MS) return
+            if (previousLat != null && previousLon != null) {
+                distanceM += movedMeters
+            }
+            if (!shouldSampleLocation(nowMs, lastSampleMs)) return
             lastSampleMs = nowMs
             scope.launch { recordPoint(location, assessment.speedKmh, nowMs) }
         }
@@ -107,11 +111,10 @@ class TripRecordingService : Service() {
     private var lastPoint: TripPoint? = null
     private var sequence = 0
     private var distanceM = 0.0
-    private var durationMs = 0L
     private var maxSpeedKmh = 0.0
     private var elevationGainM = 0.0
     private var elevationLossM = 0.0
-    private var energyJ = 0.0
+    private var consumedEnergyJ = 0.0
     private var recoveredEnergyJ = 0.0
     private var lastSampleMs = 0L
     private var lastMoveMs = 0L
@@ -181,15 +184,14 @@ class TripRecordingService : Service() {
             lastPoint = null
             sequence = 0
             distanceM = 0.0
-            durationMs = 0L
             maxSpeedKmh = 0.0
             elevationGainM = 0.0
             elevationLossM = 0.0
-            energyJ = 0.0
+            consumedEnergyJ = 0.0
             recoveredEnergyJ = 0.0
             idleTimeoutMs = settings.idleTimeoutMin * 60_000L
-            lastSampleMs = System.currentTimeMillis()
-            lastMoveMs = lastSampleMs
+            lastSampleMs = 0L
+            lastMoveMs = System.currentTimeMillis()
             tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
 
@@ -207,6 +209,16 @@ class TripRecordingService : Service() {
         ) {
             scope.launch { finalizeAndStop() }
             return
+        }
+        val lastKnown = runCatching {
+            locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+        }.getOrNull()
+        if (lastKnown != null) {
+            val ageMs = (SystemClock.elapsedRealtimeNanos() - lastKnown.elapsedRealtimeNanos) /
+                1_000_000L
+            if (ageMs in 0..INITIAL_LOCATION_MAX_AGE_MS) {
+                locationListener.onLocationChanged(lastKnown)
+            }
         }
         locationManager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER,
@@ -245,23 +257,15 @@ class TripRecordingService : Service() {
                     specs,
                 )
                 powerKw = sample.powerKw
-                energyJ += sample.deltaEnergyJ
+                consumedEnergyJ += sample.deltaEnergyJ.coerceAtLeast(0.0)
                 recoveredEnergyJ += sample.recoveredEnergyJ
-                distanceM += distanceMeters(
-                    previous.latitude,
-                    previous.longitude,
-                    location.latitude,
-                    location.longitude,
-                )
                 val deltaAltitude = (altitude ?: previous.altitudeMeters ?: 0.0) -
                     (previous.altitudeMeters ?: 0.0)
                 if (deltaAltitude > 0) elevationGainM += deltaAltitude
                 else elevationLossM += abs(deltaAltitude)
-                durationMs += dtMs
             }
         }
 
-        lastSampleMs = nowMs
         maxSpeedKmh = maxOf(maxSpeedKmh, speedKmh)
         val point = TripPoint(
             sequence = sequence++,
@@ -278,9 +282,15 @@ class TripRecordingService : Service() {
         tripRepository.updateTrip(Trip(summary = currentSummary, metrics = currentMetrics()))
     }
 
-    private fun currentMetrics(): TripMetrics {
+    private fun currentMetrics(
+        now: Instant = Clock.System.now(),
+        startTime: Instant? = summary?.startTime,
+    ): TripMetrics {
         val distanceKm = distanceM / 1_000.0
-        val durationSec = durationMs / 1_000L
+        val elapsedMs = startTime?.let { start ->
+            (now.toEpochMilliseconds() - start.toEpochMilliseconds()).coerceAtLeast(0L)
+        } ?: 0L
+        val durationSec = elapsedMs / 1_000L
         val avg = if (durationSec > 0) distanceKm / (durationSec / 3_600.0) else 0.0
         return TripMetrics(
             distanceKm = distanceKm,
@@ -289,7 +299,7 @@ class TripRecordingService : Service() {
             maxSpeedKmh = maxSpeedKmh,
             elevationGainM = elevationGainM,
             elevationLossM = elevationLossM,
-            energyConsumedKwh = energyJ / 3_600_000.0,
+            energyConsumedKwh = consumedEnergyJ / 3_600_000.0,
             regeneratedKwh = recoveredEnergyJ / 3_600_000.0,
         )
     }
@@ -307,7 +317,8 @@ class TripRecordingService : Service() {
 
             val specs = profile
             val endBattery = readBatteryPct(preferCache = false)
-            val metrics = currentMetrics()
+            val endTime = Clock.System.now()
+            val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
             val calibration = if (specs != null) {
                 calibrationUseCase(
                     estimatedEnergyKwh = metrics.energyConsumedKwh,
@@ -320,17 +331,19 @@ class TripRecordingService : Service() {
                 null
             }
             val consumption = if (metrics.distanceKm > 0 && calibration != null) {
-                calibration.energyKwh / metrics.distanceKm * 100.0
+                (calibration.energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
             } else {
                 null
             }
             val tariff = settingsRepository.settings.first().tariffHpEurPerKwh
-            val cost = consumption?.let { it / 100.0 * metrics.distanceKm * tariff }
+            val cost = consumption?.let {
+                (it / 100.0 * metrics.distanceKm * tariff).coerceAtLeast(0.0)
+            }
 
             tripRepository.updateTrip(
                 Trip(
                     summary = finishedSummary.copy(
-                        endTime = Clock.System.now(),
+                        endTime = endTime,
                         endBatteryPct = endBattery,
                     ),
                     metrics = metrics.copy(
@@ -401,6 +414,7 @@ class TripRecordingService : Service() {
         const val CHANNEL_ID = "trip_recording"
         const val NOTIFICATION_ID = 1
         const val SAMPLE_INTERVAL_MS = 3_000L
+        const val INITIAL_LOCATION_MAX_AGE_MS = 10_000L
         const val DEFAULT_IDLE_TIMEOUT_MS = 10 * 60_000L
         const val CACHE_SNAPSHOT_TIMEOUT_MS = 1_000L
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L

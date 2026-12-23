@@ -39,12 +39,14 @@ fun filterTripItems(
 
 fun tripJournalTotals(items: List<TripItem>): TripJournalTotals {
     val distanceKm = items.sumOf { it.trip.metrics.distanceKm }
-    val energyKwh = items.sumOf { it.trip.metrics.energyConsumedKwh }
+    val energyKwh = items.sumOf { it.trip.metrics.energyConsumedKwh.coerceAtLeast(0.0) }
     return TripJournalTotals(
         tripCount = items.size,
         distanceKm = distanceKm,
         durationSec = items.sumOf { it.trip.metrics.durationSec },
         consumptionKwh100Km = if (distanceKm > 0.0) energyKwh / distanceKm * 100.0 else null,
-        costEur = items.sumOf { it.trip.metrics.estimatedCostEur ?: 0.0 },
+        costEur = items.sumOf {
+            (it.trip.metrics.estimatedCostEur ?: 0.0).coerceAtLeast(0.0)
+        },
     )
 }

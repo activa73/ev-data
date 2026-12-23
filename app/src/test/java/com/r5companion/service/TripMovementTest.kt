@@ -56,4 +56,12 @@ class TripMovementTest {
 
         assertTrue(result.moving)
     }
+
+    @Test
+    fun `accepts first sample and tolerates slightly short gps interval`() {
+        assertTrue(shouldSampleLocation(nowMs = 10_000L, lastSampleMs = 0L))
+        assertTrue(shouldSampleLocation(nowMs = 12_900L, lastSampleMs = 10_000L))
+        assertTrue(shouldSampleLocation(nowMs = 12_500L, lastSampleMs = 10_000L))
+        assertFalse(shouldSampleLocation(nowMs = 12_400L, lastSampleMs = 10_000L))
+    }
 }
