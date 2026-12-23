@@ -13,6 +13,7 @@ import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.CalibrateTripEnergyUseCase
 import com.r5companion.domain.usecase.ComputeChargeCostUseCase
+import com.r5companion.domain.usecase.ComputeTripCostUseCase
 import javax.inject.Inject
 
 /** Factory explicite : évite l'annotation assistée tout en gardant l'injection Hilt. */
@@ -26,6 +27,7 @@ class R5WorkerFactory @Inject constructor(
     private val autoDetectionController: TripAutoDetectionController,
     private val tripRepository: TripRepository,
     private val calibrationUseCase: CalibrateTripEnergyUseCase,
+    private val computeTripCostUseCase: ComputeTripCostUseCase,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -56,8 +58,10 @@ class R5WorkerFactory @Inject constructor(
                 workerParameters,
                 telemetryRepository,
                 tripRepository,
+                chargeRepository,
                 settingsRepository,
                 calibrationUseCase,
+                computeTripCostUseCase,
             )
 
         else -> null

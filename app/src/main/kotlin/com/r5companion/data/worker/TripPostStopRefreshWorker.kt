@@ -4,10 +4,12 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.CalibrateTripEnergyUseCase
+import com.r5companion.domain.usecase.ComputeTripCostUseCase
 import kotlinx.coroutines.flow.first
 
 /** Relance une lecture Kamereon après l'arrêt d'un trajet pour récupérer batterie/odomètre finaux. */
@@ -16,8 +18,10 @@ class TripPostStopRefreshWorker(
     params: WorkerParameters,
     private val telemetryRepository: TelemetryRepository,
     private val tripRepository: TripRepository,
+    private val chargeRepository: ChargeRepository,
     private val settingsRepository: SettingsRepository,
     private val calibrationUseCase: CalibrateTripEnergyUseCase,
+    private val computeTripCostUseCase: ComputeTripCostUseCase,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -52,24 +56,34 @@ class TripPostStopRefreshWorker(
             } else {
                 metrics.consumptionKwh100Km
             }
-            val tariff = runCatching {
-                settingsRepository.settings.first().tariffHpEurPerKwh
-            }.getOrDefault(DEFAULT_TARIFF_HP_EUR_PER_KWH)
+            val updatedTrip = trip.copy(
+                summary = trip.summary.copy(
+                    endBatteryPct = endBattery,
+                    isSynced = false,
+                ),
+                metrics = metrics.copy(
+                    consumptionKwh100Km = consumption,
+                    estimatedCostEur = metrics.estimatedCostEur,
+                ),
+            )
             val cost = if (consumption != null) {
-                (consumption / 100.0 * metrics.distanceKm * tariff).coerceAtLeast(0.0)
+                val settings = settingsRepository.settings.first()
+                val pricing = computeTripCostUseCase(
+                    currentTrip = updatedTrip,
+                    allTrips = runCatching { tripRepository.observeTrips().first() }
+                        .getOrDefault(emptyList()),
+                    charges = runCatching { chargeRepository.observeCharges().first() }
+                        .getOrDefault(emptyList()),
+                    settings = settings,
+                )
+                pricing.costForEnergy(consumption / 100.0 * metrics.distanceKm)
+                    .coerceAtLeast(0.0)
             } else {
                 metrics.estimatedCostEur
             }
             tripRepository.updateTrip(
-                trip.copy(
-                    summary = trip.summary.copy(
-                        endBatteryPct = endBattery,
-                        isSynced = false,
-                    ),
-                    metrics = metrics.copy(
-                        consumptionKwh100Km = consumption,
-                        estimatedCostEur = cost,
-                    ),
+                updatedTrip.copy(
+                    metrics = updatedTrip.metrics.copy(estimatedCostEur = cost),
                 ),
             )
         }
@@ -79,6 +93,5 @@ class TripPostStopRefreshWorker(
     companion object {
         const val KEY_TRIP_ID = "trip_id"
         private const val TAG = "TripPostStopRefresh"
-        private const val DEFAULT_TARIFF_HP_EUR_PER_KWH = 0.27
     }
 }
