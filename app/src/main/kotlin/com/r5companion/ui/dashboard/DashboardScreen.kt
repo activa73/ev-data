@@ -265,11 +265,11 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
                     maxLines = 1,
                 )
             }
+            Text(text = "Statut : ${statusLabel(telemetry)}")
             DashboardMetricLine(
                 kind = DashboardIconKind.ODOMETER,
                 text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",
             )
-            Text(text = "Statut : ${statusLabel(telemetry)}")
             Text(
                 text = dashboardFreshnessLine(telemetry),
                 style = MaterialTheme.typography.bodySmall,
