@@ -30,10 +30,10 @@ class KamereonPollingPolicyTest {
     )
 
     @Test
-    fun `default interval is ten minutes`() {
+    fun `default interval is five minutes`() {
         val policy = KamereonPollingPolicy()
 
-        assertEquals(600_000L, policy.nextDelayMs(baseMs, active = false))
+        assertEquals(300_000L, policy.nextDelayMs(baseMs, active = false))
         assertEquals(60_000L, policy.nextDelayMs(baseMs, active = true))
     }
 
@@ -52,7 +52,7 @@ class KamereonPollingPolicyTest {
         assertEquals(240_000L, policy.nextDelayMs(now, active = false))
 
         policy.onSuccess()
-        assertEquals(600_000L, policy.nextDelayMs(now, active = false))
+        assertEquals(300_000L, policy.nextDelayMs(now, active = false))
     }
 
     @Test

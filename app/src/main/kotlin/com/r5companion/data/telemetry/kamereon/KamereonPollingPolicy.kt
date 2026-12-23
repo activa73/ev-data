@@ -7,7 +7,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
-/** Politique de polling Kamereon : 10 min au repos, 1 min en charge/actif, backoff sur HTTP 429. */
+/** Politique de polling Kamereon : 5 min au repos, 1 min en charge/actif, backoff sur HTTP 429. */
 class KamereonPollingPolicy(
     private val defaultIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
     private val activeIntervalMs: Long = ACTIVE_POLL_INTERVAL_MS,
@@ -39,7 +39,7 @@ class KamereonPollingPolicy(
     }
 
     companion object {
-        const val DEFAULT_POLL_INTERVAL_MS = 10 * 60_000L
+        const val DEFAULT_POLL_INTERVAL_MS = 5 * 60_000L
         const val ACTIVE_POLL_INTERVAL_MS = 60_000L
         const val INITIAL_RATE_LIMIT_BACKOFF_MS = 60_000L
         const val MAX_RATE_LIMIT_BACKOFF_MS = 60 * 60_000L
