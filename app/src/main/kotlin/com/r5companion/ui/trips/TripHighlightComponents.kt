@@ -218,6 +218,7 @@ internal enum class MetricKind {
     BATTERY,
     CATEGORY,
     COST,
+    TOTAL,
 }
 
 @Composable
@@ -259,6 +260,7 @@ internal fun MetricIcon(kind: MetricKind) {
         MetricKind.BATTERY -> "Batterie"
         MetricKind.CATEGORY -> "Catégorie"
         MetricKind.COST -> "Coût"
+        MetricKind.TOTAL -> "Total"
     }
     if (kind == MetricKind.COST) {
         Box(
@@ -410,6 +412,39 @@ internal fun MetricIcon(kind: MetricKind) {
                     style = Stroke(width = stroke, join = StrokeJoin.Round),
                 )
                 drawCircle(color = color, radius = 1.1.dp.toPx(), center = Offset(6.5.dp.toPx(), 8.dp.toPx()))
+            }
+            MetricKind.TOTAL -> {
+                val receipt = Path().apply {
+                    moveTo(3.dp.toPx(), 1.5.dp.toPx())
+                    lineTo(13.dp.toPx(), 1.5.dp.toPx())
+                    lineTo(13.dp.toPx(), 14.5.dp.toPx())
+                    lineTo(11.dp.toPx(), 13.dp.toPx())
+                    lineTo(9.5.dp.toPx(), 14.5.dp.toPx())
+                    lineTo(8.dp.toPx(), 13.dp.toPx())
+                    lineTo(6.5.dp.toPx(), 14.5.dp.toPx())
+                    lineTo(5.dp.toPx(), 13.dp.toPx())
+                    lineTo(3.dp.toPx(), 14.5.dp.toPx())
+                    close()
+                }
+                drawPath(
+                    path = receipt,
+                    color = color,
+                    style = Stroke(width = stroke, join = StrokeJoin.Round),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(5.5.dp.toPx(), 5.5.dp.toPx()),
+                    end = Offset(10.5.dp.toPx(), 5.5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(5.5.dp.toPx(), 8.8.dp.toPx()),
+                    end = Offset(10.5.dp.toPx(), 8.8.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
             }
             MetricKind.COST -> Unit
         }

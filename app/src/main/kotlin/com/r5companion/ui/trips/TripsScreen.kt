@@ -137,11 +137,17 @@ private fun TripJournalTotalCard(totals: TripJournalTotals) {
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Total · ${totals.tripCount} trajet" +
-                    if (totals.tripCount > 1) "s" else "",
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MetricIcon(MetricKind.TOTAL)
+                Text(
+                    text = "${totals.tripCount} trajet" +
+                        if (totals.tripCount > 1) "s" else "",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
