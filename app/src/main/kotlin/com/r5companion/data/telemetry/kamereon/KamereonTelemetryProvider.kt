@@ -76,11 +76,13 @@ class KamereonTelemetryProvider @Inject constructor(
             emit(snapshot)
             val activeTrip = runCatching { tripRepository.findActiveTrip() != null }
                 .getOrDefault(false)
+            val charging = isVehicleCharging(snapshot)
             val active = isVehicleActive(snapshot, previousSnapshot, activeTrip)
             previousSnapshot = snapshot
             delay(
                 pollingPolicy.nextDelayMs(
                     nowMs = Clock.System.now().toEpochMilliseconds(),
+                    charging = charging,
                     active = active,
                 ),
             )

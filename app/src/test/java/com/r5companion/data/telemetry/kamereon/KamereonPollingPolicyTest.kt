@@ -30,11 +30,13 @@ class KamereonPollingPolicyTest {
     )
 
     @Test
-    fun `default interval is five minutes`() {
+    fun `interval is ten minutes idle five charging and one active`() {
         val policy = KamereonPollingPolicy()
 
-        assertEquals(300_000L, policy.nextDelayMs(baseMs, active = false))
-        assertEquals(60_000L, policy.nextDelayMs(baseMs, active = true))
+        assertEquals(600_000L, policy.nextDelayMs(baseMs, charging = false, active = false))
+        assertEquals(300_000L, policy.nextDelayMs(baseMs, charging = true, active = false))
+        assertEquals(60_000L, policy.nextDelayMs(baseMs, charging = false, active = true))
+        assertEquals(300_000L, policy.nextDelayMs(baseMs, charging = true, active = true))
     }
 
     @Test
@@ -43,16 +45,16 @@ class KamereonPollingPolicyTest {
         var now = baseMs
 
         policy.onRateLimited(now)
-        assertEquals(60_000L, policy.nextDelayMs(now, active = false))
+        assertEquals(60_000L, policy.nextDelayMs(now, charging = false, active = false))
         now += 60_000L
         policy.onRateLimited(now)
-        assertEquals(120_000L, policy.nextDelayMs(now, active = true))
+        assertEquals(120_000L, policy.nextDelayMs(now, charging = false, active = true))
         now += 120_000L
         policy.onRateLimited(now)
-        assertEquals(240_000L, policy.nextDelayMs(now, active = false))
+        assertEquals(240_000L, policy.nextDelayMs(now, charging = true, active = false))
 
         policy.onSuccess()
-        assertEquals(300_000L, policy.nextDelayMs(now, active = false))
+        assertEquals(600_000L, policy.nextDelayMs(now, charging = false, active = false))
     }
 
     @Test
@@ -60,10 +62,10 @@ class KamereonPollingPolicyTest {
         val policy = KamereonPollingPolicy()
 
         policy.onRateLimited(baseMs, retryAfterMs = 300_000L)
-        assertEquals(300_000L, policy.nextDelayMs(baseMs, active = true))
+        assertEquals(300_000L, policy.nextDelayMs(baseMs, charging = false, active = true))
 
         policy.onRateLimited(baseMs, retryAfterMs = 24 * 3_600_000L)
-        assertEquals(KamereonPollingPolicy.MAX_RATE_LIMIT_BACKOFF_MS, policy.nextDelayMs(baseMs, active = false))
+        assertEquals(KamereonPollingPolicy.MAX_RATE_LIMIT_BACKOFF_MS, policy.nextDelayMs(baseMs, charging = false, active = false))
     }
 
     @Test
@@ -75,9 +77,14 @@ class KamereonPollingPolicyTest {
     }
 
     @Test
-    fun `vehicle is active when charging or trip active or moving`() {
-        assertTrue(isVehicleActive(snapshot(chargingStatus = ChargingStatus.CHARGING), null, false))
-        assertTrue(isVehicleActive(snapshot(chargingPowerKw = 7.0), null, false))
+    fun `vehicle is charging when charging status or power is positive`() {
+        assertTrue(isVehicleCharging(snapshot(chargingStatus = ChargingStatus.CHARGING)))
+        assertTrue(isVehicleCharging(snapshot(chargingPowerKw = 7.0)))
+        assertFalse(isVehicleCharging(snapshot()))
+    }
+
+    @Test
+    fun `vehicle is active when trip active or moving`() {
         assertTrue(isVehicleActive(snapshot(speedKmh = 1.0), null, false))
         assertTrue(isVehicleActive(snapshot(), null, true))
         assertFalse(isVehicleActive(snapshot(), null, false))

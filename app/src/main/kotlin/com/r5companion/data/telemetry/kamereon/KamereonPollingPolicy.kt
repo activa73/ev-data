@@ -7,9 +7,10 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
-/** Politique de polling Kamereon : 5 min au repos, 1 min en charge/actif, backoff sur HTTP 429. */
+/** Politique de polling Kamereon : 10 min au repos, 5 min en charge, 1 min actif, backoff sur HTTP 429. */
 class KamereonPollingPolicy(
     private val defaultIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
+    private val chargingIntervalMs: Long = CHARGING_POLL_INTERVAL_MS,
     private val activeIntervalMs: Long = ACTIVE_POLL_INTERVAL_MS,
     private val initialRateLimitMs: Long = INITIAL_RATE_LIMIT_BACKOFF_MS,
     private val maxRateLimitMs: Long = MAX_RATE_LIMIT_BACKOFF_MS,
@@ -32,14 +33,19 @@ class KamereonPollingPolicy(
         rateLimitedUntilMs = 0L
     }
 
-    fun nextDelayMs(nowMs: Long, active: Boolean): Long {
+    fun nextDelayMs(nowMs: Long, charging: Boolean, active: Boolean): Long {
         val remainingBackoffMs = (rateLimitedUntilMs - nowMs).coerceAtLeast(0L)
         if (remainingBackoffMs > 0L) return remainingBackoffMs
-        return if (active) activeIntervalMs else defaultIntervalMs
+        return when {
+            charging -> chargingIntervalMs
+            active -> activeIntervalMs
+            else -> defaultIntervalMs
+        }
     }
 
     companion object {
-        const val DEFAULT_POLL_INTERVAL_MS = 5 * 60_000L
+        const val DEFAULT_POLL_INTERVAL_MS = 10 * 60_000L
+        const val CHARGING_POLL_INTERVAL_MS = 5 * 60_000L
         const val ACTIVE_POLL_INTERVAL_MS = 60_000L
         const val INITIAL_RATE_LIMIT_BACKOFF_MS = 60_000L
         const val MAX_RATE_LIMIT_BACKOFF_MS = 60 * 60_000L
@@ -47,15 +53,17 @@ class KamereonPollingPolicy(
     }
 }
 
-/** Charge en cours, trajet actif, vitesse > 0 ou déplacement odomètre/GPS entre deux snapshots. */
+internal fun isVehicleCharging(snapshot: TelemetrySnapshot): Boolean =
+    snapshot.chargingStatus == ChargingStatus.CHARGING ||
+        (snapshot.chargingPowerKw ?: 0.0) > 0.0
+
+/** Trajet actif, vitesse > 0 ou déplacement odomètre/GPS entre deux snapshots. */
 internal fun isVehicleActive(
     snapshot: TelemetrySnapshot,
     previous: TelemetrySnapshot?,
     activeTrip: Boolean,
 ): Boolean {
     if (activeTrip) return true
-    if (snapshot.chargingStatus == ChargingStatus.CHARGING) return true
-    if ((snapshot.chargingPowerKw ?: 0.0) > 0.0) return true
     if ((snapshot.speedKmh ?: 0.0) > 0.0) return true
 
     val odometerMoved = snapshot.odometerKm?.let { current ->
