@@ -1,14 +1,5 @@
 ### **TODO**  
    
- **1. Trajets — calcul du coût**  
-- **Point d'entrée :** TripRecordingService.finalizeAndStop  
-- **Méthode actuelle :** (consommation / 100) × distance × tariffHpEurPerKwh  
-- **Règles de gestion actuelles :**  
-  - Coût défini à null si la distance est nulle ou si le profil véhicule est absent.  
-  - Valeur figée à l'enregistrement du trajet.  
-- **Points à revoir :**  
-  - Prise en charge éventuelle de la distinction **HP / HC** (selon l'horaire du trajet ou le profil tarifaire).  
-  - Gestion du **recalcul** (ou non) en cas de changement ultérieur de tarif.  
 ### **2. Détail trajet plus analytique**  
 - Afficher l'**énergie nette** (consommée − récupérée).  
 - Afficher la **part récupérée en %** (cohérent avec la nouvelle donnée de régénération).  
