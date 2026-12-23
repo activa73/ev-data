@@ -49,6 +49,22 @@ class DashboardTelemetryFormattingTest {
     }
 
     @Test
+    fun `last refresh uses snapshot timestamp even when vehicle data is older`() {
+        val snapshotTime = Instant.parse("2026-12-23T10:20:00Z")
+        val vehicleUpdate = Instant.parse("2026-12-22T19:57:00Z")
+        val snapshot = TelemetrySnapshot(
+            timestamp = snapshotTime,
+            source = TelemetrySource.KAMEREON,
+            details = VehicleTelemetryDetails(
+                battery = com.r5companion.domain.model.BatteryTelemetry(updatedAt = vehicleUpdate),
+            ),
+        )
+
+        assertEquals(snapshotTime, lastRefreshAt(snapshot))
+        assertEquals(vehicleUpdate, vehicleLastUpdateAt(snapshot))
+    }
+
+    @Test
     fun `mock falls back to snapshot timestamp`() {
         val snapshotTime = Instant.parse("2026-12-23T10:20:00Z")
         val snapshot = TelemetrySnapshot(

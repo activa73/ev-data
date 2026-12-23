@@ -268,8 +268,15 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             )
             val lastUpdate = vehicleLastUpdateAt(telemetry)
             Text(
-                text = "Dernière mise à jour : ${
+                text = "Dernière mise à jour véhicule : ${
                     lastUpdate?.let { formatFrenchDateTime(it) } ?: "—"
+                }",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val lastRefresh = lastRefreshAt(telemetry)
+            Text(
+                text = "Dernière actualisation : ${
+                    lastRefresh?.let { formatFrenchDateTime(it) } ?: "—"
                 }",
                 style = MaterialTheme.typography.bodySmall,
             )

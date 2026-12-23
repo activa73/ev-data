@@ -16,6 +16,9 @@ internal fun telemetrySourceLabel(source: TelemetrySource?): String = when (sour
  * En Kamereon, on prend l'horodatage le plus récent des endpoints disponibles ;
  * en Mock, on utilise l'horodatage du snapshot simulé.
  */
+/** Heure du dernier appel réussi (poll ou actualisation manuelle). */
+internal fun lastRefreshAt(snapshot: TelemetrySnapshot?): Instant? = snapshot?.timestamp
+
 internal fun vehicleLastUpdateAt(snapshot: TelemetrySnapshot?): Instant? {
     if (snapshot == null) return null
     val details = snapshot.details
