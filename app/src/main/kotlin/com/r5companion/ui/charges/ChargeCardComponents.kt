@@ -54,7 +54,6 @@ internal fun ChargeRow(
     onDeleteClick: () -> Unit,
     onCostClick: () -> Unit,
     onCategoryClick: () -> Unit,
-    isSimulation: Boolean = false,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -112,11 +111,7 @@ internal fun ChargeRow(
                     )
                 }
                 Text(
-                    text = if (isSimulation) {
-                        "Simulation · non enregistrée"
-                    } else {
-                        "Synchronisé : ${charge.isSynced}"
-                    },
+                    text = "Synchronisé : ${charge.isSynced}",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
                 )

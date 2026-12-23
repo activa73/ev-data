@@ -19,7 +19,6 @@ class ChargeJournalFiltersTest {
         locationName: String?,
         energyKwh: Double,
         costEur: Double,
-        isSimulation: Boolean = false,
         locationType: ChargeLocation = ChargeLocation.EXTERIEUR,
     ) = ChargeItem(
         charge = Charge(
@@ -34,20 +33,18 @@ class ChargeJournalFiltersTest {
             costEur = costEur,
         ),
         address = "Adresse",
-        isSimulation = isSimulation,
     )
 
     private val homeCurrent = item("home", "2026-12-22T21:00:00Z", "DOMICILE", 20.0, 4.0, locationType = ChargeLocation.DOMICILE)
     private val workCurrent = item("work", "2026-12-23T09:00:00Z", "TRAVAIL", 30.0, 6.0, locationType = ChargeLocation.TRAVAIL)
     private val uncategorizedOld = item("old", "2026-11-15T14:00:00Z", null, 10.0, 2.0)
-    private val simulationHome = item("sim-home", "2026-12-21T21:00:00Z", "DOMICILE", 15.0, 3.0, isSimulation = true, locationType = ChargeLocation.DOMICILE)
 
     @Test
     fun `filters charges by location name ignoring case and uncategorized`() {
-        val items = listOf(homeCurrent, workCurrent, uncategorizedOld, simulationHome)
+        val items = listOf(homeCurrent, workCurrent, uncategorizedOld)
 
         assertEquals(
-            listOf("home", "sim-home"),
+            listOf("home"),
             filterChargeItems(items, Period.TOUT, ChargeLocationFilter.Named("domicile"), now, zone)
                 .map { it.charge.id },
         )
@@ -60,10 +57,10 @@ class ChargeJournalFiltersTest {
 
     @Test
     fun `period filter excludes older charges`() {
-        val items = listOf(homeCurrent, workCurrent, uncategorizedOld, simulationHome)
+        val items = listOf(homeCurrent, workCurrent, uncategorizedOld)
 
         assertEquals(
-            listOf("home", "work", "sim-home"),
+            listOf("home", "work"),
             filterChargeItems(items, Period.MOIS, ChargeLocationFilter.Tous, now, zone)
                 .map { it.charge.id },
         )
@@ -72,7 +69,7 @@ class ChargeJournalFiltersTest {
     @Test
     fun `location options list home work and uncategorized in order`() {
         val options = chargeLocationOptions(
-            listOf(workCurrent, uncategorizedOld, homeCurrent, simulationHome),
+            listOf(workCurrent, uncategorizedOld, homeCurrent),
         )
 
         assertEquals(
@@ -82,9 +79,9 @@ class ChargeJournalFiltersTest {
     }
 
     @Test
-    fun `totals ignore simulations and sum energy and cost`() {
+    fun `totals sum energy and cost`() {
         val totals = chargeJournalTotals(
-            listOf(homeCurrent, workCurrent, uncategorizedOld, simulationHome),
+            listOf(homeCurrent, workCurrent, uncategorizedOld),
         )
 
         assertEquals(3, totals.chargeCount)

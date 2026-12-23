@@ -118,34 +118,6 @@ fun ChargesScreen(
                 }
             }
 
-            if (state.simulations.isNotEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text("Simulations d’aperçu", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Recharges fictives non enregistrées",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                items(state.simulations, key = { "sim-${it.charge.id}" }) { item ->
-                    ChargeRow(
-                        charge = item.charge,
-                        address = item.address,
-                        showDelete = false,
-                        onClick = {},
-                        onLongClick = {},
-                        onDeleteClick = {},
-                        onCostClick = { costEditTarget = item },
-                        onCategoryClick = { categoryEditTarget = item },
-                        isSimulation = item.isSimulation,
-                    )
-                }
-            }
         }
     }
 

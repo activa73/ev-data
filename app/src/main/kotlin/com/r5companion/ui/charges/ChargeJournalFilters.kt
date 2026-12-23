@@ -68,14 +68,11 @@ fun chargeLocationOptions(items: List<ChargeItem>): List<ChargeLocationOption> {
     }
 }
 
-fun chargeJournalTotals(items: List<ChargeItem>): ChargeJournalTotals {
-    val recorded = items.filterNot { it.isSimulation }
-    return ChargeJournalTotals(
-        chargeCount = recorded.size,
-        energyKwh = recorded.sumOf { it.charge.energyAddedKwh ?: 0.0 },
-        costEur = recorded.sumOf { it.charge.costEur ?: 0.0 },
-    )
-}
+fun chargeJournalTotals(items: List<ChargeItem>): ChargeJournalTotals = ChargeJournalTotals(
+    chargeCount = items.size,
+    energyKwh = items.sumOf { it.charge.energyAddedKwh ?: 0.0 },
+    costEur = items.sumOf { it.charge.costEur ?: 0.0 },
+)
 
 private fun locationSortRank(name: String): Int = when (name.uppercase(Locale.FRENCH)) {
     "DOMICILE" -> 0

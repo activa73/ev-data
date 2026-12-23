@@ -73,8 +73,7 @@ fun NoticeScreen(
                 body = "Les recharges enregistrées sont listées dans le journal des recharges. " +
                     "Vous pouvez filtrer par période et par lieu, puis modifier la catégorie " +
                     "(DOMICILE, TRAVAIL, texte libre ou Non catégorisée) et le coût. " +
-                    "Le total en haut affiche l’énergie et le coût. Les simulations d’aperçu sont fictives " +
-                    "et ne sont ni enregistrées ni comptées dans le total.",
+                    "Le total en haut affiche l’énergie et le coût.",
             )
             NoticeCard(
                 title = "Statistiques & bilans",
