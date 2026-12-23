@@ -74,6 +74,17 @@ enum class StatsMetric(
     }
 
     fun averagePositive(buckets: List<StatsBucket>): Double {
+        if (this == AVG_CONSUMPTION) {
+            val weightedBuckets = buckets.filter {
+                it.distanceKm > 0.0 && it.consumptionKwh100Km != null
+            }
+            val totalDistanceKm = weightedBuckets.sumOf { it.distanceKm }
+            if (totalDistanceKm <= 0.0) return 0.0
+            val weightedEnergy = weightedBuckets.sumOf {
+                (it.consumptionKwh100Km ?: 0.0) * it.distanceKm
+            }
+            return weightedEnergy / totalDistanceKm
+        }
         val values = buckets.mapNotNull { positiveValue(it) }
         return if (values.isEmpty()) 0.0 else values.average()
     }

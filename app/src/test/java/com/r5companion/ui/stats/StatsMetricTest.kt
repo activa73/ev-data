@@ -28,4 +28,27 @@ class StatsMetricTest {
         assertNull(StatsMetric.TRIPS.negativeValue(bucket))
         assertEquals(0.0, StatsMetric.TRIPS.averageNegative(listOf(bucket)), 1e-9)
     }
+
+    @Test
+    fun `consumption average is weighted by distance`() {
+        val shortTripDay = DailyStats(
+            date = LocalDate.of(2026, 12, 21),
+            distanceKm = 10.0,
+            energyConsumedKwh = 1.0,
+            consumptionKwh100Km = 10.0,
+        )
+        val longTripDay = DailyStats(
+            date = LocalDate.of(2026, 12, 22),
+            distanceKm = 50.0,
+            energyConsumedKwh = 10.0,
+            consumptionKwh100Km = 20.0,
+        )
+        val emptyDay = DailyStats(date = LocalDate.of(2026, 12, 23))
+
+        val average = StatsMetric.AVG_CONSUMPTION.averagePositive(
+            listOf(shortTripDay, longTripDay, emptyDay),
+        )
+
+        assertEquals(11.0 / 60.0 * 100.0, average, 1e-9)
+    }
 }
