@@ -2,6 +2,7 @@ package com.r5companion.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
 import com.r5companion.domain.model.TelemetrySnapshot
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -37,12 +39,15 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
+    private val bluetoothMacScanner: BluetoothMacScanner,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
 ) : ViewModel() {
+
+    private var bluetoothMacDetectionAttempted = false
 
     private val _isRefreshing = MutableStateFlow(false)
     private val _refreshFailed = MutableStateFlow(false)
@@ -126,6 +131,22 @@ class DashboardViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DashboardUiState(),
     )
+
+    fun autoDetectBluetoothMac() {
+        if (bluetoothMacDetectionAttempted) return
+        if (!bluetoothMacScanner.hasBluetoothPermissions()) return
+        bluetoothMacDetectionAttempted = true
+        viewModelScope.launch {
+            val currentMac = settingsRepository.settings.first().bluetoothMacAddress
+            if (!currentMac.isNullOrBlank()) return@launch
+            val candidate = bluetoothMacScanner.findLikelyVehicleMac()
+            if (candidate != null &&
+                settingsRepository.settings.first().bluetoothMacAddress.isNullOrBlank()
+            ) {
+                settingsRepository.setBluetoothMacAddress(candidate.address)
+            }
+        }
+    }
 
     fun refresh() {
         if (_isRefreshing.value) return

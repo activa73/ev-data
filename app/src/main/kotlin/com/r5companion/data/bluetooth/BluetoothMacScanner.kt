@@ -1,5 +1,6 @@
 package com.r5companion.data.bluetooth
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -7,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -33,9 +35,26 @@ class BluetoothMacScanner @Inject constructor(
     private val adapter: BluetoothAdapter?
         get() = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
+    fun hasBluetoothPermissions(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
+            PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     suspend fun scan(timeoutMs: Long = 15_000L): BluetoothScanResult = withContext(Dispatchers.IO) {
         val bluetoothAdapter = adapter
             ?: return@withContext BluetoothScanResult(emptyList(), bluetoothEnabled = false)
+        if (!hasBluetoothPermissions()) {
+            return@withContext BluetoothScanResult(
+                emptyList(),
+                bluetoothEnabled = bluetoothAdapter.isEnabled,
+                permissionMissing = true,
+            )
+        }
         if (!bluetoothAdapter.isEnabled) {
             return@withContext BluetoothScanResult(emptyList(), bluetoothEnabled = false)
         }
@@ -102,21 +121,45 @@ class BluetoothMacScanner @Inject constructor(
         BluetoothScanResult(sorted, bluetoothEnabled = true)
     }
 
-    private fun addCandidate(
-        results: MutableMap<String, BluetoothDeviceCandidate>,
-        device: BluetoothDevice,
-    ) {
+    /**
+     * Détecte automatiquement la MAC d'un véhicule probable : d'abord parmi les appareils
+     * déjà appairés (rapide, sans découverte), puis par découverte Bluetooth si nécessaire.
+     */
+    suspend fun findLikelyVehicleMac(timeoutMs: Long = 10_000L): BluetoothDeviceCandidate? =
+        withContext(Dispatchers.IO) {
+            if (!hasBluetoothPermissions()) return@withContext null
+            val bluetoothAdapter = adapter ?: return@withContext null
+            if (!bluetoothAdapter.isEnabled) return@withContext null
+
+            val bondedCandidate = runCatching {
+                bluetoothAdapter.bondedDevices.orEmpty().mapNotNull { toCandidate(it) }
+            }.getOrDefault(emptyList())
+                .firstOrNull { isLikelyVehicleName(it.name) }
+            if (bondedCandidate != null) return@withContext bondedCandidate
+
+            scan(timeoutMs).candidates.firstOrNull { isLikelyVehicleName(it.name) }
+        }
+
+    private fun toCandidate(device: BluetoothDevice): BluetoothDeviceCandidate? {
         val address = try {
             device.address
         } catch (securityException: SecurityException) {
             null
-        } ?: return
+        } ?: return null
         val name = try {
             device.name
         } catch (securityException: SecurityException) {
             null
-        } ?: return
-        if (name.isBlank()) return
-        results[address] = BluetoothDeviceCandidate(name = name, address = address)
+        } ?: return null
+        if (name.isBlank()) return null
+        return BluetoothDeviceCandidate(name = name, address = address)
+    }
+
+    private fun addCandidate(
+        results: MutableMap<String, BluetoothDeviceCandidate>,
+        device: BluetoothDevice,
+    ) {
+        val candidate = toCandidate(device) ?: return
+        results[candidate.address] = candidate
     }
 }

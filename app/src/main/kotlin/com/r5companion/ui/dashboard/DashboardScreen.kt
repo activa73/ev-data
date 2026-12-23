@@ -119,12 +119,18 @@ fun DashboardScreen(
     // Demande unique des permissions nécessaires au démarrage automatique des trajets.
     val autoPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { }
+    ) {
+        viewModel.autoDetectBluetoothMac()
+    }
     LaunchedEffect(Unit) {
         val required = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
             }
         }
         if (required.any {
@@ -133,6 +139,7 @@ fun DashboardScreen(
         ) {
             autoPermissionLauncher.launch(required.toTypedArray())
         }
+        viewModel.autoDetectBluetoothMac()
     }
 
     Scaffold(

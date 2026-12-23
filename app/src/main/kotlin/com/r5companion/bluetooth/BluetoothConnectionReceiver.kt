@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
@@ -43,14 +44,24 @@ class BluetoothConnectionReceiver : BroadcastReceiver() {
         } catch (securityException: SecurityException) {
             null
         }
+        val deviceName = try {
+            device?.name
+        } catch (securityException: SecurityException) {
+            null
+        }
 
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val configuredMac = settingsRepository.settings.first().bluetoothMacAddress
-                if (configuredMac.isNullOrBlank() || mac == null ||
-                    !configuredMac.equals(mac, ignoreCase = true)
-                ) {
+                val matchesConfigured = !configuredMac.isNullOrBlank() && mac != null &&
+                    configuredMac.equals(mac, ignoreCase = true)
+                val autoDetected = configuredMac.isNullOrBlank() && mac != null &&
+                    deviceName != null && isLikelyVehicleName(deviceName)
+                if (autoDetected && action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+                    settingsRepository.setBluetoothMacAddress(mac)
+                }
+                if (!matchesConfigured && !autoDetected) {
                     return@launch
                 }
 
