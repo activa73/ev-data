@@ -47,6 +47,6 @@ class PeriodNavigationTest {
             "28 déc. 2026 – 3 janv. 2027",
             periodNavigationLabel(Period.SEMAINE, LocalDate.of(2026, 12, 31)),
         )
-        assertEquals("Tout", periodNavigationLabel(Period.TOUT, date))
+        assertEquals("Total", periodNavigationLabel(Period.TOUT, date))
     }
 }

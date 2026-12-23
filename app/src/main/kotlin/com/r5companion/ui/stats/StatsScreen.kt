@@ -45,6 +45,7 @@ fun StatsScreen(
     val weeklyStats by viewModel.weeklyStats.collectAsStateWithLifecycle()
     val monthlyStats by viewModel.monthlyStats.collectAsStateWithLifecycle()
     val yearlyStats by viewModel.yearlyStats.collectAsStateWithLifecycle()
+    val allTimeStats by viewModel.allTimeStats.collectAsStateWithLifecycle()
     val referenceDate by viewModel.referenceDate.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -102,7 +103,7 @@ fun StatsScreen(
                 Period.SEMAINE -> WeeklyStatsChart(stats = weeklyStats)
                 Period.MOIS -> MonthlyStatsChart(stats = monthlyStats)
                 Period.ANNEE -> YearlyStatsChart(stats = yearlyStats)
-                else -> Unit
+                Period.TOUT -> AllTimeStatsChart(stats = allTimeStats)
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -178,5 +179,5 @@ private fun Period.label() = when (this) {
     Period.SEMAINE -> "Semaine"
     Period.MOIS -> "Mois"
     Period.ANNEE -> "Année"
-    Period.TOUT -> "Tout"
+    Period.TOUT -> "Total"
 }

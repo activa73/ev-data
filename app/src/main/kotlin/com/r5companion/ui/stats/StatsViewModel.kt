@@ -9,11 +9,13 @@ import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.BuildPeriodSummaryUseCase
+import com.r5companion.domain.usecase.BuildAllTimeStatsUseCase
 import com.r5companion.domain.usecase.BuildMonthlyStatsUseCase
 import com.r5companion.domain.usecase.BuildWeeklyStatsUseCase
 import com.r5companion.domain.usecase.BuildYearlyStatsUseCase
 import com.r5companion.domain.usecase.CsvFiles
 import com.r5companion.domain.usecase.ExportCsvUseCase
+import com.r5companion.domain.usecase.AllTimeStats
 import com.r5companion.domain.usecase.MonthlyStats
 import com.r5companion.domain.usecase.Period
 import com.r5companion.domain.usecase.WeeklyStats
@@ -42,6 +44,7 @@ class StatsViewModel @Inject constructor(
     private val weeklyStatsUseCase: BuildWeeklyStatsUseCase,
     private val monthlyStatsUseCase: BuildMonthlyStatsUseCase,
     private val yearlyStatsUseCase: BuildYearlyStatsUseCase,
+    private val allTimeStatsUseCase: BuildAllTimeStatsUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
 ) : ViewModel() {
 
@@ -137,6 +140,17 @@ class StatsViewModel @Inject constructor(
             _referenceDate.value.toReferenceInstant(zone),
             zone,
         ),
+    )
+
+    val allTimeStats: StateFlow<AllTimeStats> = combine(
+        tripRepository.observeTrips(),
+        chargeRepository.observeCharges(),
+    ) { trips: List<Trip>, charges: List<Charge> ->
+        allTimeStatsUseCase(trips, charges)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = allTimeStatsUseCase(emptyList(), emptyList()),
     )
 
     val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()

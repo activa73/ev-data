@@ -33,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.r5companion.domain.usecase.AllTimeStats
 import com.r5companion.domain.usecase.MonthlyStats
 import com.r5companion.domain.usecase.StatsBucket
 import com.r5companion.domain.usecase.WeeklyStats
@@ -147,6 +148,27 @@ fun YearlyStatsChart(
         title = "Année",
         days = stats.weeks,
         dayLabels = weekLabels,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun AllTimeStatsChart(
+    stats: AllTimeStats,
+    modifier: Modifier = Modifier,
+) {
+    val lastIndex = stats.years.lastIndex
+    val yearLabels = stats.years.mapIndexed { index, item ->
+        val showLabel = stats.years.size <= 10 ||
+            index == 0 ||
+            index == lastIndex ||
+            (item.year % 5 == 0 && lastIndex - index >= 2)
+        if (showLabel) item.year.toString() else ""
+    }
+    DailyStatsChart(
+        title = "Total",
+        days = stats.years,
+        dayLabels = yearLabels,
         modifier = modifier,
     )
 }

@@ -31,7 +31,7 @@ internal fun periodNavigationLabel(period: Period, date: LocalDate): String = wh
     Period.MOIS -> format(date, "MMMM yyyy")
         .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.FRENCH) else it.toString() }
     Period.ANNEE -> date.year.toString()
-    Period.TOUT -> "Tout"
+    Period.TOUT -> "Total"
 }
 
 internal fun LocalDate.toReferenceInstant(zone: ZoneId): Instant =
