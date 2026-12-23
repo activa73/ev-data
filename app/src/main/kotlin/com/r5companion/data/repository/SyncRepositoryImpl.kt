@@ -1,5 +1,6 @@
 package com.r5companion.data.repository
 
+import android.util.Log
 import com.r5companion.data.remote.supabase.SupabaseDataSource
 import com.r5companion.data.remote.supabase.dto.toChargeDto
 import com.r5companion.data.remote.supabase.dto.toRouteDto
@@ -42,6 +43,12 @@ class SyncRepositoryImpl @Inject constructor(
         }
 
         SyncStats(trips.size, charges.size)
+        }.onFailure { error ->
+            Log.w(TAG, "Synchronisation échouée : ${error::class.simpleName}: ${error.message}", error)
         }
+    }
+
+    private companion object {
+        const val TAG = "SupabaseSync"
     }
 }
