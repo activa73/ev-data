@@ -127,7 +127,13 @@ fun SettingsScreen(
                         Text("Effacer les identifiants Renault")
                     }
                     renaultMessage?.let { message ->
-                        Text(message, style = MaterialTheme.typography.bodySmall)
+                        val centered = message == "Connexion réussie"
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                            modifier = if (centered) Modifier.fillMaxWidth() else Modifier,
+                        )
                     }
                 }
             }

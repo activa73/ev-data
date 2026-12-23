@@ -105,7 +105,7 @@ class SettingsViewModel @Inject constructor(
             _renaultMessage.value = "Test de connexion à My Renault…"
             val result = renaultCredentialsRepository.testConnection()
             _renaultMessage.value = result.fold(
-                onSuccess = { it },
+                onSuccess = { "Connexion réussie" },
                 onFailure = { "Échec : ${it.message ?: "connexion impossible"}" },
             )
         }
