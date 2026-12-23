@@ -107,24 +107,6 @@ fun TripDetailScreen(
                 modifier = Modifier.fillMaxWidth().height(300.dp),
             )
 
-            val point = selectedIndex?.let { currentTrip.points.getOrNull(it) }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text("Point sélectionné", style = MaterialTheme.typography.titleSmall)
-                    if (point == null) {
-                        Text("Touchez la carte ou le graphique pour positionner le curseur.")
-                    } else {
-                        Text("Vitesse : %.0f km/h".format(point.speedKmh))
-                        Text("Puissance : ${point.powerKw?.let { "%.1f kW".format(it) } ?: "—"}")
-                        Text("Altitude : ${point.altitudeMeters?.let { "%.0f m".format(it) } ?: "—"}")
-                        Text("Horodatage : ${point.timestamp.toString().take(19).replace('T', ' ')}")
-                    }
-                }
-            }
-
             Text("Vitesse (km/h) et puissance (kW)", style = MaterialTheme.typography.titleSmall)
             TripChart(
                 points = currentTrip.points,

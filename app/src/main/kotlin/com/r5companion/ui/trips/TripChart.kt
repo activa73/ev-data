@@ -15,7 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,7 +30,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.r5companion.domain.model.TripPoint
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 
 private val SpeedColor = Color(0xFF1E88E5)
 private val PowerColor = Color(0xFFF57C00)
@@ -71,17 +75,23 @@ fun TripChart(
     val hasElevation = altitudeMin != null && altitudeMax != null && altitudeMax - altitudeMin > 0.5
 
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val gridColor = outlineColor.copy(alpha = 0.45f)
     val density = LocalDensity.current
     val leftMarginPx = with(density) { LeftAxisWidth.toPx() }
     val rightMarginPx = with(density) { RightAxisWidth.toPx() }
     val topPaddingPx = with(density) { TopPadding.toPx() }
     val bottomPaddingPx = with(density) { BottomPadding.toPx() }
     val labelTextSizePx = with(density) { 10.sp.toPx() }
+    val tooltipLineHeightPx = with(density) { 13.sp.toPx() }
     val curveStrokePx = with(density) { 2.2.dp.toPx() }
     val cursorStrokePx = with(density) { 2.5.dp.toPx() }
     val dotRadiusPx = with(density) { 3.5.dp.toPx() }
     val labelGapPx = with(density) { 5.dp.toPx() }
+    val tooltipPaddingPx = with(density) { 6.dp.toPx() }
+    val tooltipCornerPx = with(density) { 6.dp.toPx() }
+    val tooltipOffsetPx = with(density) { 8.dp.toPx() }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -307,6 +317,78 @@ fun TripChart(
                         color = PowerColor,
                         radius = dotRadiusPx,
                         center = Offset(x, powerY(power)),
+                    )
+                }
+
+                val selected = points[index]
+                val lines = listOf(
+                    String.format(
+                        Locale.FRENCH,
+                        "Distance : %s",
+                        formatDistanceTick(
+                            geometry.distancesKm.getOrElse(index) { 0.0 },
+                            geometry.totalDistanceKm,
+                        ),
+                    ) to labelColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Vitesse : %.1f km/h",
+                        selected.speedKmh,
+                    ) to SpeedColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Puissance : %s",
+                        selected.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—",
+                    ) to PowerColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Altitude : %s",
+                        selected.altitudeMeters?.let { "%.0f m".format(Locale.FRENCH, it) } ?: "—",
+                    ) to labelColor,
+                )
+                val tooltipPaint = Paint().apply {
+                    isAntiAlias = true
+                    textSize = labelTextSizePx
+                    textAlign = Paint.Align.LEFT
+                }
+                val textWidth = lines.maxOf { (text, _) ->
+                    tooltipPaint.color = labelColor.toArgb()
+                    tooltipPaint.measureText(text)
+                }
+                val tooltipWidth = textWidth + tooltipPaddingPx * 2f
+                val tooltipHeight = tooltipLineHeightPx * lines.size + tooltipPaddingPx * 2f
+                val preferredX = if (x + tooltipOffsetPx + tooltipWidth <= plotRight) {
+                    x + tooltipOffsetPx
+                } else {
+                    x - tooltipOffsetPx - tooltipWidth
+                }
+                val tooltipX = preferredX.coerceIn(
+                    plotLeft + 2.dp.toPx(),
+                    (plotRight - tooltipWidth - 2.dp.toPx()).coerceAtLeast(plotLeft + 2.dp.toPx()),
+                )
+                val tooltipY = plotTop + 2.dp.toPx()
+                drawRoundRect(
+                    color = surfaceColor.copy(alpha = 0.94f),
+                    topLeft = Offset(tooltipX, tooltipY),
+                    size = Size(tooltipWidth, tooltipHeight),
+                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
+                )
+                drawRoundRect(
+                    color = outlineColor,
+                    topLeft = Offset(tooltipX, tooltipY),
+                    size = Size(tooltipWidth, tooltipHeight),
+                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                lines.forEachIndexed { lineIndex, (text, color) ->
+                    tooltipPaint.color = color.toArgb()
+                    val baseline = tooltipY + tooltipPaddingPx +
+                        tooltipLineHeightPx * lineIndex + labelTextSizePx
+                    drawContext.canvas.nativeCanvas.drawText(
+                        text,
+                        tooltipX + tooltipPaddingPx,
+                        baseline,
+                        tooltipPaint,
                     )
                 }
             }
