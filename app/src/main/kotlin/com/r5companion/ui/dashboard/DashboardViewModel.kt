@@ -94,7 +94,7 @@ class DashboardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             lastTripRaw.collectLatest { trip ->
-                lastTripAddresses.value = if (trip == null) {
+                lastTripAddresses.value = if (trip == null || trip.summary.endTime == null) {
                     null
                 } else {
                     tripAddressResolver.resolve(trip)

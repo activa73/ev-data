@@ -15,11 +15,15 @@ class TripAddressResolver @Inject constructor(
 ) {
     fun fallback(trip: Trip): TripAddresses {
         val points = trip.points.sortedBy { it.sequence }
+        val finished = trip.summary.endTime != null
         return TripAddresses(
             start = points.firstOrNull()?.let { fallbackAddress(it.latitude, it.longitude) }
                 ?: NO_POINT,
-            end = points.lastOrNull()?.let { fallbackAddress(it.latitude, it.longitude) }
-                ?: NO_POINT,
+            end = when {
+                !finished -> IN_PROGRESS
+                else -> points.lastOrNull()?.let { fallbackAddress(it.latitude, it.longitude) }
+                    ?: NO_POINT
+            },
         )
     }
 
@@ -32,6 +36,7 @@ class TripAddressResolver @Inject constructor(
                 ?: fallbackAddress(point.latitude, point.longitude)
         } ?: NO_POINT
         val endAddress = when {
+            trip.summary.endTime == null -> IN_PROGRESS
             endPoint == null -> NO_POINT
             startPoint != null &&
                 endPoint.latitude == startPoint.latitude &&
@@ -47,5 +52,6 @@ class TripAddressResolver @Inject constructor(
 
     private companion object {
         const val NO_POINT = "Adresse indisponible"
+        const val IN_PROGRESS = "Trajet en cours…"
     }
 }

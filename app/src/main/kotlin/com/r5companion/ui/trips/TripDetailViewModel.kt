@@ -69,11 +69,20 @@ class TripDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             trip.collect { currentTrip ->
-                if (currentTrip != null && currentTrip.summary.id != resolvedTripId) {
-                    resolvedTripId = currentTrip.summary.id
+                if (currentTrip == null) return@collect
+                val id = currentTrip.summary.id
+                if (currentTrip.summary.endTime == null) {
+                    if (resolvedTripId == id) {
+                        resolvedTripId = null
+                        _addresses.value = null
+                    }
+                    return@collect
+                }
+                if (id != resolvedTripId) {
+                    resolvedTripId = id
                     launch {
                         val resolved = tripAddressResolver.resolve(currentTrip)
-                        if (currentTrip.summary.id == resolvedTripId) {
+                        if (id == resolvedTripId) {
                             _addresses.value = resolved
                         }
                     }

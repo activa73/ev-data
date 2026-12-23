@@ -91,6 +91,7 @@ class TripsViewModel @Inject constructor(
                 _addresses.update { map -> map.filterKeys { it in currentIds } }
                 requestedAddresses.retainAll(currentIds)
                 currentTrips.forEach { trip ->
+                    if (trip.summary.endTime == null) return@forEach
                     val id = trip.summary.id
                     if (requestedAddresses.add(id)) {
                         launch { resolveAddresses(trip) }
