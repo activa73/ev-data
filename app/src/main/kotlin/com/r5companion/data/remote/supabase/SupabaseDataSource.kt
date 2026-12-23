@@ -6,7 +6,6 @@ import com.r5companion.data.remote.supabase.dto.TripDto
 import com.r5companion.data.remote.supabase.dto.TripRouteDto
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
@@ -25,12 +24,13 @@ class SupabaseDataSource @Inject constructor() {
         install(Postgrest)
     }
 
-    suspend fun signIn() {
-        if (BuildConfig.SUPABASE_EMAIL.isBlank() || BuildConfig.SUPABASE_PASSWORD.isBlank()) return
-        client.auth.signInWith(Email) {
-            email = BuildConfig.SUPABASE_EMAIL
-            password = BuildConfig.SUPABASE_PASSWORD
-        }
+    /** Session anonyme automatique : aucune saisie ni configuration côté utilisateur final. */
+    suspend fun ensureSignedIn(): String {
+        client.auth.awaitInitialization()
+        client.auth.currentUserOrNull()?.id?.let { return it }
+        client.auth.signInAnonymously()
+        return client.auth.currentUserOrNull()?.id
+            ?: error("Session Supabase anonyme indisponible")
     }
 
     suspend fun upsertTrips(dtos: List<TripDto>) {

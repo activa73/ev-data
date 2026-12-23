@@ -1,6 +1,5 @@
 package com.r5companion.data.repository
 
-import com.r5companion.BuildConfig
 import com.r5companion.data.remote.supabase.SupabaseDataSource
 import com.r5companion.data.remote.supabase.dto.toChargeDto
 import com.r5companion.data.remote.supabase.dto.toRouteDto
@@ -19,10 +18,13 @@ class SyncRepositoryImpl @Inject constructor(
 ) : SyncRepository {
 
     override suspend fun syncUnsynced(): Result<SyncStats> = runCatching {
-        dataSource.signIn()
-        val userId = BuildConfig.SUPABASE_USER_ID
         val trips = tripRepository.unsyncedTrips()
         val charges = chargeRepository.unsyncedCharges()
+        if (trips.isEmpty() && charges.isEmpty()) {
+            return@runCatching SyncStats(0, 0)
+        }
+
+        val userId = dataSource.ensureSignedIn()
 
         if (trips.isNotEmpty()) {
             dataSource.upsertTrips(trips.map { it.toTripDto(userId) })

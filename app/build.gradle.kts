@@ -28,9 +28,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPABASE_URL", "\"${configValue("supabase.url")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue("supabase.anonKey")}\"")
-        buildConfigField("String", "SUPABASE_USER_ID", "\"${configValue("supabase.userId")}\"")
-        buildConfigField("String", "SUPABASE_EMAIL", "\"${configValue("supabase.email")}\"")
-        buildConfigField("String", "SUPABASE_PASSWORD", "\"${configValue("supabase.password")}\"")
         buildConfigField("String", "RENAULT_GIGYA_API_KEY", "\"${configValue("renault.gigyaApiKey")}\"")
         buildConfigField("String", "RENAULT_KAMEREON_API_KEY", "\"${configValue("renault.kamereonApiKey")}\"")
         buildConfigField("String", "RENAULT_GIGYA_URL", "\"${configValue("renault.gigyaUrl")}\"")
