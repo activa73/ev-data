@@ -10,9 +10,9 @@ data class TripEnergyBreakdown(
 )
 
 /**
- * Énergie nette issue de la batterie quand le calibrage est applicable,
- * sinon consommation calibrée × distance / 100, sinon estimation modèle.
- * La régénération reste l'estimation du modèle physique.
+ * Énergie nette issue de la batterie quand le calibrage est applicable.
+ * Sinon, la consommation estimée (modèle) représente l'énergie brute de traction,
+ * et l'énergie nette vaut brute − régénération estimée.
  */
 fun computeTripEnergyBreakdown(trip: Trip): TripEnergyBreakdown {
     val summary = trip.summary
@@ -23,6 +23,7 @@ fun computeTripEnergyBreakdown(trip: Trip): TripEnergyBreakdown {
     } else {
         null
     }
+    val recoveredKwh = metrics.regeneratedKwh.takeIf { it > 0.0 }
 
     val batteryNetKwh = if (
         deltaPct != null &&
@@ -34,21 +35,38 @@ fun computeTripEnergyBreakdown(trip: Trip): TripEnergyBreakdown {
     } else {
         null
     }
-    val calibratedNetKwh = metrics.consumptionKwh100Km
+
+    if (batteryNetKwh != null) {
+        val tractionKwh = if (recoveredKwh != null) {
+            batteryNetKwh + recoveredKwh
+        } else {
+            null
+        }
+        val recoveredSharePct = if (tractionKwh != null && tractionKwh > 0.0) {
+            recoveredKwh?.div(tractionKwh)?.times(100.0)
+        } else {
+            null
+        }
+        return TripEnergyBreakdown(
+            netKwh = batteryNetKwh,
+            recoveredKwh = recoveredKwh,
+            tractionKwh = tractionKwh,
+            recoveredSharePct = recoveredSharePct,
+        )
+    }
+
+    val estimatedTractionKwh = rawConsumedKwh ?: metrics.consumptionKwh100Km
         ?.takeIf { metrics.distanceKm > 0.0 }
         ?.let { it.coerceAtLeast(0.0) / 100.0 * metrics.distanceKm }
-    val modelNetKwh = rawConsumedKwh?.let { consumed ->
-        (consumed - metrics.regeneratedKwh).coerceAtLeast(0.0)
+    val netKwh = estimatedTractionKwh?.let { traction ->
+        (traction - (recoveredKwh ?: 0.0)).coerceAtLeast(0.0)
     }
-    val netKwh = batteryNetKwh ?: calibratedNetKwh ?: modelNetKwh
-    val recoveredKwh = metrics.regeneratedKwh.takeIf { it > 0.0 }
-    val tractionKwh = if (netKwh != null && recoveredKwh != null) {
-        netKwh + recoveredKwh
-    } else {
-        null
-    }
-    val recoveredSharePct = if (tractionKwh != null && tractionKwh > 0.0) {
-        recoveredKwh?.div(tractionKwh)?.times(100.0)
+    val recoveredSharePct = if (
+        estimatedTractionKwh != null &&
+        estimatedTractionKwh > 0.0 &&
+        recoveredKwh != null
+    ) {
+        recoveredKwh / estimatedTractionKwh * 100.0
     } else {
         null
     }
@@ -56,7 +74,7 @@ fun computeTripEnergyBreakdown(trip: Trip): TripEnergyBreakdown {
     return TripEnergyBreakdown(
         netKwh = netKwh,
         recoveredKwh = recoveredKwh,
-        tractionKwh = tractionKwh,
+        tractionKwh = estimatedTractionKwh,
         recoveredSharePct = recoveredSharePct,
     )
 }

@@ -48,17 +48,39 @@ class TripEnergyBreakdownTest {
     }
 
     @Test
-    fun `falls back to calibrated consumption when calibration is not applicable`() {
+    fun `falls back to model traction and subtracts regen from net when calibration is not applicable`() {
         val result = computeTripEnergyBreakdown(
             trip(
                 distanceKm = 4.0,
+                energyConsumedKwh = 1.0,
+                regeneratedKwh = 0.1,
                 consumptionKwh100Km = 25.0,
             ),
         )
 
-        assertEquals(1.0, result.netKwh!!, 1e-9)
-        assertEquals(2.5, result.tractionKwh!!, 1e-9)
-        assertEquals(1.5 / 2.5 * 100.0, result.recoveredSharePct!!, 1e-9)
+        assertEquals(0.9, result.netKwh!!, 1e-9)
+        assertEquals(0.1, result.recoveredKwh!!, 1e-9)
+        assertEquals(1.0, result.tractionKwh!!, 1e-9)
+        assertEquals(10.0, result.recoveredSharePct!!, 1e-9)
+    }
+
+    @Test
+    fun `unchanged battery uses model traction without double counting regen`() {
+        val result = computeTripEnergyBreakdown(
+            trip(
+                distanceKm = 5.0,
+                startBatteryPct = 82,
+                endBatteryPct = 82,
+                energyConsumedKwh = 1.24,
+                regeneratedKwh = 0.1,
+                consumptionKwh100Km = 24.8,
+            ),
+        )
+
+        assertEquals(1.14, result.netKwh!!, 1e-9)
+        assertEquals(0.1, result.recoveredKwh!!, 1e-9)
+        assertEquals(1.24, result.tractionKwh!!, 1e-9)
+        assertEquals(0.1 / 1.24 * 100.0, result.recoveredSharePct!!, 1e-9)
     }
 
     @Test
