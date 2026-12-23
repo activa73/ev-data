@@ -19,17 +19,22 @@ private data class R5Accent(
     val dark: AccentRoles,
 )
 
+/**
+ * Teintes d'accent dérivées des codes peinture Renault.
+ * Les pastilles utilisent les équivalents sRGB documentés des peintures (Renault ne publie pas de RAL) :
+ * EQJ #F2D935, DQL #A6C749, RRE #293F5E, QNC #EFECE2, GNE #252526, NNP #A3212D, KQG #51545A.
+ */
 private fun accentFor(color: InterfaceColor): R5Accent = when (color) {
     InterfaceColor.JAUNE_POP -> R5Accent(
-        swatch = Color(0xFFF4D11D),
+        swatch = Color(0xFFF2D935),
         light = AccentRoles(
-            primary = Color(0xFF7A6600),
+            primary = Color(0xFF6F5F00),
             onPrimary = Color.White,
             primaryContainer = Color(0xFFF8E36F),
             onPrimaryContainer = Color(0xFF211B00),
         ),
         dark = AccentRoles(
-            primary = Color(0xFFF4D11D),
+            primary = Color(0xFFF2D935),
             onPrimary = Color(0xFF211B00),
             primaryContainer = Color(0xFF574A00),
             onPrimaryContainer = Color(0xFFF8E36F),
@@ -37,25 +42,25 @@ private fun accentFor(color: InterfaceColor): R5Accent = when (color) {
     )
 
     InterfaceColor.VERT_POP -> R5Accent(
-        swatch = Color(0xFF00A65A),
+        swatch = Color(0xFFA6C749),
         light = AccentRoles(
-            primary = Color(0xFF00743F),
+            primary = Color(0xFF4F6100),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFF9BF6C1),
-            onPrimaryContainer = Color(0xFF002111),
+            primaryContainer = Color(0xFFD3EE88),
+            onPrimaryContainer = Color(0xFF171E00),
         ),
         dark = AccentRoles(
-            primary = Color(0xFF62DC9B),
-            onPrimary = Color(0xFF00391D),
-            primaryContainer = Color(0xFF00522B),
-            onPrimaryContainer = Color(0xFF9BF6C1),
+            primary = Color(0xFFB7D95B),
+            onPrimary = Color(0xFF283500),
+            primaryContainer = Color(0xFF3B4A00),
+            onPrimaryContainer = Color(0xFFD3EE88),
         ),
     )
 
     InterfaceColor.BLEU_NOCTURNE -> R5Accent(
-        swatch = Color(0xFF1F3558),
+        swatch = Color(0xFF293F5E),
         light = AccentRoles(
-            primary = Color(0xFF1E3A63),
+            primary = Color(0xFF2A4468),
             onPrimary = Color.White,
             primaryContainer = Color(0xFFD4E3FF),
             onPrimaryContainer = Color(0xFF001C3A),
@@ -69,9 +74,9 @@ private fun accentFor(color: InterfaceColor): R5Accent = when (color) {
     )
 
     InterfaceColor.BLANC_NACRE -> R5Accent(
-        swatch = Color(0xFFEFEBDF),
+        swatch = Color(0xFFEFECE2),
         light = AccentRoles(
-            primary = Color(0xFF6A6252),
+            primary = Color(0xFF68604F),
             onPrimary = Color.White,
             primaryContainer = Color(0xFFEFE6D2),
             onPrimaryContainer = Color(0xFF221B0D),
@@ -85,50 +90,50 @@ private fun accentFor(color: InterfaceColor): R5Accent = when (color) {
     )
 
     InterfaceColor.NOIR_ETOILE -> R5Accent(
-        swatch = Color(0xFF1A1A1A),
+        swatch = Color(0xFF252526),
         light = AccentRoles(
-            primary = Color(0xFF2E2E2E),
+            primary = Color(0xFF303032),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFE4E4E4),
-            onPrimaryContainer = Color(0xFF1A1A1A),
+            primaryContainer = Color(0xFFE5E4E6),
+            onPrimaryContainer = Color(0xFF1B1B1C),
         ),
         dark = AccentRoles(
-            primary = Color(0xFFCACACA),
-            onPrimary = Color(0xFF1A1A1A),
-            primaryContainer = Color(0xFF484848),
-            onPrimaryContainer = Color(0xFFE4E4E4),
+            primary = Color(0xFFCBCBCD),
+            onPrimary = Color(0xFF1E1E1F),
+            primaryContainer = Color(0xFF48484A),
+            onPrimaryContainer = Color(0xFFE5E4E6),
         ),
     )
 
     InterfaceColor.ROUGE_FLAMME -> R5Accent(
-        swatch = Color(0xFFD22B22),
+        swatch = Color(0xFFA3212D),
         light = AccentRoles(
-            primary = Color(0xFFA3201A),
+            primary = Color(0xFF9E1F2A),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFFFDAD5),
-            onPrimaryContainer = Color(0xFF410001),
+            primaryContainer = Color(0xFFFFDADB),
+            onPrimaryContainer = Color(0xFF410006),
         ),
         dark = AccentRoles(
-            primary = Color(0xFFFFB4AB),
-            onPrimary = Color(0xFF690002),
-            primaryContainer = Color(0xFF8C1410),
-            onPrimaryContainer = Color(0xFFFFDAD5),
+            primary = Color(0xFFFFB4B8),
+            onPrimary = Color(0xFF690007),
+            primaryContainer = Color(0xFF7E1620),
+            onPrimaryContainer = Color(0xFFFFDADB),
         ),
     )
 
     InterfaceColor.GRIS_SCHISTE -> R5Accent(
-        swatch = Color(0xFF6C7276),
+        swatch = Color(0xFF51545A),
         light = AccentRoles(
-            primary = Color(0xFF475257),
+            primary = Color(0xFF474C54),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFD9E2E6),
-            onPrimaryContainer = Color(0xFF192124),
+            primaryContainer = Color(0xFFDCE1EA),
+            onPrimaryContainer = Color(0xFF181C22),
         ),
         dark = AccentRoles(
-            primary = Color(0xFFB8C4CA),
-            onPrimary = Color(0xFF232D32),
-            primaryContainer = Color(0xFF3A464B),
-            onPrimaryContainer = Color(0xFFD9E2E6),
+            primary = Color(0xFFBFC6D0),
+            onPrimary = Color(0xFF262B33),
+            primaryContainer = Color(0xFF3A4049),
+            onPrimaryContainer = Color(0xFFDCE1EA),
         ),
     )
 }

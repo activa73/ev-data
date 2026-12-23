@@ -423,6 +423,12 @@ private fun InterfaceColorCard(
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
+                        Text(
+                            text = color.paintCode,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }

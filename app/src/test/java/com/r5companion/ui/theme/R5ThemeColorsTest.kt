@@ -1,5 +1,6 @@
 package com.r5companion.ui.theme
 
+import androidx.compose.ui.graphics.Color
 import com.r5companion.domain.model.InterfaceColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -44,5 +45,23 @@ class R5ThemeColorsTest {
     @Test
     fun `default color is an official R5 color`() {
         assertTrue(InterfaceColor.DEFAULT in InterfaceColor.entries)
+    }
+
+    @Test
+    fun `swatches match the documented Renault paint codes`() {
+        val expected = mapOf(
+            InterfaceColor.JAUNE_POP to ("EQJ" to Color(0xFFF2D935)),
+            InterfaceColor.VERT_POP to ("DQL" to Color(0xFFA6C749)),
+            InterfaceColor.BLEU_NOCTURNE to ("RRE" to Color(0xFF293F5E)),
+            InterfaceColor.BLANC_NACRE to ("QNC" to Color(0xFFEFECE2)),
+            InterfaceColor.NOIR_ETOILE to ("GNE" to Color(0xFF252526)),
+            InterfaceColor.ROUGE_FLAMME to ("NNP" to Color(0xFFA3212D)),
+            InterfaceColor.GRIS_SCHISTE to ("KQG" to Color(0xFF51545A)),
+        )
+        assertEquals(InterfaceColor.entries.toSet(), expected.keys)
+        expected.forEach { (color, value) ->
+            assertEquals(value.first, color.paintCode)
+            assertEquals(value.second, interfaceColorSwatch(color))
+        }
     }
 }
