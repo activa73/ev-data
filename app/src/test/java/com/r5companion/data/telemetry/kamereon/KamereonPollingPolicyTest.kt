@@ -1,6 +1,7 @@
 package com.r5companion.data.telemetry.kamereon
 
 import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
@@ -30,13 +31,23 @@ class KamereonPollingPolicyTest {
     )
 
     @Test
-    fun `interval is ten minutes idle five charging and thirty seconds active`() {
+    fun `interval is ten minutes idle one minute charging and thirty seconds active`() {
         val policy = KamereonPollingPolicy()
 
         assertEquals(600_000L, policy.nextDelayMs(baseMs, charging = false, active = false))
-        assertEquals(300_000L, policy.nextDelayMs(baseMs, charging = true, active = false))
+        assertEquals(60_000L, policy.nextDelayMs(baseMs, charging = true, active = false))
         assertEquals(30_000L, policy.nextDelayMs(baseMs, charging = false, active = true))
-        assertEquals(300_000L, policy.nextDelayMs(baseMs, charging = true, active = true))
+        assertEquals(60_000L, policy.nextDelayMs(baseMs, charging = true, active = true))
+    }
+
+    @Test
+    fun `rate limit remaining is exposed and clears after backoff`() {
+        val policy = KamereonPollingPolicy()
+
+        policy.onRateLimited(baseMs, retryAfterMs = 120_000L)
+        assertEquals(120_000L, policy.rateLimitRemainingMs(baseMs))
+        assertEquals(60_000L, policy.rateLimitRemainingMs(baseMs + 60_000L))
+        assertEquals(0L, policy.rateLimitRemainingMs(baseMs + 120_000L))
     }
 
     @Test
@@ -74,6 +85,22 @@ class KamereonPollingPolicyTest {
         assertEquals(0L, parseRetryAfterMs("0"))
         assertEquals(null, parseRetryAfterMs("nope"))
         assertEquals(null, parseRetryAfterMs(null))
+    }
+
+    @Test
+    fun `fetch mode uses lightweight for trips battery only for charging and full otherwise`() {
+        assertEquals(
+            TelemetryFetchMode.LIGHTWEIGHT,
+            selectTelemetryFetchMode(activeTrip = true, charging = true),
+        )
+        assertEquals(
+            TelemetryFetchMode.BATTERY_ONLY,
+            selectTelemetryFetchMode(activeTrip = false, charging = true),
+        )
+        assertEquals(
+            TelemetryFetchMode.FULL,
+            selectTelemetryFetchMode(activeTrip = false, charging = false),
+        )
     }
 
     @Test

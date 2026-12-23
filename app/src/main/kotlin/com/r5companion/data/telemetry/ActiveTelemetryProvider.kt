@@ -2,6 +2,7 @@ package com.r5companion.data.telemetry
 
 import android.util.Log
 import com.r5companion.BuildConfig
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.repository.RenaultCredentialsRepository
@@ -39,20 +40,20 @@ class ActiveTelemetryProvider @Inject constructor(
             .distinctUntilChanged()
             .flatMapLatest { (source, renaultConfigured) -> resolve(source, renaultConfigured) }
 
-    override suspend fun currentTelemetry(): TelemetrySnapshot {
+    override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot {
         val source = settingsRepository.settings.first().telemetrySource
         val renaultConfigured = renaultCredentialsRepository.currentCredentials().isConfigured
         return when {
-            source == TelemetrySource.MOCK -> mockProvider.currentTelemetry()
+            source == TelemetrySource.MOCK -> mockProvider.currentTelemetry(mode)
             source == TelemetrySource.KAMEREON && (renaultConfigured || !fallbackToMockWhenUnconfigured()) ->
-                kamereonProvider.currentTelemetry()
+                kamereonProvider.currentTelemetry(mode)
             source == TelemetrySource.KAMEREON -> {
                 Log.d(TAG, "Kamereon non configuré en debug, repli temporaire sur Mock")
-                mockProvider.currentTelemetry().copy(source = TelemetrySource.MOCK)
+                mockProvider.currentTelemetry(mode).copy(source = TelemetrySource.MOCK)
             }
             else -> {
                 Log.w(TAG, "Source $source non implémentée, repli sur Mock")
-                mockProvider.currentTelemetry().copy(source = TelemetrySource.MOCK)
+                mockProvider.currentTelemetry(mode).copy(source = TelemetrySource.MOCK)
             }
         }
     }

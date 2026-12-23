@@ -4,6 +4,9 @@ import kotlinx.datetime.Instant
 
 enum class TelemetrySource { MOCK, KAMEREON, MQTT }
 
+/** Périmètre des endpoints à interroger selon le contexte. */
+enum class TelemetryFetchMode { FULL, LIGHTWEIGHT, BATTERY_ONLY }
+
 enum class ChargingStatus { IDLE, CHARGING, COMPLETE, UNKNOWN }
 
 enum class HvacStatus { OFF, ON, UNKNOWN }

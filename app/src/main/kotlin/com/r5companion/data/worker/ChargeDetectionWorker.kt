@@ -5,7 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.ChargeLocation
-import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.isHomeCharge
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
@@ -27,12 +27,17 @@ class ChargeDetectionWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): androidx.work.ListenableWorker.Result = try {
-        val telemetry = telemetryRepository.snapshot()
+        val monitorChargeId = inputData.getString(ChargeMonitorScheduling.KEY_MONITOR_CHARGE_ID)
+        val telemetry = telemetryRepository.snapshot(
+            triggerChargeDetection = false,
+            mode = TelemetryFetchMode.BATTERY_ONLY,
+        )
         val settings = settingsRepository.settings.first()
         val active = chargeRepository.findActive()
+        val action = decideChargeDetection(telemetry.chargingStatus, active != null)
 
-        when {
-            telemetry.chargingStatus == ChargingStatus.CHARGING && active == null -> {
+        when (action) {
+            ChargeDetectionAction.START -> {
                 val specs = settings.activeProfile
                 val latitude = telemetry.latitude
                 val longitude = telemetry.longitude
@@ -47,9 +52,10 @@ class ChargeDetectionWorker(
                 }
                 val startTime = telemetry.details?.battery?.chargingStatusUpdatedAt
                     ?: telemetry.timestamp
+                val chargeId = UUID.randomUUID().toString()
                 chargeRepository.insertCharge(
                     Charge(
-                        id = UUID.randomUUID().toString(),
+                        id = chargeId,
                         vehicleProfileId = specs.id,
                         vehicleProfileName = specs.name,
                         batteryCapacityKwh = specs.batteryCapacityKwh,
@@ -62,43 +68,66 @@ class ChargeDetectionWorker(
                         isSynced = false,
                     ),
                 )
+                scheduleNextMonitor(chargeId, fromChain = monitorChargeId == chargeId)
             }
 
-            telemetry.chargingStatus != ChargingStatus.CHARGING && active != null -> {
-                val addedKwh = if (active.startBatteryPct != null && telemetry.batteryPct != null) {
-                    ((telemetry.batteryPct - active.startBatteryPct) / 100.0 *
-                        active.batteryCapacityKwh).coerceAtLeast(0.0)
-                } else {
-                    0.0
+            ChargeDetectionAction.FINALIZE -> {
+                if (active != null) {
+                    val addedKwh = if (active.startBatteryPct != null && telemetry.batteryPct != null) {
+                        ((telemetry.batteryPct - active.startBatteryPct) / 100.0 *
+                            active.batteryCapacityKwh).coerceAtLeast(0.0)
+                    } else {
+                        0.0
+                    }
+                    val endTime = telemetry.details?.battery?.chargingStatusUpdatedAt
+                        ?.takeIf { it >= active.startTime }
+                        ?: telemetry.timestamp
+                    val durationMs = (endTime.toEpochMilliseconds() -
+                        active.startTime.toEpochMilliseconds()).coerceAtLeast(0L)
+                    val averagePowerKw = if (durationMs > 0L && addedKwh > 0.0) {
+                        addedKwh / (durationMs / 3_600_000.0)
+                    } else {
+                        telemetry.chargingPowerKw
+                    }
+                    val cost = if (active.costEur == null && active.isHomeCharge()) {
+                        costUseCase(addedKwh, active.startTime, endTime, settings)
+                    } else {
+                        active.costEur
+                    }
+                    chargeRepository.updateCharge(
+                        active.copy(
+                            endTime = endTime,
+                            endBatteryPct = telemetry.batteryPct,
+                            energyAddedKwh = addedKwh,
+                            avgPowerKw = averagePowerKw,
+                            costEur = cost,
+                        ),
+                    )
                 }
-                val endTime = telemetry.details?.battery?.chargingStatusUpdatedAt
-                    ?.takeIf { it >= active.startTime }
-                    ?: telemetry.timestamp
-                val durationMs = (endTime.toEpochMilliseconds() -
-                    active.startTime.toEpochMilliseconds()).coerceAtLeast(0L)
-                val averagePowerKw = if (durationMs > 0L && addedKwh > 0.0) {
-                    addedKwh / (durationMs / 3_600_000.0)
-                } else {
-                    telemetry.chargingPowerKw
-                }
-                val cost = if (active.costEur == null && active.isHomeCharge()) {
-                    costUseCase(addedKwh, active.startTime, endTime, settings)
-                } else {
-                    active.costEur
-                }
-                chargeRepository.updateCharge(
-                    active.copy(
-                        endTime = endTime,
-                        endBatteryPct = telemetry.batteryPct,
-                        energyAddedKwh = addedKwh,
-                        avgPowerKw = averagePowerKw,
-                        costEur = cost,
-                    ),
-                )
             }
+
+            ChargeDetectionAction.CONTINUE,
+            ChargeDetectionAction.RETRY,
+            -> {
+                if (active != null) {
+                    scheduleNextMonitor(active.id, fromChain = monitorChargeId == active.id)
+                }
+            }
+
+            ChargeDetectionAction.NONE -> Unit
         }
         androidx.work.ListenableWorker.Result.success()
     } catch (exception: Exception) {
         androidx.work.ListenableWorker.Result.retry()
+    }
+
+    private fun scheduleNextMonitor(chargeId: String, fromChain: Boolean) {
+        runCatching {
+            if (fromChain) {
+                ChargeMonitorScheduling.scheduleNext(applicationContext, chargeId)
+            } else {
+                ChargeMonitorScheduling.ensureScheduled(applicationContext, chargeId)
+            }
+        }
     }
 }

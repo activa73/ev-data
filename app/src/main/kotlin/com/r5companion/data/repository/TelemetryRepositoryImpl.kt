@@ -2,6 +2,7 @@ package com.r5companion.data.repository
 
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.data.worker.ChargeDetectionScheduler
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.repository.TelemetryRepository
 import kotlinx.coroutines.CoroutineScope
@@ -30,8 +31,11 @@ class TelemetryRepositoryImpl @Inject constructor(
 
     override fun observeSnapshot(): Flow<TelemetrySnapshot> = sharedSnapshots
 
-    override suspend fun snapshot(): TelemetrySnapshot =
-        provider.currentTelemetry().also { snapshot ->
-            chargeDetectionScheduler.onSnapshot(snapshot)
+    override suspend fun snapshot(
+        triggerChargeDetection: Boolean,
+        mode: TelemetryFetchMode,
+    ): TelemetrySnapshot =
+        provider.currentTelemetry(mode).also { snapshot ->
+            if (triggerChargeDetection) chargeDetectionScheduler.onSnapshot(snapshot)
         }
 }

@@ -3,6 +3,7 @@ package com.r5companion.data.telemetry
 import com.r5companion.domain.model.BatteryTelemetry
 import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.HvacStatus
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleTelemetryDetails
@@ -35,7 +36,7 @@ class MockTelemetryProvider @Inject constructor(
         }
     }.flowOn(Dispatchers.Default)
 
-    override suspend fun currentTelemetry(): TelemetrySnapshot = buildSnapshot()
+    override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot = buildSnapshot()
 
     private suspend fun buildSnapshot(): TelemetrySnapshot {
         val specs = settingsRepository.activeProfile()

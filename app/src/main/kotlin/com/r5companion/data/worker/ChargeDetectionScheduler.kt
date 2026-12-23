@@ -27,16 +27,22 @@ class ChargeDetectionScheduler @Inject constructor(
         if (snapshot.chargingStatus == ChargingStatus.UNKNOWN) return
         val charging = snapshot.chargingStatus == ChargingStatus.CHARGING
         scope.launch {
-            val active = runCatching { chargeRepository.findActive() != null }.getOrDefault(false)
+            val activeCharge = runCatching { chargeRepository.findActive() }.getOrNull()
+            val active = activeCharge != null
             val needsDetection = (charging && !active) || (!charging && active)
-            if (!needsDetection) return@launch
-            val request = OneTimeWorkRequestBuilder<ChargeDetectionWorker>().build()
-            runCatching {
-                WorkManager.getInstance(context).enqueueUniqueWork(
-                    UNIQUE_WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
-                    request,
-                )
+            if (needsDetection) {
+                val request = OneTimeWorkRequestBuilder<ChargeDetectionWorker>().build()
+                runCatching {
+                    WorkManager.getInstance(context).enqueueUniqueWork(
+                        UNIQUE_WORK_NAME,
+                        ExistingWorkPolicy.KEEP,
+                        request,
+                    )
+                }
+            } else if (charging && activeCharge != null) {
+                runCatching {
+                    ChargeMonitorScheduling.ensureScheduled(context, activeCharge.id)
+                }
             }
         }
     }

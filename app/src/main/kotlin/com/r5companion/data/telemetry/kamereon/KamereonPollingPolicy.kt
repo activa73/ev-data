@@ -1,13 +1,14 @@
 package com.r5companion.data.telemetry.kamereon
 
 import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.util.Geo
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
-/** Politique de polling Kamereon : 10 min au repos, 5 min en charge, 30 s actif, backoff sur HTTP 429. */
+/** Politique de polling Kamereon : 10 min au repos, 1 min en charge, 30 s actif, backoff sur HTTP 429. */
 class KamereonPollingPolicy(
     private val defaultIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
     private val chargingIntervalMs: Long = CHARGING_POLL_INTERVAL_MS,
@@ -33,8 +34,11 @@ class KamereonPollingPolicy(
         rateLimitedUntilMs = 0L
     }
 
+    fun rateLimitRemainingMs(nowMs: Long): Long =
+        (rateLimitedUntilMs - nowMs).coerceAtLeast(0L)
+
     fun nextDelayMs(nowMs: Long, charging: Boolean, active: Boolean): Long {
-        val remainingBackoffMs = (rateLimitedUntilMs - nowMs).coerceAtLeast(0L)
+        val remainingBackoffMs = rateLimitRemainingMs(nowMs)
         if (remainingBackoffMs > 0L) return remainingBackoffMs
         return when {
             charging -> chargingIntervalMs
@@ -45,7 +49,7 @@ class KamereonPollingPolicy(
 
     companion object {
         const val DEFAULT_POLL_INTERVAL_MS = 10 * 60_000L
-        const val CHARGING_POLL_INTERVAL_MS = 5 * 60_000L
+        const val CHARGING_POLL_INTERVAL_MS = 60_000L
         const val ACTIVE_POLL_INTERVAL_MS = 30_000L
         const val INITIAL_RATE_LIMIT_BACKOFF_MS = 60_000L
         const val MAX_RATE_LIMIT_BACKOFF_MS = 60 * 60_000L
@@ -56,6 +60,14 @@ class KamereonPollingPolicy(
 internal fun isVehicleCharging(snapshot: TelemetrySnapshot): Boolean =
     snapshot.chargingStatus == ChargingStatus.CHARGING ||
         (snapshot.chargingPowerKw ?: 0.0) > 0.0
+
+/** Choisit le périmètre minimal utile : trajet > charge > repos. */
+internal fun selectTelemetryFetchMode(activeTrip: Boolean, charging: Boolean): TelemetryFetchMode =
+    when {
+        activeTrip -> TelemetryFetchMode.LIGHTWEIGHT
+        charging -> TelemetryFetchMode.BATTERY_ONLY
+        else -> TelemetryFetchMode.FULL
+    }
 
 /** Trajet actif, vitesse > 0 ou déplacement odomètre/GPS entre deux snapshots. */
 internal fun isVehicleActive(

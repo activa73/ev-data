@@ -12,6 +12,7 @@ import com.r5companion.domain.model.EvSettingsTelemetry
 import com.r5companion.domain.model.HvacStatus
 import com.r5companion.domain.model.LocationTelemetry
 import com.r5companion.domain.model.RenaultCredentials
+import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleContractTelemetry
@@ -35,6 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.decodeFromString
@@ -54,6 +57,7 @@ class KamereonTelemetryProvider @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val client = HttpClient(Android)
     private val pollingPolicy = KamereonPollingPolicy()
+    private val fetchMutex = Mutex()
 
     private var accountId: String? = null
     private var vin: String? = null
@@ -67,20 +71,24 @@ class KamereonTelemetryProvider @Inject constructor(
     @Volatile
     private var cachedDetails: VehicleTelemetryDetails? = null
 
+    @Volatile
+    private var lastSnapshot: TelemetrySnapshot? = null
+
     override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
         var previousSnapshot: TelemetrySnapshot? = null
         while (true) {
-            pendingRateLimited = false
-            pendingRetryAfterMs = null
             val activeTripBeforeFetch = runCatching { tripRepository.findActiveTrip() != null }
                 .getOrDefault(false)
-            val snapshot = fetchTelemetry(lightweight = activeTripBeforeFetch)
-            val nowMs = Clock.System.now().toEpochMilliseconds()
-            if (pendingRateLimited) {
-                pollingPolicy.onRateLimited(nowMs, pendingRetryAfterMs)
-                Log.w(TAG, "HTTP 429 Kamereon : backoff appliqué")
-            } else {
-                pollingPolicy.onSuccess()
+            val mode = selectTelemetryFetchMode(
+                activeTrip = activeTripBeforeFetch,
+                charging = previousSnapshot?.let { isVehicleCharging(it) } ?: false,
+            )
+            val snapshot = fetchMutex.withLock {
+                pendingRateLimited = false
+                pendingRetryAfterMs = null
+                val fetched = fetchTelemetry(mode)
+                applyRateLimitOutcome(Clock.System.now().toEpochMilliseconds())
+                fetched
             }
             emit(snapshot)
             val activeTrip = runCatching { tripRepository.findActiveTrip() != null }
@@ -110,13 +118,52 @@ class KamereonTelemetryProvider @Inject constructor(
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun currentTelemetry(): TelemetrySnapshot {
+    override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot {
         val activeTrip = runCatching { tripRepository.findActiveTrip() != null }
             .getOrDefault(false)
-        return fetchTelemetry(lightweight = activeTrip)
+        val effectiveMode = if (mode == TelemetryFetchMode.FULL && activeTrip) {
+            TelemetryFetchMode.LIGHTWEIGHT
+        } else {
+            mode
+        }
+        return fetchMutex.withLock {
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (pollingPolicy.rateLimitRemainingMs(nowMs) > 0L) {
+                return@withLock rateLimitedSnapshot()
+            }
+            pendingRateLimited = false
+            pendingRetryAfterMs = null
+            val snapshot = fetchTelemetry(effectiveMode)
+            applyRateLimitOutcome(Clock.System.now().toEpochMilliseconds())
+            snapshot
+        }
     }
 
-    private suspend fun fetchTelemetry(lightweight: Boolean): TelemetrySnapshot {
+    private fun applyRateLimitOutcome(nowMs: Long) {
+        if (pendingRateLimited) {
+            pollingPolicy.onRateLimited(nowMs, pendingRetryAfterMs)
+            Log.w(TAG, "HTTP 429 Kamereon : backoff appliqué")
+        } else {
+            pollingPolicy.onSuccess()
+        }
+    }
+
+    private fun rateLimitedSnapshot(): TelemetrySnapshot {
+        val now = Clock.System.now()
+        return (lastSnapshot ?: TelemetrySnapshot(
+            timestamp = now,
+            source = TelemetrySource.KAMEREON,
+            details = cachedDetails,
+        )).copy(
+            timestamp = now,
+            chargingStatus = ChargingStatus.UNKNOWN,
+            source = TelemetrySource.KAMEREON,
+        )
+    }
+
+    private suspend fun fetchTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot {
+        val lightweight = mode != TelemetryFetchMode.FULL
+        val batteryOnly = mode == TelemetryFetchMode.BATTERY_ONLY
         val startedAtNs = System.nanoTime()
         val snapshot = TelemetrySnapshot(
             timestamp = Clock.System.now(),
@@ -133,8 +180,16 @@ class KamereonTelemetryProvider @Inject constructor(
             val cached = cachedDetails
 
             val battery = runCatching { getKamereon<BatteryStatusResponse>("$batteryBase/battery-status", jwt, credentials) }.getOrNull()
-            val cockpit = runCatching { getKamereon<CockpitResponse>("$base/cockpit", jwt, credentials) }.getOrNull()
-            val location = runCatching { getKamereon<LocationResponse>("$base/location", jwt, credentials) }.getOrNull()
+            val cockpit = if (batteryOnly) {
+                null
+            } else {
+                runCatching { getKamereon<CockpitResponse>("$base/cockpit", jwt, credentials) }.getOrNull()
+            }
+            val location = if (batteryOnly) {
+                null
+            } else {
+                runCatching { getKamereon<LocationResponse>("$base/location", jwt, credentials) }.getOrNull()
+            }
             val hvac = if (lightweight) {
                 null
             } else {
@@ -321,19 +376,21 @@ class KamereonTelemetryProvider @Inject constructor(
             } else {
                 mapHvacStatus(hvac?.statusCode)
             }
+            val fallback = if (batteryOnly) lastSnapshot else null
             val result = snapshot.copy(
-                batteryPct = battery?.batteryPct,
-                rangeKm = battery?.rangeKm,
+                batteryPct = battery?.batteryPct ?: fallback?.batteryPct,
+                rangeKm = battery?.rangeKm ?: fallback?.rangeKm,
                 chargingStatus = mapChargingStatus(battery?.chargingStatus),
                 chargingPowerKw = battery?.chargingPowerKw,
-                odometerKm = cockpit?.odometerKm,
-                latitude = location?.latitude,
-                longitude = location?.longitude,
+                odometerKm = cockpit?.odometerKm ?: fallback?.odometerKm,
+                latitude = location?.latitude ?: fallback?.latitude,
+                longitude = location?.longitude ?: fallback?.longitude,
                 hvacStatus = hvacStatus,
                 details = mergedDetails,
             )
+            if (result.batteryPct != null) lastSnapshot = result
             logCadence(
-                lightweight = lightweight,
+                mode = mode,
                 batteryTelemetry = batteryTelemetry,
                 locationTelemetry = locationTelemetry,
                 cockpitUpdatedAt = mergedDetails.cockpitUpdatedAt,
@@ -347,13 +404,18 @@ class KamereonTelemetryProvider @Inject constructor(
     }
 
     private fun logCadence(
-        lightweight: Boolean,
+        mode: TelemetryFetchMode,
         batteryTelemetry: BatteryTelemetry?,
         locationTelemetry: LocationTelemetry?,
         cockpitUpdatedAt: Instant?,
         durationMs: Long,
     ) {
-        val line = "cadence mode=${if (lightweight) "light" else "full"} durationMs=$durationMs" +
+        val modeLabel = when (mode) {
+            TelemetryFetchMode.FULL -> "full"
+            TelemetryFetchMode.LIGHTWEIGHT -> "light"
+            TelemetryFetchMode.BATTERY_ONLY -> "battery"
+        }
+        val line = "cadence mode=$modeLabel durationMs=$durationMs" +
             " batteryPct=${batteryTelemetry?.levelPct ?: "-"}" +
             " batteryUpdatedAt=${batteryTelemetry?.updatedAt ?: "-"}" +
             " chargingStatusUpdatedAt=${batteryTelemetry?.chargingStatusUpdatedAt ?: "-"}" +
@@ -371,6 +433,7 @@ class KamereonTelemetryProvider @Inject constructor(
         accountId = null
         vin = null
         cachedDetails = null
+        lastSnapshot = null
     }
 
     suspend fun verifyConnection(): String {
