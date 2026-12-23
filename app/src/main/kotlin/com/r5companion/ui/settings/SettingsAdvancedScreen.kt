@@ -309,11 +309,6 @@ fun SettingsAdvancedScreen(
                 }
             }
 
-            Text(
-                "Identifiants Renault : stockés chiffrés sur le téléphone. " +
-                    "Clés Supabase : local.properties (non commité).",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }

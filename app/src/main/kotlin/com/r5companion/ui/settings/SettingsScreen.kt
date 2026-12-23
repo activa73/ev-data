@@ -83,11 +83,6 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Compte My Renault", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Clés API Gigya et Kamereon préremplies. Saisis ton email et ton mot de passe " +
-                            "My Renault : stockage chiffré sur le téléphone (Keystore).",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
                     OutlinedTextField(
                         value = renaultEmail,
                         onValueChange = { renaultEmail = it },
