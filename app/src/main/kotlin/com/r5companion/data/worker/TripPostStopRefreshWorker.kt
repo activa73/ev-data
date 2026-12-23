@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.r5companion.domain.model.electricityTariffAt
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripRepository
@@ -54,8 +53,8 @@ class TripPostStopRefreshWorker(
                 metrics.consumptionKwh100Km
             }
             val tariff = runCatching {
-                settingsRepository.settings.first().electricityTariffAt(trip.summary.startTime)
-            }.getOrDefault(DEFAULT_TARIFF_EUR_PER_KWH)
+                settingsRepository.settings.first().tariffHpEurPerKwh
+            }.getOrDefault(DEFAULT_TARIFF_HP_EUR_PER_KWH)
             val cost = if (consumption != null) {
                 (consumption / 100.0 * metrics.distanceKm * tariff).coerceAtLeast(0.0)
             } else {
@@ -80,6 +79,6 @@ class TripPostStopRefreshWorker(
     companion object {
         const val KEY_TRIP_ID = "trip_id"
         private const val TAG = "TripPostStopRefresh"
-        private const val DEFAULT_TARIFF_EUR_PER_KWH = 0.27
+        private const val DEFAULT_TARIFF_HP_EUR_PER_KWH = 0.27
     }
 }
