@@ -86,11 +86,6 @@ fun SettingsScreen(
                 onSelect = viewModel::selectInterfaceColor,
             )
 
-            ElectricityTariffCard(
-                settings = settings,
-                onSave = viewModel::saveElectricityTariff,
-            )
-
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -151,6 +146,11 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            ElectricityTariffCard(
+                settings = settings,
+                onSave = viewModel::saveElectricityTariff,
+            )
 
             Button(
                 onClick = onOpenAdvanced,
@@ -306,7 +306,7 @@ private fun ElectricityTariffCard(
                     OutlinedTextField(
                         value = hcRate,
                         onValueChange = { hcRate = it },
-                        label = { Text("HC (€/kWh)") },
+                        label = { Text("Tarif HC (€/kWh)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
@@ -314,7 +314,7 @@ private fun ElectricityTariffCard(
                     OutlinedTextField(
                         value = hpRate,
                         onValueChange = { hpRate = it },
-                        label = { Text("HP (€/kWh)") },
+                        label = { Text("Tarif HP (€/kWh)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
