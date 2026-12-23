@@ -1,9 +1,5 @@
 package com.r5companion.ui.settings
 
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,13 +20,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,63 +32,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.r5companion.BuildConfig
-import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.model.InterfaceColor
-import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.ui.theme.interfaceColorSwatch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    onOpenAdvanced: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
-    val renaultConfigured = renaultCredentials.isConfigured
-    val forcedMock = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
-    val context = LocalContext.current
-    var permissionDenied by remember { mutableStateOf(false) }
 
     var renaultEmail by remember(renaultCredentials.email) { mutableStateOf(renaultCredentials.email) }
     var renaultPassword by remember(renaultCredentials.password) { mutableStateOf(renaultCredentials.password) }
-    var gigyaApiKey by remember(renaultCredentials.gigyaApiKey) { mutableStateOf(renaultCredentials.gigyaApiKey) }
-    var kamereonApiKey by remember(renaultCredentials.kamereonApiKey) { mutableStateOf(renaultCredentials.kamereonApiKey) }
-    var renaultCountry by remember(renaultCredentials.country) { mutableStateOf(renaultCredentials.country) }
-    var gigyaUrl by remember(renaultCredentials.gigyaUrl) { mutableStateOf(renaultCredentials.gigyaUrl) }
-    var kamereonUrl by remember(renaultCredentials.kamereonUrl) { mutableStateOf(renaultCredentials.kamereonUrl) }
-
-    val requiredPermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                add(android.Manifest.permission.BLUETOOTH_SCAN)
-                add(android.Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            add(android.Manifest.permission.ACCESS_FINE_LOCATION)
-        }.toTypedArray()
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { granted ->
-        if (requiredPermissions.all { granted[it] == true }) {
-            permissionDenied = false
-            viewModel.scanBluetoothDevices()
-        } else {
-            permissionDenied = true
-        }
-    }
 
     Scaffold(
         topBar = {
@@ -112,44 +72,6 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Source de télémétrie", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = when {
-                            settings?.telemetrySource == TelemetrySource.KAMEREON && !renaultConfigured ->
-                                "Renault Kamereon sélectionné mais identifiants non renseignés : " +
-                                    "repli temporaire sur Mock."
-                            forcedMock && !renaultConfigured ->
-                                "Mock par défaut en debug. Renseignez les identifiants My Renault " +
-                                    "ci-dessous puis choisissez Renault Kamereon."
-                            else -> "La source choisie pilote le provider actif."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-
-                    TelemetrySource.entries.forEach { source ->
-                        val selected = settings?.telemetrySource == source
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.selectSource(source) }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = { viewModel.selectSource(source) },
-                            )
-                            Text(sourceLabel(source))
-                        }
-                    }
-                }
-            }
-
             InterfaceColorCard(
                 selected = settings?.interfaceColor ?: InterfaceColor.DEFAULT,
                 onSelect = viewModel::selectInterfaceColor,
@@ -181,51 +103,16 @@ fun SettingsScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = gigyaApiKey,
-                        onValueChange = { gigyaApiKey = it },
-                        label = { Text("Clé API Gigya") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = kamereonApiKey,
-                        onValueChange = { kamereonApiKey = it },
-                        label = { Text("Clé API Kamereon") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = renaultCountry,
-                        onValueChange = { renaultCountry = it },
-                        label = { Text("Pays (FR par défaut)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = gigyaUrl,
-                        onValueChange = { gigyaUrl = it },
-                        label = { Text("URL Gigya") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = kamereonUrl,
-                        onValueChange = { kamereonUrl = it },
-                        label = { Text("URL Kamereon") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Button(
                         onClick = {
                             viewModel.saveRenaultCredentials(
                                 email = renaultEmail,
                                 password = renaultPassword,
-                                gigyaApiKey = gigyaApiKey,
-                                kamereonApiKey = kamereonApiKey,
-                                country = renaultCountry,
-                                gigyaUrl = gigyaUrl,
-                                kamereonUrl = kamereonUrl,
+                                gigyaApiKey = renaultCredentials.gigyaApiKey,
+                                kamereonApiKey = renaultCredentials.kamereonApiKey,
+                                country = renaultCredentials.country,
+                                gigyaUrl = renaultCredentials.gigyaUrl,
+                                kamereonUrl = renaultCredentials.kamereonUrl,
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -237,12 +124,6 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Tester la connexion")
-                    }
-                    Button(
-                        onClick = { viewModel.runKamereonDiagnostic() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Diagnostic complet Kamereon")
                     }
                     TextButton(
                         onClick = { viewModel.clearRenaultCredentials() },
@@ -256,112 +137,12 @@ fun SettingsScreen(
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Tarifs électricité", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Heures creuses : %.2f €/kWh · heures pleines : %.2f €/kWh".format(
-                            settings?.tariffHcEurPerKwh ?: 0.0,
-                            settings?.tariffHpEurPerKwh ?: 0.0,
-                        ),
-                    )
-                }
+            Button(
+                onClick = onOpenAdvanced,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Avancé")
             }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Véhicule & Bluetooth", style = MaterialTheme.typography.titleMedium)
-
-                    var mac by remember(settings?.bluetoothMacAddress) {
-                        mutableStateOf(settings?.bluetoothMacAddress.orEmpty())
-                    }
-                    OutlinedTextField(
-                        value = mac,
-                        onValueChange = { mac = it },
-                        label = { Text("Adresse MAC Bluetooth du véhicule") },
-                        placeholder = { Text("AA:BB:CC:DD:EE:FF") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Button(
-                        onClick = { viewModel.saveBluetoothMac(mac) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Enregistrer la MAC")
-                    }
-                    Button(
-                        onClick = {
-                            val allGranted = requiredPermissions.all {
-                                ContextCompat.checkSelfPermission(context, it) ==
-                                    PackageManager.PERMISSION_GRANTED
-                            }
-                            if (allGranted) {
-                                permissionDenied = false
-                                viewModel.scanBluetoothDevices()
-                            } else {
-                                permissionLauncher.launch(requiredPermissions)
-                            }
-                        },
-                        enabled = !scanState.scanning,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (scanState.scanning) "Recherche Bluetooth en cours…"
-                            else "Rechercher automatiquement la MAC",
-                        )
-                    }
-                    if (permissionDenied) {
-                        Text(
-                            "Permissions Bluetooth et localisation requises pour la recherche.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    scanState.error?.let { message ->
-                        Text(message, style = MaterialTheme.typography.bodySmall)
-                    }
-                    LaunchedEffect(scanState.candidates) {
-                        val best = scanState.candidates.firstOrNull { isLikelyVehicleName(it.name) }
-                        if (best != null) mac = best.address
-                    }
-                    if (scanState.candidates.isNotEmpty()) {
-                        Text(
-                            "Appareils détectés (touchez pour utiliser l'adresse) :",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        scanState.candidates.forEach { candidate ->
-                            val likely = isLikelyVehicleName(candidate.name)
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { mac = candidate.address }
-                                    .padding(vertical = 4.dp),
-                            ) {
-                                Text(
-                                    candidate.name + if (likely) " · véhicule probable" else "",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    candidate.address,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text(
-                "Identifiants Renault : saisis ci-dessus et stockés chiffrés sur le téléphone. " +
-                    "Clés Supabase : local.properties (non commité).",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }
@@ -428,10 +209,4 @@ private fun InterfaceColorCard(
             }
         }
     }
-}
-
-private fun sourceLabel(source: TelemetrySource) = when (source) {
-    TelemetrySource.MOCK -> "Mock (simulation locale)"
-    TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
-    TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
 }
