@@ -3,7 +3,12 @@ package com.r5companion.data.worker
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
@@ -99,5 +104,22 @@ class TripPostStopRefreshWorker(
     companion object {
         const val KEY_TRIP_ID = "trip_id"
         private const val TAG = "TripPostStopRefresh"
+        private const val POST_STOP_REFRESH_1_S = 60L
+        private const val POST_STOP_REFRESH_2_S = 180L
+
+        fun schedule(context: Context, tripId: String) {
+            val workManager = WorkManager.getInstance(context)
+            listOf(POST_STOP_REFRESH_1_S, POST_STOP_REFRESH_2_S).forEach { delaySec ->
+                val request = OneTimeWorkRequestBuilder<TripPostStopRefreshWorker>()
+                    .setInitialDelay(delaySec, TimeUnit.SECONDS)
+                    .setInputData(workDataOf(KEY_TRIP_ID to tripId))
+                    .build()
+                workManager.enqueueUniqueWork(
+                    "trip_post_stop_refresh_${tripId}_$delaySec",
+                    ExistingWorkPolicy.REPLACE,
+                    request,
+                )
+            }
+        }
     }
 }

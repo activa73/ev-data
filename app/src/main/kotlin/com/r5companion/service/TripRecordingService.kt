@@ -2,28 +2,16 @@ package com.r5companion.service
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.Service
-import android.bluetooth.BluetoothDevice
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
-import com.r5companion.MainActivity
 import com.r5companion.data.datastore.TripDetectionStore
 import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.data.worker.TripPostStopRefreshWorker
@@ -57,7 +45,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.cos
@@ -77,6 +64,13 @@ class TripRecordingService : Service() {
     @Inject lateinit var detectionStore: TripDetectionStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val bluetoothMonitor by lazy {
+        TripBluetoothLinkMonitor(
+            context = this,
+            onDisconnected = ::onVehicleBluetoothDisconnected,
+            onReconnected = ::onVehicleBluetoothReconnected,
+        )
+    }
     private val locationManager: LocationManager by lazy {
         getSystemService(Context.LOCATION_SERVICE) as LocationManager
     }
@@ -134,34 +128,6 @@ class TripRecordingService : Service() {
         override fun onProviderEnabled(provider: String) = Unit
     }
 
-    private val bluetoothReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val action = intent.action
-            if (action != BluetoothDevice.ACTION_ACL_CONNECTED &&
-                action != BluetoothDevice.ACTION_ACL_DISCONNECTED
-            ) {
-                return
-            }
-            val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
-            }
-            val mac = runCatching { device?.address }.getOrNull()
-            val configured = vehicleBluetoothMac
-            if (configured.isNullOrBlank() || mac.isNullOrBlank() ||
-                !configured.equals(mac, ignoreCase = true)
-            ) {
-                return
-            }
-            when (action) {
-                BluetoothDevice.ACTION_ACL_DISCONNECTED -> onVehicleBluetoothDisconnected()
-                BluetoothDevice.ACTION_ACL_CONNECTED -> onVehicleBluetoothReconnected()
-            }
-        }
-    }
-
     private var summary: TripSummary? = null
     private var profile: VehicleSpecs? = null
     @Volatile
@@ -186,10 +152,7 @@ class TripRecordingService : Service() {
     private var tripCostPricing: TripCostPricing? = null
     private var batteryObservationJob: Job? = null
     @Volatile
-    private var vehicleBluetoothMac: String? = null
-    @Volatile
     private var bluetoothDisconnectedAtMs: Long? = null
-    private var bluetoothReceiverRegistered = false
     private var bluetoothDisconnectJob: Job? = null
     @Volatile
     private var vehicleMotionState = VehicleMotionTrackerState()
@@ -216,9 +179,9 @@ class TripRecordingService : Service() {
             stopSelf()
             return
         }
-        createChannel()
+        createTripNotificationChannel(this)
         val foregroundStarted = runCatching {
-            startForeground(NOTIFICATION_ID, buildNotification("Enregistrement du trajet en cours"))
+            startForeground(NOTIFICATION_ID, buildTripNotification(this, "Enregistrement du trajet en cours"))
         }.isSuccess
         if (!foregroundStarted) {
             stopSelf()
@@ -230,7 +193,7 @@ class TripRecordingService : Service() {
         lastFixLatitude = null
         lastFixLongitude = null
         lastFixTimestampMs = 0L
-        vehicleBluetoothMac = null
+        bluetoothMonitor.vehicleMac = null
         bluetoothDisconnectedAtMs = null
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
@@ -240,7 +203,7 @@ class TripRecordingService : Service() {
             detectionStore.setAutoRecordingActive(autoStarted)
             val specs = settingsRepository.activeProfile()
             val settings = settingsRepository.settings.first()
-            vehicleBluetoothMac = settings.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
+            bluetoothMonitor.vehicleMac = settings.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
             val startBattery = readBatteryPct(preferCache = true)
             liveBatteryPct = startBattery
             val now = Clock.System.now()
@@ -281,7 +244,7 @@ class TripRecordingService : Service() {
             observeBatteryDuringTrip(newSummary.id)
 
             withContext(Dispatchers.Main) {
-                registerBluetoothReceiver()
+                bluetoothMonitor.register()
                 registerLocationListener()
             }
             if (stopRequested) finalizeAndStop()
@@ -338,40 +301,19 @@ class TripRecordingService : Service() {
         bluetoothDisconnectJob = null
     }
 
-    private fun registerBluetoothReceiver() {
-        if (bluetoothReceiverRegistered) return
-        val filter = IntentFilter().apply {
-            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
-            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
-        }
-        val registered = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(bluetoothReceiver, filter, Context.RECEIVER_EXPORTED)
-            } else {
-                registerReceiver(bluetoothReceiver, filter)
-            }
-        }.isSuccess
-        bluetoothReceiverRegistered = registered
-    }
-
-    private fun unregisterBluetoothReceiver() {
-        if (!bluetoothReceiverRegistered) return
-        runCatching { unregisterReceiver(bluetoothReceiver) }
-        bluetoothReceiverRegistered = false
-    }
-
     private suspend fun updateLiveTripMetrics() {
         tripPersistMutex.withLock {
             val currentSummary = summary ?: return@withLock
             val specs = profile ?: return@withLock
             val metrics = currentMetrics()
-            val consumption = calibratedConsumption(
+            val consumption = calculateTripConsumption(
                 metrics = metrics,
                 summary = currentSummary,
                 specs = specs,
                 endBatteryPct = liveBatteryPct,
+                calibrationUseCase = calibrationUseCase,
             )
-            val cost = computeTripCost(consumption, metrics)
+            val cost = calculateTripCost(consumption, metrics, tripCostPricing)
             tripRepository.updateTrip(
                 Trip(
                     summary = currentSummary,
@@ -466,13 +408,14 @@ class TripRecordingService : Service() {
             tripRepository.insertPoint(activeSummary.id, point)
             lastPoint = point
             val metrics = currentMetrics()
-            val consumption = calibratedConsumption(
+            val consumption = calculateTripConsumption(
                 metrics = metrics,
                 summary = activeSummary,
                 specs = specs,
                 endBatteryPct = liveBatteryPct,
+                calibrationUseCase = calibrationUseCase,
             )
-            val cost = computeTripCost(consumption, metrics)
+            val cost = calculateTripCost(consumption, metrics, tripCostPricing)
             tripRepository.updateTrip(
                 Trip(
                     summary = activeSummary,
@@ -507,42 +450,6 @@ class TripRecordingService : Service() {
         )
     }
 
-    private fun calibratedConsumption(
-        metrics: TripMetrics,
-        summary: TripSummary,
-        specs: VehicleSpecs?,
-        endBatteryPct: Int?,
-    ): Double? {
-        val calibration = if (specs != null) {
-            calibrationUseCase(
-                estimatedEnergyKwh = metrics.energyConsumedKwh,
-                distanceKm = metrics.distanceKm,
-                startBatteryPct = summary.startBatteryPct,
-                endBatteryPct = endBatteryPct,
-                specs = specs,
-            )
-        } else {
-            null
-        }
-        val energyKwh = when {
-            calibration == null -> null
-            calibration.applied -> calibration.energyKwh
-            else -> (metrics.energyConsumedKwh - metrics.regeneratedKwh).coerceAtLeast(0.0)
-        }
-        return if (metrics.distanceKm > 0 && energyKwh != null) {
-            (energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
-        } else {
-            null
-        }
-    }
-
-    private fun computeTripCost(consumption: Double?, metrics: TripMetrics): Double? {
-        if (consumption == null) return null
-        val energyKwh = consumption / 100.0 * metrics.distanceKm
-        val pricing = tripCostPricing ?: return null
-        return pricing.costForEnergy(energyKwh).coerceAtLeast(0.0)
-    }
-
     private suspend fun finalizeAndStop(endTimeOverride: Instant? = null) {
         finalizeMutex.withLock {
             val finishedSummary = summary
@@ -561,13 +468,14 @@ class TripRecordingService : Service() {
             val endBattery = readBatteryPct(preferCache = false)
             val endTime = endTimeOverride ?: Clock.System.now()
             val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
-            val consumption = calibratedConsumption(
+            val consumption = calculateTripConsumption(
                 metrics = metrics,
                 summary = finishedSummary,
                 specs = specs,
                 endBatteryPct = endBattery,
+                calibrationUseCase = calibrationUseCase,
             )
-            val cost = computeTripCost(consumption, metrics)
+            val cost = calculateTripCost(consumption, metrics, tripCostPricing)
 
             tripPersistMutex.withLock {
                 tripRepository.updateTrip(
@@ -584,30 +492,15 @@ class TripRecordingService : Service() {
                 )
             }
             detectionStore.setAutoRecordingActive(false)
-            schedulePostStopRefresh(finishedSummary.id)
+            TripPostStopRefreshWorker.schedule(applicationContext, finishedSummary.id)
             runCatching { SyncScheduling.requestImmediate(applicationContext) }
 
             withContext(Dispatchers.Main) {
                 unregisterLocationListener()
-                unregisterBluetoothReceiver()
+                bluetoothMonitor.unregister()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
-        }
-    }
-
-    private fun schedulePostStopRefresh(tripId: String) {
-        val workManager = WorkManager.getInstance(applicationContext)
-        listOf(POST_STOP_REFRESH_1_S, POST_STOP_REFRESH_2_S).forEach { delaySec ->
-            val request = OneTimeWorkRequestBuilder<TripPostStopRefreshWorker>()
-                .setInitialDelay(delaySec, TimeUnit.SECONDS)
-                .setInputData(workDataOf(TripPostStopRefreshWorker.KEY_TRIP_ID to tripId))
-                .build()
-            workManager.enqueueUniqueWork(
-                "trip_post_stop_refresh_${tripId}_$delaySec",
-                ExistingWorkPolicy.REPLACE,
-                request,
-            )
         }
     }
 
@@ -623,36 +516,8 @@ class TripRecordingService : Service() {
         return if (preferCache) cached() ?: fresh() else fresh() ?: cached()
     }
 
-    private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Enregistrement trajet",
-                NotificationManager.IMPORTANCE_LOW,
-            )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-    }
-
-    private fun buildNotification(message: String) =
-        NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("EV Data")
-            .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_dialog_map)
-            .setOngoing(true)
-            .setContentIntent(
-                android.app.PendingIntent.getActivity(
-                    this,
-                    0,
-                    Intent(this, MainActivity::class.java),
-                    android.app.PendingIntent.FLAG_IMMUTABLE or
-                        android.app.PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            )
-            .build()
-
     override fun onDestroy() {
-        unregisterBluetoothReceiver()
+        bluetoothMonitor.unregister()
         scope.cancel()
         super.onDestroy()
     }
@@ -661,7 +526,6 @@ class TripRecordingService : Service() {
         const val ACTION_START = "com.r5companion.action.START_TRIP"
         const val ACTION_STOP = "com.r5companion.action.STOP_TRIP"
         const val EXTRA_AUTO_STARTED = "com.r5companion.extra.AUTO_STARTED"
-        const val CHANNEL_ID = "trip_recording"
         const val NOTIFICATION_ID = 1
         const val SAMPLE_INTERVAL_MS = 3_000L
         const val INITIAL_LOCATION_MAX_AGE_MS = 10_000L
@@ -670,8 +534,6 @@ class TripRecordingService : Service() {
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val BATTERY_POLL_TIMEOUT_MS = 15_000L
         const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
-        const val POST_STOP_REFRESH_1_S = 60L
-        const val POST_STOP_REFRESH_2_S = 180L
         const val EARTH_RADIUS_M = 6_371_000.0
 
         fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

@@ -4,19 +4,12 @@ import android.content.Context
 import android.util.Log
 import com.r5companion.data.telemetry.SecureTokenStore
 import com.r5companion.data.telemetry.TelemetryProvider
-import com.r5companion.domain.model.BatteryTelemetry
 import com.r5companion.domain.model.ChargingStatus
-import com.r5companion.domain.model.ClimateTelemetry
-import com.r5companion.domain.model.EvProgramTelemetry
-import com.r5companion.domain.model.EvSettingsTelemetry
 import com.r5companion.domain.model.HvacStatus
-import com.r5companion.domain.model.LocationTelemetry
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
-import com.r5companion.domain.model.VehicleContractTelemetry
-import com.r5companion.domain.model.VehicleIdentityTelemetry
 import com.r5companion.domain.model.VehicleTelemetryDetails
 import com.r5companion.domain.repository.TripRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -42,7 +35,6 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
-import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -235,127 +227,12 @@ class KamereonTelemetryProvider @Inject constructor(
                 }.getOrNull()
             }
 
-            val batteryTelemetry = battery?.attributes?.let { attrs ->
-                BatteryTelemetry(
-                    levelPct = attrs.batteryLevel,
-                    autonomyKm = attrs.batteryAutonomy,
-                    temperatureC = attrs.batteryTemperature,
-                    capacityKwh = attrs.batteryCapacity,
-                    availableEnergyKwh = attrs.batteryAvailableEnergy,
-                    plugStatus = attrs.plugStatus,
-                    chargingStatusRaw = attrs.chargingStatus,
-                    chargingPowerKw = attrs.chargingInstantaneousPower,
-                    chargingRemainingTimeMin = attrs.chargingRemainingTime,
-                    v2lStatusDisplay = attrs.v2lStatusDisplay,
-                    updatedAt = parseInstant(attrs.timestamp),
-                    chargingStatusUpdatedAt = parseInstant(attrs.chargingStatusLastUpdate),
-                    chargingRemainingUpdatedAt = parseInstant(attrs.chargingRemainingLastUpdate),
-                )
-            }
-            val evTelemetry = if (evSettings != null || socLevels != null) {
-                EvSettingsTelemetry(
-                    delegatedActivated = evSettings?.delegatedActivated,
-                    chargeMode = evSettings?.chargeModeRq,
-                    chargeTimeStart = evSettings?.chargeTimeStart,
-                    chargeDurationMin = evSettings?.chargeDuration,
-                    preconditioningTemperatureC = evSettings?.preconditioningTemperature,
-                    preconditioningHeatedSteeringWheel = evSettings?.preconditioningHeatedStrgWheel,
-                    preconditioningHeatedLeftSeat = evSettings?.preconditioningHeatedLeftSeat,
-                    preconditioningHeatedRightSeat = evSettings?.preconditioningHeatedRightSeat,
-                    programs = evSettings?.programs.orEmpty().map { program ->
-                        EvProgramTelemetry(
-                            activationStatus = program.programActivationStatus,
-                            type = program.programType,
-                            departureTime = program.programDepartureTime,
-                            monday = program.monday,
-                            tuesday = program.tuesday,
-                            wednesday = program.wednesday,
-                            thursday = program.thursday,
-                            friday = program.friday,
-                            saturday = program.saturday,
-                            sunday = program.sunday,
-                        )
-                    },
-                    settingsUpdatedAt = parseInstant(evSettings?.lastSettingsUpdateTimestamp),
-                    socMinPct = socLevels?.socMin,
-                    socTargetPct = socLevels?.socTarget,
-                    socLevelsUpdatedAt = parseInstant(socLevels?.lastEnergyUpdateTimestamp),
-                )
-            } else {
-                null
-            }
-            val climateTelemetry = hvac?.let { response ->
-                ClimateTelemetry(
-                    status = mapHvacStatus(response.statusCode),
-                    internalTemperatureC = response.internalTemperatureC,
-                    socThresholdPct = response.socThresholdPct,
-                    updatedAt = parseInstant(response.updatedAtRaw),
-                )
-            }
-            val locationTelemetry = location?.let { response ->
-                LocationTelemetry(
-                    latitude = response.latitude,
-                    longitude = response.longitude,
-                    updatedAt = parseInstant(response.updatedAtRaw),
-                )
-            }
-            val identityTelemetry = vehicleDetails?.let { details ->
-                VehicleIdentityTelemetry(
-                    vin = details.vin,
-                    registrationNumber = details.registrationNumber,
-                    registrationDate = details.registrationDate,
-                    firstRegistrationDate = details.firstRegistrationDate,
-                    manufacturingDate = details.manufacturingDate,
-                    deliveryDate = details.deliveryDate,
-                    passToSalesDate = details.passToSalesDate,
-                    brand = details.brand?.label,
-                    model = details.model?.label,
-                    modelCode = details.model?.code,
-                    version = details.version?.code,
-                    energy = details.energy?.label,
-                    energyCode = details.energy?.code,
-                    engineEnergyType = details.engineEnergyType,
-                    batteryType = details.batteryType,
-                    battery = details.battery?.label ?: details.battery?.code,
-                    engineType = details.engineType,
-                    engineRatio = details.engineRatio,
-                    gearbox = details.gearbox?.label ?: details.gearbox?.code,
-                    bodyType = details.bodyType?.label ?: details.bodyType?.code,
-                    steeringSide = details.steeringSide?.label ?: details.steeringSide?.code,
-                    radioType = details.radioType?.label ?: details.radioType?.code,
-                    tcu = details.tcu?.label ?: details.tcu?.code,
-                    family = details.family?.label ?: details.family?.code,
-                    deliveryCountry = details.deliveryCountry?.label ?: details.deliveryCountry?.code,
-                    registrationCountry = details.registrationCountry?.label
-                        ?: details.registrationCountry?.code,
-                    geographicalDeliveryArea = details.geographicalDeliveryArea?.label
-                        ?: details.geographicalDeliveryArea?.code,
-                    yearsOfMaintenance = details.yearsOfMaintenance,
-                    connectivityTechnology = details.connectivityTechnology,
-                    easyConnectStore = details.easyConnectStore,
-                    electrical = details.electrical,
-                    premiumSubscribed = details.premiumSubscribed,
-                    radioCode = details.radioCode,
-                    vcd = details.vcd,
-                )
-            }
-            val contractsTelemetry = contracts.orEmpty().map { contract ->
-                VehicleContractTelemetry(
-                    code = contract.code,
-                    type = contract.type,
-                    description = contract.description,
-                    status = contract.status,
-                    statusLabel = contract.statusLabel,
-                    startDate = contract.startDate,
-                    endDate = contract.endDate,
-                    durationMonths = contract.durationMonths,
-                    connectivityType = contract.connectivityType,
-                    manager = contract.manager,
-                    salesOption = contract.salesOption,
-                    price = contract.price,
-                    currency = contract.currency,
-                )
-            }
+            val batteryTelemetry = battery?.toBatteryTelemetry()
+            val evTelemetry = mapEvSettingsTelemetry(evSettings, socLevels)
+            val climateTelemetry = hvac?.toClimateTelemetry()
+            val locationTelemetry = location?.toLocationTelemetry()
+            val identityTelemetry = vehicleDetails?.toIdentityTelemetry()
+            val contractsTelemetry = contracts.orEmpty().toContractsTelemetry()
 
             val mergedDetails = VehicleTelemetryDetails(
                 battery = batteryTelemetry ?: if (lightweight) cached?.battery else null,
@@ -364,7 +241,7 @@ class KamereonTelemetryProvider @Inject constructor(
                 location = locationTelemetry ?: if (lightweight) cached?.location else null,
                 identity = identityTelemetry ?: if (lightweight) cached?.identity else null,
                 contracts = if (lightweight) cached?.contracts.orEmpty() else contractsTelemetry,
-                cockpitUpdatedAt = parseInstant(cockpit?.updatedAtRaw)
+                cockpitUpdatedAt = parseKamereonInstant(cockpit?.updatedAtRaw)
                     ?: if (lightweight) cached?.cockpitUpdatedAt else null,
                 fuelQuantity = cockpit?.fuelQuantity
                     ?: if (lightweight) cached?.fuelQuantity else null,
@@ -389,7 +266,8 @@ class KamereonTelemetryProvider @Inject constructor(
                 details = mergedDetails,
             )
             if (result.batteryPct != null) lastSnapshot = result
-            logCadence(
+            logKamereonCadence(
+                appContext = appContext,
                 mode = mode,
                 batteryTelemetry = batteryTelemetry,
                 locationTelemetry = locationTelemetry,
@@ -400,32 +278,6 @@ class KamereonTelemetryProvider @Inject constructor(
         } catch (exception: Exception) {
             Log.w(TAG, "Kamereon indisponible : ${exception.message}")
             snapshot.copy(details = cachedDetails)
-        }
-    }
-
-    private fun logCadence(
-        mode: TelemetryFetchMode,
-        batteryTelemetry: BatteryTelemetry?,
-        locationTelemetry: LocationTelemetry?,
-        cockpitUpdatedAt: Instant?,
-        durationMs: Long,
-    ) {
-        val modeLabel = when (mode) {
-            TelemetryFetchMode.FULL -> "full"
-            TelemetryFetchMode.LIGHTWEIGHT -> "light"
-            TelemetryFetchMode.BATTERY_ONLY -> "battery"
-        }
-        val line = "cadence mode=$modeLabel durationMs=$durationMs" +
-            " batteryPct=${batteryTelemetry?.levelPct ?: "-"}" +
-            " batteryUpdatedAt=${batteryTelemetry?.updatedAt ?: "-"}" +
-            " chargingStatusUpdatedAt=${batteryTelemetry?.chargingStatusUpdatedAt ?: "-"}" +
-            " cockpitUpdatedAt=${cockpitUpdatedAt ?: "-"}" +
-            " locationUpdatedAt=${locationTelemetry?.updatedAt ?: "-"}"
-        Log.d(TAG, line)
-        runCatching {
-            val file = File(appContext.filesDir, "kamereon_cadence.log")
-            if (file.exists() && file.length() > MAX_CADENCE_LOG_BYTES) file.delete()
-            file.appendText("${Clock.System.now()} $line\n")
         }
     }
 
@@ -445,11 +297,7 @@ class KamereonTelemetryProvider @Inject constructor(
             getKamereon<BatteryStatusResponse>("$batteryBase/battery-status", jwt, credentials)
                 .batteryPct
         }.getOrNull()
-        val maskedVin = if (vehicleVin.length > 6) {
-            "${vehicleVin.take(4)}…${vehicleVin.takeLast(4)}"
-        } else {
-            vehicleVin
-        }
+        val maskedVin = maskVehicleVin(vehicleVin)
         val batteryInfo = batteryPct?.let { " · Batterie $it %" }.orEmpty()
         return "Connexion réussie · VIN $maskedVin$batteryInfo"
     }
@@ -473,45 +321,7 @@ class KamereonTelemetryProvider @Inject constructor(
         val jwt = ensureJwt(credentials)
         val (account, vehicleVin) = ensureVehicleIds(jwt, credentials)
 
-        val commerce = "${credentials.kamereonUrl}/commerce/v1/accounts/$account"
-        val kca = "$commerce/kamereon/kca/car-adapter"
-        val kcm = "$commerce/kamereon/kcm"
-        val endpoints = listOf(
-            DiagEndpoint("vehicles", "$commerce/vehicles"),
-            DiagEndpoint("details", "$commerce/vehicles/$vehicleVin/details"),
-            DiagEndpoint(
-                "contracts",
-                "$commerce/vehicles/$vehicleVin/contracts",
-                mapOf(
-                    "locale" to "fr_FR",
-                    "brand" to "RENAULT",
-                    "connectedServicesContracts" to "true",
-                    "warranty" to "true",
-                    "warrantyMaintenanceContracts" to "true",
-                ),
-            ),
-            DiagEndpoint("alerts", "$commerce/kamereon/vehicles/$vehicleVin/alerts"),
-            DiagEndpoint("battery-status-v2", "$kca/v2/cars/$vehicleVin/battery-status"),
-            DiagEndpoint("cockpit-v2", "$kca/v2/cars/$vehicleVin/cockpit"),
-            DiagEndpoint("cockpit-v1", "$kca/v1/cars/$vehicleVin/cockpit"),
-            DiagEndpoint("location", "$kca/v1/cars/$vehicleVin/location"),
-            DiagEndpoint("hvac-status", "$kca/v1/cars/$vehicleVin/hvac-status"),
-            DiagEndpoint("lock-status", "$kca/v1/cars/$vehicleVin/lock-status"),
-            DiagEndpoint("pressure", "$kca/v1/cars/$vehicleVin/pressure"),
-            DiagEndpoint("res-state", "$kca/v1/cars/$vehicleVin/res-state"),
-            DiagEndpoint("charge-mode", "$kca/v1/cars/$vehicleVin/charge-mode"),
-            DiagEndpoint("charge-schedule", "$kca/v1/cars/$vehicleVin/charge-schedule"),
-            DiagEndpoint("charging-settings", "$kca/v1/cars/$vehicleVin/charging-settings"),
-            DiagEndpoint("charge-history", "$kca/v1/cars/$vehicleVin/charge-history"),
-            DiagEndpoint("charges", "$kca/v1/cars/$vehicleVin/charges"),
-            DiagEndpoint("hvac-settings", "$kca/v1/cars/$vehicleVin/hvac-settings"),
-            DiagEndpoint("hvac-history", "$kca/v1/cars/$vehicleVin/hvac-history"),
-            DiagEndpoint("hvac-sessions", "$kca/v1/cars/$vehicleVin/hvac-sessions"),
-            DiagEndpoint("notification-settings", "$kca/v1/cars/$vehicleVin/notification-settings"),
-            DiagEndpoint("kcm-ev-settings", "$kcm/v1/vehicles/$vehicleVin/ev/settings"),
-            DiagEndpoint("kcm-ev-soc-levels", "$kcm/v1/vehicles/$vehicleVin/ev/soc-levels"),
-            DiagEndpoint("kcm-ev-soc-level", "$kcm/v1/vehicles/$vehicleVin/ev/soc-level"),
-        )
+        val endpoints = buildKamereonDiagnosticEndpoints(credentials, account, vehicleVin)
 
         return endpoints.map { endpoint ->
             try {
@@ -540,12 +350,6 @@ class KamereonTelemetryProvider @Inject constructor(
             }
         }
     }
-
-    private data class DiagEndpoint(
-        val name: String,
-        val url: String,
-        val params: Map<String, String> = emptyMap(),
-    )
 
     private suspend fun ensureJwt(credentials: RenaultCredentials): String {
         secureTokenStore.validJwt()?.let { return it }
@@ -696,24 +500,6 @@ class KamereonTelemetryProvider @Inject constructor(
         version: Int = 1,
     ) = "${credentials.kamereonUrl}/commerce/v1/accounts/$account" +
         "/kamereon/kca/car-adapter/v$version/cars/$vehicleVin"
-
-    private fun mapChargingStatus(code: Double?): ChargingStatus = when (code) {
-        1.0 -> ChargingStatus.CHARGING
-        0.2 -> ChargingStatus.COMPLETE
-        0.0, 0.1, 0.3, 0.4 -> ChargingStatus.IDLE
-        else -> ChargingStatus.UNKNOWN
-    }
-
-    private fun mapHvacStatus(code: String?): HvacStatus = when (code?.uppercase()) {
-        "ON" -> HvacStatus.ON
-        "OFF" -> HvacStatus.OFF
-        else -> HvacStatus.UNKNOWN
-    }
-
-    private fun parseInstant(raw: String?): Instant? =
-        raw?.takeIf { it.isNotBlank() }?.let { value ->
-            runCatching { Instant.parse(value) }.getOrNull()
-        }
 
     private companion object {
         const val TAG = "KamereonTelemetry"
