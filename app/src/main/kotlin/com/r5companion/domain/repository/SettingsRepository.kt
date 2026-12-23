@@ -1,5 +1,7 @@
 package com.r5companion.domain.repository
 
+import com.r5companion.domain.model.ElectricityTariffType
+import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
@@ -15,4 +17,11 @@ interface SettingsRepository {
     suspend fun setActiveProfile(specs: VehicleSpecs)
     suspend fun setBluetoothMacAddress(mac: String?)
     suspend fun setInterfaceColor(color: InterfaceColor)
+    suspend fun setElectricityTariffSettings(
+        type: ElectricityTariffType,
+        standardEurPerKwh: Double,
+        hcEurPerKwh: Double,
+        hpEurPerKwh: Double,
+        hcRanges: List<HcTimeRange>,
+    )
 }

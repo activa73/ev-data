@@ -71,15 +71,16 @@ class ChargeDetectionWorker(
                 } else {
                     0.0
                 }
-                val hour = Clock.System.now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault()).hour
+                val startTime = active.startTime
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                val startMinuteOfDay = startTime.hour * 60 + startTime.minute
                 chargeRepository.updateCharge(
                     active.copy(
                         endTime = telemetry.timestamp,
                         endBatteryPct = telemetry.batteryPct,
                         energyAddedKwh = addedKwh,
                         avgPowerKw = telemetry.chargingPowerKw,
-                        costEur = costUseCase(addedKwh, hour, settings),
+                        costEur = costUseCase(addedKwh, startMinuteOfDay, settings),
                     ),
                 )
             }

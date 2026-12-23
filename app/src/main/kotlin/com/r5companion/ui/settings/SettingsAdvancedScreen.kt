@@ -211,21 +211,6 @@ fun SettingsAdvancedScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Tarifs électricité", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Heures creuses : %.2f €/kWh · heures pleines : %.2f €/kWh".format(
-                            settings?.tariffHcEurPerKwh ?: 0.0,
-                            settings?.tariffHpEurPerKwh ?: 0.0,
-                        ),
-                    )
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Véhicule & Bluetooth", style = MaterialTheme.typography.titleMedium)

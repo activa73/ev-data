@@ -8,6 +8,8 @@ import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import com.r5companion.domain.model.ElectricityTariffType
+import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
@@ -46,6 +48,9 @@ class SettingsViewModel @Inject constructor(
     private val _renaultMessage = MutableStateFlow<String?>(null)
     val renaultMessage: StateFlow<String?> = _renaultMessage.asStateFlow()
 
+    private val _tariffMessage = MutableStateFlow<String?>(null)
+    val tariffMessage: StateFlow<String?> = _tariffMessage.asStateFlow()
+
     val renaultCredentials: StateFlow<RenaultCredentials> = renaultCredentialsRepository.credentials
 
     val settings: StateFlow<UserSettings?> = settingsRepository.settings
@@ -61,6 +66,25 @@ class SettingsViewModel @Inject constructor(
 
     fun selectInterfaceColor(color: InterfaceColor) {
         viewModelScope.launch { settingsRepository.setInterfaceColor(color) }
+    }
+
+    fun saveElectricityTariff(
+        type: ElectricityTariffType,
+        standardEurPerKwh: Double,
+        hcEurPerKwh: Double,
+        hpEurPerKwh: Double,
+        hcRanges: List<HcTimeRange>,
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setElectricityTariffSettings(
+                type = type,
+                standardEurPerKwh = standardEurPerKwh,
+                hcEurPerKwh = hcEurPerKwh,
+                hpEurPerKwh = hpEurPerKwh,
+                hcRanges = hcRanges,
+            )
+            _tariffMessage.value = "Tarifs enregistrés."
+        }
     }
 
     fun saveRenaultCredentials(

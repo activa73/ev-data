@@ -1,6 +1,8 @@
 package com.r5companion.data.repository
 
 import com.r5companion.data.datastore.SettingsDataStore
+import com.r5companion.domain.model.ElectricityTariffType
+import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
@@ -32,4 +34,18 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setInterfaceColor(color: InterfaceColor) =
         dataStore.setInterfaceColor(color)
+
+    override suspend fun setElectricityTariffSettings(
+        type: ElectricityTariffType,
+        standardEurPerKwh: Double,
+        hcEurPerKwh: Double,
+        hpEurPerKwh: Double,
+        hcRanges: List<HcTimeRange>,
+    ) = dataStore.setElectricityTariffSettings(
+        type = type,
+        standardEurPerKwh = standardEurPerKwh,
+        hcEurPerKwh = hcEurPerKwh,
+        hpEurPerKwh = hpEurPerKwh,
+        hcRanges = hcRanges,
+    )
 }

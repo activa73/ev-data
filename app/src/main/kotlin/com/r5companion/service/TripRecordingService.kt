@@ -28,6 +28,7 @@ import com.r5companion.domain.model.TripMetrics
 import com.r5companion.domain.model.TripPoint
 import com.r5companion.domain.model.TripSummary
 import com.r5companion.domain.model.VehicleSpecs
+import com.r5companion.domain.model.electricityTariffAt
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripRepository
@@ -133,7 +134,7 @@ class TripRecordingService : Service() {
     private var stopRequested = false
     private var startJob: Job? = null
     private var liveBatteryPct: Int? = null
-    private var tariffHpEurPerKwh = DEFAULT_TARIFF_HP_EUR_PER_KWH
+    private var electricityTariffEurPerKwh = DEFAULT_TARIFF_EUR_PER_KWH
     private var batteryObservationJob: Job? = null
     private val finalizeMutex = Mutex()
     private val tripPersistMutex = Mutex()
@@ -177,10 +178,10 @@ class TripRecordingService : Service() {
             detectionStore.setAutoRecordingActive(autoStarted)
             val specs = settingsRepository.activeProfile()
             val settings = settingsRepository.settings.first()
-            tariffHpEurPerKwh = settings.tariffHpEurPerKwh
             val startBattery = readBatteryPct(preferCache = true)
             liveBatteryPct = startBattery
             val now = Clock.System.now()
+            electricityTariffEurPerKwh = settings.electricityTariffAt(now)
             val newSummary = TripSummary(
                 id = UUID.randomUUID().toString(),
                 vehicleProfileId = specs.id,
@@ -242,7 +243,7 @@ class TripRecordingService : Service() {
                 summary = currentSummary,
                 specs = specs,
                 endBatteryPct = liveBatteryPct,
-                tariff = tariffHpEurPerKwh,
+                tariff = electricityTariffEurPerKwh,
             )
             tripRepository.updateTrip(
                 Trip(
@@ -343,7 +344,7 @@ class TripRecordingService : Service() {
                 summary = activeSummary,
                 specs = specs,
                 endBatteryPct = liveBatteryPct,
-                tariff = tariffHpEurPerKwh,
+                tariff = electricityTariffEurPerKwh,
             )
             tripRepository.updateTrip(
                 Trip(
@@ -424,13 +425,12 @@ class TripRecordingService : Service() {
             val endBattery = readBatteryPct(preferCache = false)
             val endTime = Clock.System.now()
             val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
-            val tariff = settingsRepository.settings.first().tariffHpEurPerKwh
             val (consumption, cost) = calibratedConsumptionAndCost(
                 metrics = metrics,
                 summary = finishedSummary,
                 specs = specs,
                 endBatteryPct = endBattery,
-                tariff = tariff,
+                tariff = electricityTariffEurPerKwh,
             )
 
             tripPersistMutex.withLock {
@@ -531,7 +531,7 @@ class TripRecordingService : Service() {
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val BATTERY_POLL_TIMEOUT_MS = 15_000L
         const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
-        const val DEFAULT_TARIFF_HP_EUR_PER_KWH = 0.27
+        const val DEFAULT_TARIFF_EUR_PER_KWH = 0.27
         const val POST_STOP_REFRESH_1_S = 60L
         const val POST_STOP_REFRESH_2_S = 180L
         const val EARTH_RADIUS_M = 6_371_000.0

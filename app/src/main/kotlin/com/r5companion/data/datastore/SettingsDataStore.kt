@@ -3,9 +3,12 @@ package com.r5companion.data.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.r5companion.domain.model.ElectricityTariffType
+import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
@@ -32,6 +35,16 @@ class SettingsDataStore(private val context: Context) {
                 TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.MOCK.name)
             }.getOrDefault(TelemetrySource.MOCK),
             bluetoothMacAddress = prefs[BLUETOOTH_MAC],
+            tariffType = prefs[TARIFF_TYPE]
+                ?.let { runCatching { ElectricityTariffType.valueOf(it) }.getOrNull() }
+                ?: ElectricityTariffType.HP_HC,
+            tariffStandardEurPerKwh = prefs[TARIFF_STANDARD] ?: 0.27,
+            tariffHcEurPerKwh = prefs[TARIFF_HC] ?: 0.20,
+            tariffHpEurPerKwh = prefs[TARIFF_HP] ?: 0.27,
+            hcRanges = prefs[HC_RANGES]
+                ?.let { runCatching { json.decodeFromString<List<HcTimeRange>>(it) }.getOrNull() }
+                ?.takeIf { it.isNotEmpty() }
+                ?: listOf(HcTimeRange.DEFAULT_NIGHT),
             interfaceColor = prefs[INTERFACE_COLOR]
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,
@@ -60,11 +73,32 @@ class SettingsDataStore(private val context: Context) {
         context.r5SettingsDataStore.edit { prefs -> prefs[INTERFACE_COLOR] = color.name }
     }
 
+    suspend fun setElectricityTariffSettings(
+        type: ElectricityTariffType,
+        standardEurPerKwh: Double,
+        hcEurPerKwh: Double,
+        hpEurPerKwh: Double,
+        hcRanges: List<HcTimeRange>,
+    ) {
+        context.r5SettingsDataStore.edit { prefs ->
+            prefs[TARIFF_TYPE] = type.name
+            prefs[TARIFF_STANDARD] = standardEurPerKwh
+            prefs[TARIFF_HC] = hcEurPerKwh
+            prefs[TARIFF_HP] = hpEurPerKwh
+            prefs[HC_RANGES] = json.encodeToString(hcRanges)
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
         val TELEMETRY_SOURCE = stringPreferencesKey("telemetry_source")
         val BLUETOOTH_MAC = stringPreferencesKey("bluetooth_mac")
         val INTERFACE_COLOR = stringPreferencesKey("interface_color")
+        val TARIFF_TYPE = stringPreferencesKey("tariff_type")
+        val TARIFF_STANDARD = doublePreferencesKey("tariff_standard")
+        val TARIFF_HC = doublePreferencesKey("tariff_hc")
+        val TARIFF_HP = doublePreferencesKey("tariff_hp")
+        val HC_RANGES = stringPreferencesKey("hc_ranges")
     }
 }

@@ -1,26 +1,15 @@
 package com.r5companion.domain.usecase
 
 import com.r5companion.domain.model.UserSettings
+import com.r5companion.domain.model.electricityTariffAtMinute
 import javax.inject.Inject
 
-/** Coût d'une recharge selon l'heure de début (HP 8h-22h, HC sinon). */
+/** Coût d'une recharge selon l'abonnement et l'heure de début (minute de la journée). */
 class ComputeChargeCostUseCase @Inject constructor() {
 
     operator fun invoke(
         energyKwh: Double,
-        startHour: Int,
+        startMinuteOfDay: Int,
         settings: UserSettings,
-    ): Double {
-        val tariff = if (startHour in PEAK_START_HOUR until PEAK_END_HOUR) {
-            settings.tariffHpEurPerKwh
-        } else {
-            settings.tariffHcEurPerKwh
-        }
-        return energyKwh * tariff
-    }
-
-    private companion object {
-        const val PEAK_START_HOUR = 8
-        const val PEAK_END_HOUR = 22
-    }
+    ): Double = energyKwh * settings.electricityTariffAtMinute(startMinuteOfDay)
 }
