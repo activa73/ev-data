@@ -19,9 +19,7 @@
 - [ ] Ajouter un badge discret « synchronisé / en attente » avec le nombre d’éléments non synchronisés, pour rassurer sur le fonctionnement offline-first.
 
 ## Nom et icône de l'application
-- [ ] Choisir un nom et une icône pour l'application, généralisables aux autres véhicules électriques Renault.
-  - Cœur de l’app à mettre en avant : **récapitulatif des trajets, des recharges et des coûts** (journal + bilan).
-  - Éviter d’utiliser « Renault », « R5 » ou le logo losange dans le nom et l’icône (risque de marque) ; vérifier la disponibilité INPI/EUIPO et sur les stores.
-  - Si la compatibilité Renault est mentionnée : formule descriptive et disclaimer « application non officielle, non affiliée à Renault ».
-  - Pistes de noms : VoltBilan, Bilan EV, Triplog, ChargeLog, RécapVolt, WattJournal, Voltlog, WattRoute.
-  - Pistes d’icônes : carnet/reçu avec éclair, graphique + éclair, éclair dans une épingle de carte, route et prise réunies, monogramme abstrait neutre.
+- [x] Choisir le nom : **EV Data** (libre sur l’App Store et Google Play ; domaines `evdata.com/.fr/.app/.io/.eu` déjà pris, `ev-data.fr` semble libre ; vérifier INPI/EUIPO avant dépôt).
+  - Cœur de l’app mis en avant : **récapitulatif des trajets, des recharges et des coûts** (journal + bilan).
+  - Éviter « Renault », « R5 » et le logo losange dans le nom et l’icône ; si compatibilité mentionnée : disclaimer « application non officielle, non affiliée à Renault ».
+- [ ] Icône / logo : à faire réaliser ailleurs (pas de génération interne).
