@@ -120,13 +120,13 @@ internal fun ChargeRow(
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.BATTERY, muted, "Batterie") },
                         value = "${charge.startBatteryPct ?: "—"} % → " +
                             "${charge.endBatteryPct ?: "—"} %",
-                        modifier = Modifier.weight(1.4f),
+                        modifier = Modifier.weight(1.45f),
                     )
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.ENERGY, muted, "Énergie") },
@@ -136,43 +136,46 @@ internal fun ChargeRow(
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.POWER, muted, "Puissance moyenne") },
                         value = charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(0.85f),
                     )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (costEditable) Modifier.clickable(onClick = onCostClick) else Modifier,
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(16.dp)
-                            .semantics { contentDescription = "Coût" },
-                        contentAlignment = Alignment.Center,
+                            .weight(1.05f)
+                            .then(
+                                if (costEditable) {
+                                    Modifier.clickable(onClick = onCostClick)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .semantics { contentDescription = "Coût" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "€",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = muted,
+                            )
+                        }
                         Text(
-                            "€",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = muted,
-                        )
-                    }
-                    Text(
-                        text = charge.costEur?.let { "%.2f €".format(it) } ?: "—",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (costEditable) {
-                        Text(
-                            "▾",
+                            text = charge.costEur?.let { "%.2f €".format(it) } ?: "—",
                             style = MaterialTheme.typography.bodySmall,
-                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (costEditable) {
+                            Text(
+                                "▾",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = muted,
+                            )
+                        }
                     }
                 }
             }
