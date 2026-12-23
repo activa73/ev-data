@@ -1,9 +1,11 @@
 package com.r5companion.data.telemetry
 
+import com.r5companion.domain.model.BatteryTelemetry
 import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.HvacStatus
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.model.VehicleTelemetryDetails
 import com.r5companion.domain.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -55,6 +57,14 @@ class MockTelemetryProvider @Inject constructor(
             longitude += 0.0001
         }
 
+        val chargingPowerKw = if (charging) specs.maxTractionPowerKw.coerceAtMost(22.0) else null
+        val remainingTimeMin = if (charging && chargingPowerKw != null && chargingPowerKw > 0.0) {
+            val remainingEnergyKwh = specs.batteryCapacityKwh * (100 - batteryPct) / 100.0
+            ((remainingEnergyKwh / chargingPowerKw) * 60.0).toInt().coerceAtLeast(1)
+        } else {
+            null
+        }
+
         return TelemetrySnapshot(
             timestamp = Clock.System.now(),
             batteryPct = batteryPct,
@@ -62,11 +72,22 @@ class MockTelemetryProvider @Inject constructor(
             odometerKm = odometerKm,
             speedKmh = speedKmh,
             chargingStatus = if (charging) ChargingStatus.CHARGING else ChargingStatus.IDLE,
-            chargingPowerKw = if (charging) specs.maxTractionPowerKw.coerceAtMost(22.0) else null,
+            chargingPowerKw = chargingPowerKw,
             latitude = latitude,
             longitude = longitude,
             hvacStatus = if (t % 7L == 0L) HvacStatus.UNKNOWN else HvacStatus.OFF,
             source = TelemetrySource.MOCK,
+            details = if (remainingTimeMin != null) {
+                VehicleTelemetryDetails(
+                    battery = BatteryTelemetry(
+                        levelPct = batteryPct,
+                        chargingPowerKw = chargingPowerKw,
+                        chargingRemainingTimeMin = remainingTimeMin,
+                    ),
+                )
+            } else {
+                null
+            },
         )
     }
 }

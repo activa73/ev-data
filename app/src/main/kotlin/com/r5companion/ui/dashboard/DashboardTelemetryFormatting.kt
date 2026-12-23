@@ -1,10 +1,12 @@
 package com.r5companion.ui.dashboard
 
+import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.ui.common.formatShortDateTime
 import kotlinx.datetime.Instant
 import java.time.ZoneId
+import java.util.Locale
 
 internal fun telemetrySourceLabel(source: TelemetrySource?): String = when (source) {
     TelemetrySource.KAMEREON -> "Kamereon"
@@ -51,4 +53,33 @@ internal fun dashboardFreshnessLine(
     val lastRefresh = lastRefreshAt(snapshot)
         ?.let { formatShortDateTime(it, zoneId) } ?: "—"
     return "$source · $vehicleUpdate · $lastRefresh"
+}
+
+internal fun isCharging(snapshot: TelemetrySnapshot?): Boolean =
+    snapshot?.chargingStatus == ChargingStatus.CHARGING
+
+/** Ligne compacte affichée sous la barre, uniquement pendant la charge. */
+internal fun chargingDetailsLine(snapshot: TelemetrySnapshot?): String? {
+    if (!isCharging(snapshot)) return null
+    val remaining = formatRemainingTime(snapshot?.details?.battery?.chargingRemainingTimeMin)
+    val power = formatChargingPower(snapshot?.chargingPowerKw)
+    return "Temps restant : ${remaining ?: "—"} · Puissance : ${power ?: "—"}"
+}
+
+internal fun formatRemainingTime(minutes: Int?): String? {
+    if (minutes == null) return null
+    if (minutes <= 0) return "0 min"
+    val hours = minutes / 60
+    val remainder = minutes % 60
+    return when {
+        hours > 0 && remainder > 0 -> "$hours h $remainder min"
+        hours > 0 -> "$hours h"
+        else -> "$remainder min"
+    }
+}
+
+internal fun formatChargingPower(kw: Double?): String? {
+    if (kw == null) return null
+    val pattern = if (kw % 1.0 == 0.0) "%.0f" else "%.1f"
+    return "${pattern.format(Locale.FRENCH, kw)} kW"
 }

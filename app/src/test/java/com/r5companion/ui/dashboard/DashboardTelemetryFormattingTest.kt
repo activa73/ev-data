@@ -98,4 +98,48 @@ class DashboardTelemetryFormattingTest {
     fun `freshness line handles missing data`() {
         assertEquals("— · — · —", dashboardFreshnessLine(null, ZoneId.of("UTC")))
     }
+
+    @Test
+    fun `charging details line shows remaining time and power only when charging`() {
+        val snapshot = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            chargingStatus = com.r5companion.domain.model.ChargingStatus.CHARGING,
+            chargingPowerKw = 7.4,
+            details = VehicleTelemetryDetails(
+                battery = com.r5companion.domain.model.BatteryTelemetry(
+                    chargingRemainingTimeMin = 135,
+                ),
+            ),
+        )
+        val idle = snapshot.copy(
+            chargingStatus = com.r5companion.domain.model.ChargingStatus.IDLE,
+        )
+
+        assertEquals("Temps restant : 2 h 15 min · Puissance : 7,4 kW", chargingDetailsLine(snapshot))
+        assertNull(chargingDetailsLine(idle))
+        assertNull(chargingDetailsLine(null))
+    }
+
+    @Test
+    fun `charging details line tolerates missing values`() {
+        val snapshot = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            chargingStatus = com.r5companion.domain.model.ChargingStatus.CHARGING,
+        )
+
+        assertEquals("Temps restant : — · Puissance : —", chargingDetailsLine(snapshot))
+    }
+
+    @Test
+    fun `formats remaining charge time and power in french`() {
+        assertEquals("45 min", formatRemainingTime(45))
+        assertEquals("1 h", formatRemainingTime(60))
+        assertEquals("2 h 15 min", formatRemainingTime(135))
+        assertEquals("0 min", formatRemainingTime(0))
+        assertNull(formatRemainingTime(null))
+
+        assertEquals("7 kW", formatChargingPower(7.0))
+        assertEquals("7,4 kW", formatChargingPower(7.4))
+        assertNull(formatChargingPower(null))
+    }
 }

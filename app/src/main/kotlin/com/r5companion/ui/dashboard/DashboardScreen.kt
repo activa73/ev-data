@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -253,10 +252,19 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
                     text = telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—",
                 )
             }
-            LinearProgressIndicator(
-                progress = { (pct ?: 0) / 100f },
+            val charging = isCharging(telemetry)
+            BatteryChargeBar(
+                progress = (pct ?: 0) / 100f,
+                charging = charging,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (charging) {
+                Text(
+                    text = chargingDetailsLine(telemetry).orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                )
+            }
             DashboardMetricLine(
                 kind = DashboardIconKind.ODOMETER,
                 text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",
