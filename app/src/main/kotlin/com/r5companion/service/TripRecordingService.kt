@@ -16,8 +16,13 @@ import android.os.IBinder
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.r5companion.MainActivity
 import com.r5companion.data.datastore.TripDetectionStore
+import com.r5companion.data.worker.TripPostStopRefreshWorker
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.TripMetrics
 import com.r5companion.domain.model.TripPoint
@@ -35,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,6 +50,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.cos
@@ -125,7 +132,11 @@ class TripRecordingService : Service() {
     private var autoStarted = false
     private var stopRequested = false
     private var startJob: Job? = null
+    private var liveBatteryPct: Int? = null
+    private var tariffHpEurPerKwh = DEFAULT_TARIFF_HP_EUR_PER_KWH
+    private var batteryObservationJob: Job? = null
     private val finalizeMutex = Mutex()
+    private val tripPersistMutex = Mutex()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -166,7 +177,9 @@ class TripRecordingService : Service() {
             detectionStore.setAutoRecordingActive(autoStarted)
             val specs = settingsRepository.activeProfile()
             val settings = settingsRepository.settings.first()
+            tariffHpEurPerKwh = settings.tariffHpEurPerKwh
             val startBattery = readBatteryPct(preferCache = true)
+            liveBatteryPct = startBattery
             val now = Clock.System.now()
             val newSummary = TripSummary(
                 id = UUID.randomUUID().toString(),
@@ -194,9 +207,52 @@ class TripRecordingService : Service() {
             lastMoveMs = System.currentTimeMillis()
             tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
+            observeBatteryDuringTrip(newSummary.id)
 
             withContext(Dispatchers.Main) { registerLocationListener() }
             if (stopRequested) finalizeAndStop()
+        }
+    }
+
+    private fun observeBatteryDuringTrip(tripId: String) {
+        batteryObservationJob?.cancel()
+        batteryObservationJob = scope.launch {
+            while (summary?.id == tripId) {
+                val snapshot = withTimeoutOrNull(BATTERY_POLL_TIMEOUT_MS) {
+                    runCatching { telemetryRepository.snapshot() }.getOrNull()
+                }
+                if (summary?.id != tripId) break
+                val pct = snapshot?.batteryPct
+                if (pct != null && pct != liveBatteryPct) {
+                    liveBatteryPct = pct
+                    updateLiveTripMetrics()
+                }
+                delay(ACTIVE_BATTERY_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private suspend fun updateLiveTripMetrics() {
+        tripPersistMutex.withLock {
+            val currentSummary = summary ?: return@withLock
+            val specs = profile ?: return@withLock
+            val metrics = currentMetrics()
+            val (consumption, cost) = calibratedConsumptionAndCost(
+                metrics = metrics,
+                summary = currentSummary,
+                specs = specs,
+                endBatteryPct = liveBatteryPct,
+                tariff = tariffHpEurPerKwh,
+            )
+            tripRepository.updateTrip(
+                Trip(
+                    summary = currentSummary,
+                    metrics = metrics.copy(
+                        consumptionKwh100Km = consumption,
+                        estimatedCostEur = cost,
+                    ),
+                ),
+            )
         }
     }
 
@@ -277,9 +333,28 @@ class TripRecordingService : Service() {
             timestamp = Instant.fromEpochMilliseconds(nowMs),
         )
 
-        tripRepository.insertPoint(currentSummary.id, point)
-        lastPoint = point
-        tripRepository.updateTrip(Trip(summary = currentSummary, metrics = currentMetrics()))
+        tripPersistMutex.withLock {
+            val activeSummary = summary ?: return@withLock
+            tripRepository.insertPoint(activeSummary.id, point)
+            lastPoint = point
+            val metrics = currentMetrics()
+            val (consumption, cost) = calibratedConsumptionAndCost(
+                metrics = metrics,
+                summary = activeSummary,
+                specs = specs,
+                endBatteryPct = liveBatteryPct,
+                tariff = tariffHpEurPerKwh,
+            )
+            tripRepository.updateTrip(
+                Trip(
+                    summary = activeSummary,
+                    metrics = metrics.copy(
+                        consumptionKwh100Km = consumption,
+                        estimatedCostEur = cost,
+                    ),
+                ),
+            )
+        }
     }
 
     private fun currentMetrics(
@@ -304,6 +379,35 @@ class TripRecordingService : Service() {
         )
     }
 
+    private fun calibratedConsumptionAndCost(
+        metrics: TripMetrics,
+        summary: TripSummary,
+        specs: VehicleSpecs?,
+        endBatteryPct: Int?,
+        tariff: Double,
+    ): Pair<Double?, Double?> {
+        val calibration = if (specs != null) {
+            calibrationUseCase(
+                estimatedEnergyKwh = metrics.energyConsumedKwh,
+                distanceKm = metrics.distanceKm,
+                startBatteryPct = summary.startBatteryPct,
+                endBatteryPct = endBatteryPct,
+                specs = specs,
+            )
+        } else {
+            null
+        }
+        val consumption = if (metrics.distanceKm > 0 && calibration != null) {
+            (calibration.energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
+        } else {
+            null
+        }
+        val cost = consumption?.let {
+            (it / 100.0 * metrics.distanceKm * tariff).coerceAtLeast(0.0)
+        }
+        return consumption to cost
+    }
+
     private suspend fun finalizeAndStop() {
         finalizeMutex.withLock {
             val finishedSummary = summary
@@ -314,51 +418,58 @@ class TripRecordingService : Service() {
                 return@withLock
             }
             summary = null
+            batteryObservationJob?.cancel()
 
             val specs = profile
             val endBattery = readBatteryPct(preferCache = false)
             val endTime = Clock.System.now()
             val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
-            val calibration = if (specs != null) {
-                calibrationUseCase(
-                    estimatedEnergyKwh = metrics.energyConsumedKwh,
-                    distanceKm = metrics.distanceKm,
-                    startBatteryPct = finishedSummary.startBatteryPct,
-                    endBatteryPct = endBattery,
-                    specs = specs,
-                )
-            } else {
-                null
-            }
-            val consumption = if (metrics.distanceKm > 0 && calibration != null) {
-                (calibration.energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
-            } else {
-                null
-            }
             val tariff = settingsRepository.settings.first().tariffHpEurPerKwh
-            val cost = consumption?.let {
-                (it / 100.0 * metrics.distanceKm * tariff).coerceAtLeast(0.0)
-            }
+            val (consumption, cost) = calibratedConsumptionAndCost(
+                metrics = metrics,
+                summary = finishedSummary,
+                specs = specs,
+                endBatteryPct = endBattery,
+                tariff = tariff,
+            )
 
-            tripRepository.updateTrip(
-                Trip(
-                    summary = finishedSummary.copy(
-                        endTime = endTime,
-                        endBatteryPct = endBattery,
-                    ),
-                    metrics = metrics.copy(
-                        consumptionKwh100Km = consumption,
-                        estimatedCostEur = cost,
+            tripPersistMutex.withLock {
+                tripRepository.updateTrip(
+                    Trip(
+                        summary = finishedSummary.copy(
+                            endTime = endTime,
+                            endBatteryPct = endBattery,
+                        ),
+                        metrics = metrics.copy(
+                            consumptionKwh100Km = consumption,
+                            estimatedCostEur = cost,
+                        ),
                     ),
                 )
-            )
+            }
             detectionStore.setAutoRecordingActive(false)
+            schedulePostStopRefresh(finishedSummary.id)
 
             withContext(Dispatchers.Main) {
                 unregisterLocationListener()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
+        }
+    }
+
+    private fun schedulePostStopRefresh(tripId: String) {
+        val workManager = WorkManager.getInstance(applicationContext)
+        listOf(POST_STOP_REFRESH_1_S, POST_STOP_REFRESH_2_S).forEach { delaySec ->
+            val request = OneTimeWorkRequestBuilder<TripPostStopRefreshWorker>()
+                .setInitialDelay(delaySec, TimeUnit.SECONDS)
+                .setInputData(workDataOf(TripPostStopRefreshWorker.KEY_TRIP_ID to tripId))
+                .build()
+            workManager.enqueueUniqueWork(
+                "trip_post_stop_refresh_${tripId}_$delaySec",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
         }
     }
 
@@ -418,6 +529,11 @@ class TripRecordingService : Service() {
         const val DEFAULT_IDLE_TIMEOUT_MS = 10 * 60_000L
         const val CACHE_SNAPSHOT_TIMEOUT_MS = 1_000L
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
+        const val BATTERY_POLL_TIMEOUT_MS = 15_000L
+        const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
+        const val DEFAULT_TARIFF_HP_EUR_PER_KWH = 0.27
+        const val POST_STOP_REFRESH_1_S = 60L
+        const val POST_STOP_REFRESH_2_S = 180L
         const val EARTH_RADIUS_M = 6_371_000.0
 
         fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

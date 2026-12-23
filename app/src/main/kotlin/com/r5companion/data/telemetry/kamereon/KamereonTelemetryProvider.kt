@@ -1,5 +1,6 @@
 package com.r5companion.data.telemetry.kamereon
 
+import android.content.Context
 import android.util.Log
 import com.r5companion.data.telemetry.SecureTokenStore
 import com.r5companion.data.telemetry.TelemetryProvider
@@ -17,6 +18,7 @@ import com.r5companion.domain.model.VehicleContractTelemetry
 import com.r5companion.domain.model.VehicleIdentityTelemetry
 import com.r5companion.domain.model.VehicleTelemetryDetails
 import com.r5companion.domain.repository.TripRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.forms.submitForm
@@ -37,6 +39,7 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,6 +48,7 @@ import javax.inject.Singleton
 class KamereonTelemetryProvider @Inject constructor(
     private val secureTokenStore: SecureTokenStore,
     private val tripRepository: TripRepository,
+    @ApplicationContext private val appContext: Context,
 ) : TelemetryProvider {
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -60,12 +64,17 @@ class KamereonTelemetryProvider @Inject constructor(
     @Volatile
     private var pendingRetryAfterMs: Long? = null
 
+    @Volatile
+    private var cachedDetails: VehicleTelemetryDetails? = null
+
     override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
         var previousSnapshot: TelemetrySnapshot? = null
         while (true) {
             pendingRateLimited = false
             pendingRetryAfterMs = null
-            val snapshot = currentTelemetry()
+            val activeTripBeforeFetch = runCatching { tripRepository.findActiveTrip() != null }
+                .getOrDefault(false)
+            val snapshot = fetchTelemetry(lightweight = activeTripBeforeFetch)
             val nowMs = Clock.System.now().toEpochMilliseconds()
             if (pendingRateLimited) {
                 pollingPolicy.onRateLimited(nowMs, pendingRetryAfterMs)
@@ -79,17 +88,36 @@ class KamereonTelemetryProvider @Inject constructor(
             val charging = isVehicleCharging(snapshot)
             val active = isVehicleActive(snapshot, previousSnapshot, activeTrip)
             previousSnapshot = snapshot
-            delay(
-                pollingPolicy.nextDelayMs(
-                    nowMs = Clock.System.now().toEpochMilliseconds(),
-                    charging = charging,
-                    active = active,
-                ),
+            val delayMs = pollingPolicy.nextDelayMs(
+                nowMs = Clock.System.now().toEpochMilliseconds(),
+                charging = charging,
+                active = active,
             )
+            if (active || delayMs <= ACTIVE_POLL_INTERVAL_MS) {
+                delay(delayMs)
+            } else {
+                // Permet de basculer rapidement en polling actif dès qu'un trajet démarre.
+                var remainingMs = delayMs
+                while (remainingMs > 0L) {
+                    val chunk = remainingMs.coerceAtMost(TRIP_WAKE_CHECK_INTERVAL_MS)
+                    delay(chunk)
+                    remainingMs -= chunk
+                    val activeNow = runCatching { tripRepository.findActiveTrip() != null }
+                        .getOrDefault(false)
+                    if (activeNow) break
+                }
+            }
         }
     }.flowOn(Dispatchers.IO)
 
     override suspend fun currentTelemetry(): TelemetrySnapshot {
+        val activeTrip = runCatching { tripRepository.findActiveTrip() != null }
+            .getOrDefault(false)
+        return fetchTelemetry(lightweight = activeTrip)
+    }
+
+    private suspend fun fetchTelemetry(lightweight: Boolean): TelemetrySnapshot {
+        val startedAtNs = System.nanoTime()
         val snapshot = TelemetrySnapshot(
             timestamp = Clock.System.now(),
             source = TelemetrySource.KAMEREON,
@@ -102,34 +130,55 @@ class KamereonTelemetryProvider @Inject constructor(
             val base = carAdapterUrl(credentials, account, vehicleVin)
             val commerce = "${credentials.kamereonUrl}/commerce/v1/accounts/$account"
             val kcm = "$commerce/kamereon/kcm"
+            val cached = cachedDetails
 
             val battery = runCatching { getKamereon<BatteryStatusResponse>("$batteryBase/battery-status", jwt, credentials) }.getOrNull()
             val cockpit = runCatching { getKamereon<CockpitResponse>("$base/cockpit", jwt, credentials) }.getOrNull()
             val location = runCatching { getKamereon<LocationResponse>("$base/location", jwt, credentials) }.getOrNull()
-            val hvac = runCatching { getKamereon<HvacResponse>("$base/hvac-status", jwt, credentials) }.getOrNull()
-            val vehicleDetails = runCatching {
-                getKamereon<VehicleDetailsDto>("$commerce/vehicles/$vehicleVin/details", jwt, credentials)
-            }.getOrNull()
-            val contracts = runCatching {
-                getKamereon<List<VehicleContractDto>>(
-                    "$commerce/vehicles/$vehicleVin/contracts",
-                    jwt,
-                    credentials,
-                    extraParams = mapOf(
-                        "locale" to "fr_FR",
-                        "brand" to "RENAULT",
-                        "connectedServicesContracts" to "true",
-                        "warranty" to "true",
-                        "warrantyMaintenanceContracts" to "true",
-                    ),
-                )
-            }.getOrNull()
-            val evSettings = runCatching {
-                getKamereon<EvSettingsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/settings", jwt, credentials)
-            }.getOrNull()
-            val socLevels = runCatching {
-                getKamereon<EvSocLevelsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/soc-levels", jwt, credentials)
-            }.getOrNull()
+            val hvac = if (lightweight) {
+                null
+            } else {
+                runCatching { getKamereon<HvacResponse>("$base/hvac-status", jwt, credentials) }.getOrNull()
+            }
+            val vehicleDetails = if (lightweight) {
+                null
+            } else {
+                runCatching {
+                    getKamereon<VehicleDetailsDto>("$commerce/vehicles/$vehicleVin/details", jwt, credentials)
+                }.getOrNull()
+            }
+            val contracts = if (lightweight) {
+                null
+            } else {
+                runCatching {
+                    getKamereon<List<VehicleContractDto>>(
+                        "$commerce/vehicles/$vehicleVin/contracts",
+                        jwt,
+                        credentials,
+                        extraParams = mapOf(
+                            "locale" to "fr_FR",
+                            "brand" to "RENAULT",
+                            "connectedServicesContracts" to "true",
+                            "warranty" to "true",
+                            "warrantyMaintenanceContracts" to "true",
+                        ),
+                    )
+                }.getOrNull()
+            }
+            val evSettings = if (lightweight) {
+                null
+            } else {
+                runCatching {
+                    getKamereon<EvSettingsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/settings", jwt, credentials)
+                }.getOrNull()
+            }
+            val socLevels = if (lightweight) {
+                null
+            } else {
+                runCatching {
+                    getKamereon<EvSocLevelsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/soc-levels", jwt, credentials)
+                }.getOrNull()
+            }
 
             val batteryTelemetry = battery?.attributes?.let { attrs ->
                 BatteryTelemetry(
@@ -253,7 +302,26 @@ class KamereonTelemetryProvider @Inject constructor(
                 )
             }
 
-            snapshot.copy(
+            val mergedDetails = VehicleTelemetryDetails(
+                battery = batteryTelemetry ?: if (lightweight) cached?.battery else null,
+                evSettings = evTelemetry ?: if (lightweight) cached?.evSettings else null,
+                climate = climateTelemetry ?: if (lightweight) cached?.climate else null,
+                location = locationTelemetry ?: if (lightweight) cached?.location else null,
+                identity = identityTelemetry ?: if (lightweight) cached?.identity else null,
+                contracts = if (lightweight) cached?.contracts.orEmpty() else contractsTelemetry,
+                cockpitUpdatedAt = parseInstant(cockpit?.updatedAtRaw)
+                    ?: if (lightweight) cached?.cockpitUpdatedAt else null,
+                fuelQuantity = cockpit?.fuelQuantity
+                    ?: if (lightweight) cached?.fuelQuantity else null,
+                syncedAt = Clock.System.now(),
+            )
+            cachedDetails = mergedDetails
+            val hvacStatus = if (lightweight) {
+                cached?.climate?.status ?: HvacStatus.UNKNOWN
+            } else {
+                mapHvacStatus(hvac?.statusCode)
+            }
+            val result = snapshot.copy(
                 batteryPct = battery?.batteryPct,
                 rangeKm = battery?.rangeKm,
                 chargingStatus = mapChargingStatus(battery?.chargingStatus),
@@ -261,28 +329,48 @@ class KamereonTelemetryProvider @Inject constructor(
                 odometerKm = cockpit?.odometerKm,
                 latitude = location?.latitude,
                 longitude = location?.longitude,
-                hvacStatus = mapHvacStatus(hvac?.statusCode),
-                details = VehicleTelemetryDetails(
-                    battery = batteryTelemetry,
-                    evSettings = evTelemetry,
-                    climate = climateTelemetry,
-                    location = locationTelemetry,
-                    identity = identityTelemetry,
-                    contracts = contractsTelemetry,
-                    cockpitUpdatedAt = parseInstant(cockpit?.updatedAtRaw),
-                    fuelQuantity = cockpit?.fuelQuantity,
-                    syncedAt = Clock.System.now(),
-                ),
+                hvacStatus = hvacStatus,
+                details = mergedDetails,
             )
+            logCadence(
+                lightweight = lightweight,
+                batteryTelemetry = batteryTelemetry,
+                locationTelemetry = locationTelemetry,
+                cockpitUpdatedAt = mergedDetails.cockpitUpdatedAt,
+                durationMs = (System.nanoTime() - startedAtNs) / 1_000_000L,
+            )
+            result
         } catch (exception: Exception) {
             Log.w(TAG, "Kamereon indisponible : ${exception.message}")
-            snapshot
+            snapshot.copy(details = cachedDetails)
+        }
+    }
+
+    private fun logCadence(
+        lightweight: Boolean,
+        batteryTelemetry: BatteryTelemetry?,
+        locationTelemetry: LocationTelemetry?,
+        cockpitUpdatedAt: Instant?,
+        durationMs: Long,
+    ) {
+        val line = "cadence mode=${if (lightweight) "light" else "full"} durationMs=$durationMs" +
+            " batteryPct=${batteryTelemetry?.levelPct ?: "-"}" +
+            " batteryUpdatedAt=${batteryTelemetry?.updatedAt ?: "-"}" +
+            " chargingStatusUpdatedAt=${batteryTelemetry?.chargingStatusUpdatedAt ?: "-"}" +
+            " cockpitUpdatedAt=${cockpitUpdatedAt ?: "-"}" +
+            " locationUpdatedAt=${locationTelemetry?.updatedAt ?: "-"}"
+        Log.d(TAG, line)
+        runCatching {
+            val file = File(appContext.filesDir, "kamereon_cadence.log")
+            if (file.exists() && file.length() > MAX_CADENCE_LOG_BYTES) file.delete()
+            file.appendText("${Clock.System.now()} $line\n")
         }
     }
 
     fun resetSessionCache() {
         accountId = null
         vin = null
+        cachedDetails = null
     }
 
     suspend fun verifyConnection(): String {
@@ -566,6 +654,9 @@ class KamereonTelemetryProvider @Inject constructor(
 
     private companion object {
         const val TAG = "KamereonTelemetry"
+        const val ACTIVE_POLL_INTERVAL_MS = 30_000L
+        const val TRIP_WAKE_CHECK_INTERVAL_MS = 15_000L
+        const val MAX_CADENCE_LOG_BYTES = 100_000L
         const val JWT_LIFETIME_MS = 14 * 60_000L
         const val GIGYA_LOCKED_OUT_CODE = 403042
         const val LOCKOUT_COOLDOWN_MS = 30 * 60_000L

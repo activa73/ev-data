@@ -10,6 +10,8 @@ import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
+import com.r5companion.domain.repository.TripRepository
+import com.r5companion.domain.usecase.CalibrateTripEnergyUseCase
 import com.r5companion.domain.usecase.ComputeChargeCostUseCase
 import javax.inject.Inject
 
@@ -22,6 +24,8 @@ class R5WorkerFactory @Inject constructor(
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val costUseCase: ComputeChargeCostUseCase,
     private val autoDetectionController: TripAutoDetectionController,
+    private val tripRepository: TripRepository,
+    private val calibrationUseCase: CalibrateTripEnergyUseCase,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -45,6 +49,16 @@ class R5WorkerFactory @Inject constructor(
 
         TripAutoDetectionWorker::class.java.name ->
             TripAutoDetectionWorker(appContext, workerParameters, autoDetectionController)
+
+        TripPostStopRefreshWorker::class.java.name ->
+            TripPostStopRefreshWorker(
+                appContext,
+                workerParameters,
+                telemetryRepository,
+                tripRepository,
+                settingsRepository,
+                calibrationUseCase,
+            )
 
         else -> null
     }
