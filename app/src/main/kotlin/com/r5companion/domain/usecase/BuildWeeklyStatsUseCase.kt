@@ -15,6 +15,7 @@ interface StatsBucket {
     val distanceKm: Double
     val durationSec: Long
     val energyConsumedKwh: Double
+    val regeneratedKwh: Double
     val consumptionKwh100Km: Double?
     val chargedKwh: Double
     val chargeCount: Int
@@ -27,6 +28,7 @@ data class DailyStats(
     override val distanceKm: Double = 0.0,
     override val durationSec: Long = 0L,
     override val energyConsumedKwh: Double = 0.0,
+    override val regeneratedKwh: Double = 0.0,
     override val consumptionKwh100Km: Double? = null,
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
@@ -39,6 +41,7 @@ data class WeeklyPeriodStats(
     override val distanceKm: Double = 0.0,
     override val durationSec: Long = 0L,
     override val energyConsumedKwh: Double = 0.0,
+    override val regeneratedKwh: Double = 0.0,
     override val consumptionKwh100Km: Double? = null,
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
@@ -92,6 +95,7 @@ internal fun buildDailyStats(
             distanceKm = distanceKm,
             durationSec = dayTrips.sumOf { it.metrics.durationSec },
             energyConsumedKwh = energyKwh,
+            regeneratedKwh = dayTrips.sumOf { it.metrics.regeneratedKwh },
             consumptionKwh100Km = if (distanceKm > 0.0) {
                 energyKwh / distanceKm * 100.0
             } else {

@@ -46,6 +46,14 @@ class ComputeEnergyUseCaseTest {
         assertEquals(true, result.powerKw < 0.0)
         assertEquals(true, result.powerKw >= specs.maxRegenPowerKw)
         assertEquals(true, result.powerKw <= specs.maxTractionPowerKw)
+        assertEquals(-result.powerKw * 10.0 * 1_000.0, result.recoveredEnergyJ, 1e-6)
+    }
+
+    @Test
+    fun `traction sample has no recovered energy`() {
+        val result = useCase(sample(0, 10.0), sample(10, 10.0), specs)
+
+        assertEquals(0.0, result.recoveredEnergyJ, 1e-9)
     }
 
     @Test

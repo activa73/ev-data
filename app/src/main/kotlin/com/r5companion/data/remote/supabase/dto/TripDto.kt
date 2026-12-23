@@ -22,6 +22,7 @@ data class TripDto(
     @SerialName("start_battery_pct") val startBatteryPct: Int? = null,
     @SerialName("end_battery_pct") val endBatteryPct: Int? = null,
     @SerialName("energy_consumed_kwh") val energyConsumedKwh: Double? = null,
+    @SerialName("regenerated_kwh") val regeneratedKwh: Double? = null,
     @SerialName("consumption_kwh_100km") val consumptionKwh100Km: Double? = null,
     @SerialName("estimated_cost_eur") val estimatedCostEur: Double? = null,
     val ecoScore: Int? = null,

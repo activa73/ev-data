@@ -43,7 +43,11 @@ class BuildPeriodSummaryUseCaseTest {
                 now.toEpochMilliseconds() - ageDays * 86_400_000L,
             ),
         ),
-        metrics = TripMetrics(distanceKm = distanceKm, energyConsumedKwh = distanceKm / 10.0),
+        metrics = TripMetrics(
+            distanceKm = distanceKm,
+            energyConsumedKwh = distanceKm / 10.0,
+            regeneratedKwh = distanceKm / 100.0,
+        ),
     )
 
     @Test
@@ -54,6 +58,7 @@ class BuildPeriodSummaryUseCaseTest {
 
         assertEquals(1, summary.tripCount)
         assertEquals(100.0, summary.distanceKm, 1e-9)
+        assertEquals(1.0, summary.regeneratedKwh, 1e-9)
         assertEquals(10.0, summary.consumptionKwh100Km ?: 0.0, 1e-9)
     }
 

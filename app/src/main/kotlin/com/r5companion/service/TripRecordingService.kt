@@ -90,6 +90,7 @@ class TripRecordingService : Service() {
     private var elevationGainM = 0.0
     private var elevationLossM = 0.0
     private var energyJ = 0.0
+    private var recoveredEnergyJ = 0.0
     private var lastSampleMs = 0L
     private var lastMoveMs = 0L
     private var idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS
@@ -141,6 +142,7 @@ class TripRecordingService : Service() {
 
             profile = specs
             summary = newSummary
+            recoveredEnergyJ = 0.0
             idleTimeoutMs = settings.idleTimeoutMin * 60_000L
             lastSampleMs = System.currentTimeMillis()
             lastMoveMs = lastSampleMs
@@ -181,7 +183,7 @@ class TripRecordingService : Service() {
         var powerKw: Double? = null
 
         if (previous != null) {
-            val dtMs = nowMs - lastSampleMs
+            val dtMs = nowMs - previous.timestamp.toEpochMilliseconds()
             if (dtMs > 0) {
                 val sample = energyUseCase(
                     MotionSample(
@@ -198,6 +200,7 @@ class TripRecordingService : Service() {
                 )
                 powerKw = sample.powerKw
                 energyJ += sample.deltaEnergyJ
+                recoveredEnergyJ += sample.recoveredEnergyJ
                 distanceM += distanceMeters(
                     previous.latitude,
                     previous.longitude,
@@ -241,6 +244,7 @@ class TripRecordingService : Service() {
             elevationGainM = elevationGainM,
             elevationLossM = elevationLossM,
             energyConsumedKwh = energyJ / 3_600_000.0,
+            regeneratedKwh = recoveredEnergyJ / 3_600_000.0,
         )
     }
 

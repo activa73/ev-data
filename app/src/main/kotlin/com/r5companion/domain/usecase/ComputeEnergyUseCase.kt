@@ -13,6 +13,7 @@ data class MotionSample(
 data class EnergySample(
     val deltaEnergyJ: Double,
     val powerKw: Double,
+    val recoveredEnergyJ: Double = 0.0,
 )
 
 /** Modèle physique du cahier des charges (§3.C), borné par le VehicleSpecs injecté. */
@@ -44,10 +45,17 @@ class ComputeEnergyUseCase @Inject constructor() {
         } else {
             brute * specs.regenEfficiency / (dtSec * 1_000.0)
         }
+        val powerKw = rawPowerKw.coerceIn(specs.maxRegenPowerKw, specs.maxTractionPowerKw)
+        val recoveredEnergyJ = if (powerKw < 0.0) {
+            -powerKw * dtSec * 1_000.0
+        } else {
+            0.0
+        }
 
         return EnergySample(
             deltaEnergyJ = brute,
-            powerKw = rawPowerKw.coerceIn(specs.maxRegenPowerKw, specs.maxTractionPowerKw),
+            powerKw = powerKw,
+            recoveredEnergyJ = recoveredEnergyJ,
         )
     }
 

@@ -19,6 +19,7 @@ fun Trip.toTripDto(userId: String) = TripDto(
     startBatteryPct = summary.startBatteryPct,
     endBatteryPct = summary.endBatteryPct,
     energyConsumedKwh = metrics.energyConsumedKwh,
+    regeneratedKwh = metrics.regeneratedKwh,
     consumptionKwh100Km = metrics.consumptionKwh100Km,
     estimatedCostEur = metrics.estimatedCostEur,
     ecoScore = metrics.ecoScore,

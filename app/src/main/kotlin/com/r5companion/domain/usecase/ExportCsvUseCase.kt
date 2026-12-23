@@ -13,7 +13,7 @@ class ExportCsvUseCase @Inject constructor(
 ) {
     operator fun invoke(trips: List<Trip>, charges: List<Charge>): CsvFiles {
         val tripsCsv = buildString {
-            appendLine("date;profil;distance_km;duree_s;conso_kwh_100km;energie_kwh;categorie")
+            appendLine("date;profil;distance_km;duree_s;conso_kwh_100km;energie_kwh;energie_recuperee_kwh;categorie")
             trips.forEach { trip ->
                 listOf(
                     trip.summary.startTime.toString(),
@@ -22,6 +22,7 @@ class ExportCsvUseCase @Inject constructor(
                     trip.metrics.durationSec,
                     trip.metrics.consumptionKwh100Km ?: "",
                     trip.metrics.energyConsumedKwh,
+                    trip.metrics.regeneratedKwh,
                     trip.summary.category,
                 ).joinToString(";") { escape(it) }.let(::appendLine)
             }

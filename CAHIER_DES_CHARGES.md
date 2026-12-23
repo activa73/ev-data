@@ -127,6 +127,7 @@ create table trips (
   start_battery_pct integer,
   end_battery_pct integer,
   energy_consumed_kwh double precision,
+  regenerated_kwh double precision,
   consumption_kwh_100km double precision,
   estimated_cost_eur double precision,
   eco_score integer,

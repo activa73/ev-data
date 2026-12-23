@@ -1,0 +1,94 @@
+package com.r5companion.data.telemetry.kamereon
+
+import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.TelemetrySnapshot
+import kotlinx.datetime.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KamereonPollingPolicyTest {
+
+    private val baseMs = 1_700_000_000_000L
+
+    private fun snapshot(
+        chargingStatus: ChargingStatus = ChargingStatus.IDLE,
+        chargingPowerKw: Double? = null,
+        speedKmh: Double? = null,
+        odometerKm: Double? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ) = TelemetrySnapshot(
+        timestamp = Instant.fromEpochMilliseconds(baseMs),
+        chargingStatus = chargingStatus,
+        chargingPowerKw = chargingPowerKw,
+        speedKmh = speedKmh,
+        odometerKm = odometerKm,
+        latitude = latitude,
+        longitude = longitude,
+    )
+
+    @Test
+    fun `default interval is ten minutes`() {
+        val policy = KamereonPollingPolicy()
+
+        assertEquals(600_000L, policy.nextDelayMs(baseMs, active = false))
+        assertEquals(60_000L, policy.nextDelayMs(baseMs, active = true))
+    }
+
+    @Test
+    fun `rate limit applies exponential backoff and resets on success`() {
+        val policy = KamereonPollingPolicy()
+        var now = baseMs
+
+        policy.onRateLimited(now)
+        assertEquals(60_000L, policy.nextDelayMs(now, active = false))
+        now += 60_000L
+        policy.onRateLimited(now)
+        assertEquals(120_000L, policy.nextDelayMs(now, active = true))
+        now += 120_000L
+        policy.onRateLimited(now)
+        assertEquals(240_000L, policy.nextDelayMs(now, active = false))
+
+        policy.onSuccess()
+        assertEquals(600_000L, policy.nextDelayMs(now, active = false))
+    }
+
+    @Test
+    fun `retry after header is honored and capped`() {
+        val policy = KamereonPollingPolicy()
+
+        policy.onRateLimited(baseMs, retryAfterMs = 300_000L)
+        assertEquals(300_000L, policy.nextDelayMs(baseMs, active = true))
+
+        policy.onRateLimited(baseMs, retryAfterMs = 24 * 3_600_000L)
+        assertEquals(KamereonPollingPolicy.MAX_RATE_LIMIT_BACKOFF_MS, policy.nextDelayMs(baseMs, active = false))
+    }
+
+    @Test
+    fun `parses retry after seconds and ignores invalid values`() {
+        assertEquals(120_000L, parseRetryAfterMs("120"))
+        assertEquals(0L, parseRetryAfterMs("0"))
+        assertEquals(null, parseRetryAfterMs("nope"))
+        assertEquals(null, parseRetryAfterMs(null))
+    }
+
+    @Test
+    fun `vehicle is active when charging or trip active or moving`() {
+        assertTrue(isVehicleActive(snapshot(chargingStatus = ChargingStatus.CHARGING), null, false))
+        assertTrue(isVehicleActive(snapshot(chargingPowerKw = 7.0), null, false))
+        assertTrue(isVehicleActive(snapshot(speedKmh = 1.0), null, false))
+        assertTrue(isVehicleActive(snapshot(), null, true))
+        assertFalse(isVehicleActive(snapshot(), null, false))
+    }
+
+    @Test
+    fun `vehicle is active when odometer or gps moved since previous poll`() {
+        val before = snapshot(odometerKm = 1_000.0, latitude = 48.8566, longitude = 2.3522)
+
+        assertTrue(isVehicleActive(snapshot(odometerKm = 1_001.0), before, false))
+        assertTrue(isVehicleActive(snapshot(latitude = 48.8576, longitude = 2.3522), before, false))
+        assertFalse(isVehicleActive(snapshot(odometerKm = 1_001.0), null, false))
+    }
+}

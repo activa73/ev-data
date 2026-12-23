@@ -34,6 +34,7 @@ class BuildYearlyStatsUseCase @Inject constructor() {
                 distanceKm = distanceKm,
                 durationSec = weekTrips.sumOf { it.metrics.durationSec },
                 energyConsumedKwh = energyKwh,
+                regeneratedKwh = weekTrips.sumOf { it.metrics.regeneratedKwh },
                 consumptionKwh100Km = if (distanceKm > 0.0) {
                     energyKwh / distanceKm * 100.0
                 } else {

@@ -16,6 +16,7 @@ data class PeriodSummary(
     val distanceKm: Double,
     val durationSec: Long,
     val energyConsumedKwh: Double,
+    val regeneratedKwh: Double,
     val consumptionKwh100Km: Double?,
     val chargedKwh: Double,
     val chargeCount: Int,
@@ -67,6 +68,7 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
 
         val distanceKm = filteredTrips.sumOf { it.metrics.distanceKm }
         val energyKwh = filteredTrips.sumOf { it.metrics.energyConsumedKwh }
+        val regeneratedKwh = filteredTrips.sumOf { it.metrics.regeneratedKwh }
         val durationSec = filteredTrips.sumOf { it.metrics.durationSec }
         val chargedKwh = filteredCharges.sumOf { it.energyAddedKwh ?: 0.0 }
         val chargeCount = filteredCharges.size
@@ -80,6 +82,7 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
             distanceKm = distanceKm,
             durationSec = durationSec,
             energyConsumedKwh = energyKwh,
+            regeneratedKwh = regeneratedKwh,
             consumptionKwh100Km = if (distanceKm > 0) energyKwh / distanceKm * 100.0 else null,
             chargedKwh = chargedKwh,
             chargeCount = chargeCount,

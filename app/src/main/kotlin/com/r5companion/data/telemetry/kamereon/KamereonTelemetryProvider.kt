@@ -16,13 +16,17 @@ import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleContractTelemetry
 import com.r5companion.domain.model.VehicleIdentityTelemetry
 import com.r5companion.domain.model.VehicleTelemetryDetails
+import com.r5companion.domain.repository.TripRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.parameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,18 +44,46 @@ import javax.inject.Singleton
 @Singleton
 class KamereonTelemetryProvider @Inject constructor(
     private val secureTokenStore: SecureTokenStore,
+    private val tripRepository: TripRepository,
 ) : TelemetryProvider {
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val client = HttpClient(Android)
+    private val pollingPolicy = KamereonPollingPolicy()
 
     private var accountId: String? = null
     private var vin: String? = null
 
+    @Volatile
+    private var pendingRateLimited = false
+
+    @Volatile
+    private var pendingRetryAfterMs: Long? = null
+
     override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
+        var previousSnapshot: TelemetrySnapshot? = null
         while (true) {
-            emit(currentTelemetry())
-            delay(POLL_INTERVAL_MS)
+            pendingRateLimited = false
+            pendingRetryAfterMs = null
+            val snapshot = currentTelemetry()
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (pendingRateLimited) {
+                pollingPolicy.onRateLimited(nowMs, pendingRetryAfterMs)
+                Log.w(TAG, "HTTP 429 Kamereon : backoff appliqué")
+            } else {
+                pollingPolicy.onSuccess()
+            }
+            emit(snapshot)
+            val activeTrip = runCatching { tripRepository.findActiveTrip() != null }
+                .getOrDefault(false)
+            val active = isVehicleActive(snapshot, previousSnapshot, activeTrip)
+            previousSnapshot = snapshot
+            delay(
+                pollingPolicy.nextDelayMs(
+                    nowMs = Clock.System.now().toEpochMilliseconds(),
+                    active = active,
+                ),
+            )
         }
     }.flowOn(Dispatchers.IO)
 
@@ -491,8 +523,18 @@ class KamereonTelemetryProvider @Inject constructor(
             extraParams.forEach { (key, value) -> parameter(key, value) }
         }.decodeJson<T>()
 
-    private suspend inline fun <reified T> io.ktor.client.statement.HttpResponse.decodeJson(): T =
-        json.decodeFromString<T>(bodyAsText())
+    private suspend inline fun <reified T> HttpResponse.decodeJson(): T {
+        if (status == HttpStatusCode.TooManyRequests) {
+            val retryAfterMs = parseRetryAfterMs(headers[HttpHeaders.RetryAfter])
+            pendingRateLimited = true
+            pendingRetryAfterMs = retryAfterMs
+            throw KamereonRateLimitException(retryAfterMs)
+        }
+        return json.decodeFromString<T>(bodyAsText())
+    }
+
+    private class KamereonRateLimitException(retryAfterMs: Long?) :
+        IllegalStateException("HTTP 429 Kamereon (Retry-After=${retryAfterMs ?: "absent"})")
 
     private fun carAdapterUrl(
         credentials: RenaultCredentials,
@@ -522,7 +564,6 @@ class KamereonTelemetryProvider @Inject constructor(
 
     private companion object {
         const val TAG = "KamereonTelemetry"
-        const val POLL_INTERVAL_MS = 15 * 60_000L
         const val JWT_LIFETIME_MS = 14 * 60_000L
         const val GIGYA_LOCKED_OUT_CODE = 403042
         const val LOCKOUT_COOLDOWN_MS = 30 * 60_000L

@@ -1,5 +1,6 @@
 package com.r5companion.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -26,6 +27,7 @@ data class TripEntity(
     val startBatteryPct: Int? = null,
     val endBatteryPct: Int? = null,
     val energyConsumedKwh: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val regeneratedKwh: Double = 0.0,
     val consumptionKwh100Km: Double? = null,
     val estimatedCostEur: Double? = null,
     val ecoScore: Int? = null,

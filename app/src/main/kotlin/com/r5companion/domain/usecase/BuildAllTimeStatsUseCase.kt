@@ -13,6 +13,7 @@ data class YearPeriodStats(
     override val distanceKm: Double = 0.0,
     override val durationSec: Long = 0L,
     override val energyConsumedKwh: Double = 0.0,
+    override val regeneratedKwh: Double = 0.0,
     override val consumptionKwh100Km: Double? = null,
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
@@ -52,6 +53,7 @@ class BuildAllTimeStatsUseCase @Inject constructor() {
                 distanceKm = distanceKm,
                 durationSec = yearTrips.sumOf { it.metrics.durationSec },
                 energyConsumedKwh = energyKwh,
+                regeneratedKwh = yearTrips.sumOf { it.metrics.regeneratedKwh },
                 consumptionKwh100Km = if (distanceKm > 0.0) {
                     energyKwh / distanceKm * 100.0
                 } else {

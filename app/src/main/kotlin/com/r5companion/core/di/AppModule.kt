@@ -10,6 +10,7 @@ import com.r5companion.data.local.dao.TripDao
 import com.r5companion.data.local.dao.TripPointDao
 import com.r5companion.data.local.db.AppDatabase
 import com.r5companion.data.local.db.MIGRATION_1_2
+import com.r5companion.data.local.db.MIGRATION_2_3
 import com.r5companion.data.repository.ChargeRepositoryImpl
 import com.r5companion.data.repository.ChargingPlaceRepositoryImpl
 import com.r5companion.data.repository.RenaultCredentialsRepositoryImpl
@@ -117,7 +118,7 @@ abstract class AppModule {
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         @Provides

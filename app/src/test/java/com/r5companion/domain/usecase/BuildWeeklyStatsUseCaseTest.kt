@@ -23,6 +23,7 @@ class BuildWeeklyStatsUseCaseTest {
         distanceKm: Double,
         energyKwh: Double,
         durationSec: Long,
+        regeneratedKwh: Double = 0.0,
     ) = Trip(
         summary = TripSummary(
             id = id,
@@ -34,6 +35,7 @@ class BuildWeeklyStatsUseCaseTest {
         metrics = TripMetrics(
             distanceKm = distanceKm,
             energyConsumedKwh = energyKwh,
+            regeneratedKwh = regeneratedKwh,
             durationSec = durationSec,
         ),
     )
@@ -51,8 +53,8 @@ class BuildWeeklyStatsUseCaseTest {
     @Test
     fun `buckets trips and charges from monday to sunday`() {
         val trips = listOf(
-            trip("mon-1", Instant.parse("2026-12-21T09:00:00Z"), 20.0, 3.0, 1200L),
-            trip("mon-2", Instant.parse("2026-12-21T17:00:00Z"), 5.0, 1.0, 300L),
+            trip("mon-1", Instant.parse("2026-12-21T09:00:00Z"), 20.0, 3.0, 1200L, 0.4),
+            trip("mon-2", Instant.parse("2026-12-21T17:00:00Z"), 5.0, 1.0, 300L, 0.2),
             trip("tue", Instant.parse("2026-12-22T08:00:00Z"), 30.0, 6.0, 1800L),
             trip("prev-sun", Instant.parse("2026-12-20T09:00:00Z"), 99.0, 15.0, 3600L),
         )
@@ -73,6 +75,7 @@ class BuildWeeklyStatsUseCaseTest {
         assertEquals(25.0, monday.distanceKm, 1e-9)
         assertEquals(1500L, monday.durationSec)
         assertEquals(4.0, monday.energyConsumedKwh, 1e-9)
+        assertEquals(0.6, monday.regeneratedKwh, 1e-9)
         assertEquals(16.0, monday.consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(5.0, monday.chargedKwh, 1e-9)
         assertEquals(1, monday.chargeCount)

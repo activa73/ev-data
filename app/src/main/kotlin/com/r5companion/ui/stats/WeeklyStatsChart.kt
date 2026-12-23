@@ -69,7 +69,7 @@ enum class StatsMetric(
     }
 
     fun negativeValue(bucket: StatsBucket): Double? = when (this) {
-        ENERGY -> bucket.chargedKwh
+        ENERGY -> bucket.regeneratedKwh
         else -> null
     }
 

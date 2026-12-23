@@ -11,15 +11,16 @@ class StatsMetricTest {
     private val bucket = DailyStats(
         date = LocalDate.of(2026, 12, 23),
         energyConsumedKwh = 12.5,
+        regeneratedKwh = 1.8,
         chargedKwh = 3.5,
     )
 
     @Test
     fun `energy metric maps consumption positive and regeneration negative`() {
         assertEquals(12.5, StatsMetric.ENERGY.positiveValue(bucket) ?: 0.0, 1e-9)
-        assertEquals(3.5, StatsMetric.ENERGY.negativeValue(bucket) ?: 0.0, 1e-9)
+        assertEquals(1.8, StatsMetric.ENERGY.negativeValue(bucket) ?: 0.0, 1e-9)
         assertEquals(12.5, StatsMetric.ENERGY.averagePositive(listOf(bucket)), 1e-9)
-        assertEquals(3.5, StatsMetric.ENERGY.averageNegative(listOf(bucket)), 1e-9)
+        assertEquals(1.8, StatsMetric.ENERGY.averageNegative(listOf(bucket)), 1e-9)
     }
 
     @Test

@@ -83,6 +83,7 @@ class StatsViewModel @Inject constructor(
             distanceKm = 0.0,
             durationSec = 0L,
             energyConsumedKwh = 0.0,
+            regeneratedKwh = 0.0,
             consumptionKwh100Km = null,
             chargedKwh = 0.0,
             chargeCount = 0,
