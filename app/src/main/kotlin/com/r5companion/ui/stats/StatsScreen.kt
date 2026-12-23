@@ -130,11 +130,11 @@ fun StatsScreen(
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.ENERGY,
-                        text = "Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh),
+                        text = "Consommation : %.1f kWh".format(summary.energyConsumedKwh),
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.REGENERATED,
-                        text = "Énergie régénérée : %.1f kWh".format(summary.chargedKwh),
+                        text = "Régénération : %.1f kWh".format(summary.chargedKwh),
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.CHARGES,
