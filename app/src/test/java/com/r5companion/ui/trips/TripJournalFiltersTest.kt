@@ -21,6 +21,7 @@ class TripJournalFiltersTest {
         distanceKm: Double,
         durationSec: Long,
         costEur: Double?,
+        energyKwh: Double = 0.0,
     ) = TripItem(
         trip = Trip(
             summary = TripSummary(
@@ -34,6 +35,7 @@ class TripJournalFiltersTest {
             metrics = TripMetrics(
                 distanceKm = distanceKm,
                 durationSec = durationSec,
+                energyConsumedKwh = energyKwh,
                 estimatedCostEur = costEur,
             ),
         ),
@@ -41,10 +43,10 @@ class TripJournalFiltersTest {
         endAddress = "Arrivée",
     )
 
-    private val mondayPerso = item("monday", "2026-12-21T09:00:00Z", "PERSO", 10.0, 1200, 1.5)
-    private val wednesdayPro = item("wednesday", "2026-12-23T08:00:00Z", "PRO", 20.0, 1800, 2.5)
-    private val previousSunday = item("sunday", "2026-12-20T09:00:00Z", "PERSO", 100.0, 3600, 5.0)
-    private val novemberPro = item("november", "2026-11-10T09:00:00Z", "PRO", 50.0, 2400, null)
+    private val mondayPerso = item("monday", "2026-12-21T09:00:00Z", "PERSO", 10.0, 1200, 1.5, 2.0)
+    private val wednesdayPro = item("wednesday", "2026-12-23T08:00:00Z", "PRO", 20.0, 1800, 2.5, 3.0)
+    private val previousSunday = item("sunday", "2026-12-20T09:00:00Z", "PERSO", 100.0, 3600, 5.0, 15.0)
+    private val novemberPro = item("november", "2026-11-10T09:00:00Z", "PRO", 50.0, 2400, null, 10.0)
 
     @Test
     fun `filters trips by calendar week and category`() {
@@ -84,6 +86,16 @@ class TripJournalFiltersTest {
         assertEquals(3, totals.tripCount)
         assertEquals(80.0, totals.distanceKm, 1e-9)
         assertEquals(5400L, totals.durationSec)
+        assertEquals(15.0 / 80.0 * 100.0, totals.consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(4.0, totals.costEur, 1e-9)
+    }
+
+    @Test
+    fun `weighted consumption is null without distance`() {
+        val zeroTrip = item("zero", "2026-12-23T08:00:00Z", "PERSO", 0.0, 0, null, 0.0)
+
+        val totals = tripJournalTotals(listOf(zeroTrip))
+
+        assertEquals(null, totals.consumptionKwh100Km)
     }
 }

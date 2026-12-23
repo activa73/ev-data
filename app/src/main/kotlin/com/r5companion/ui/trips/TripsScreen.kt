@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,12 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.usecase.Period
-import com.r5companion.ui.common.JournalTotalCard
-import com.r5companion.ui.common.JournalTotalMetric
 import com.r5companion.ui.common.filterLabel
 import com.r5companion.ui.common.formatDurationHhMm
 import com.r5companion.ui.common.formatFrenchDateTime
@@ -94,24 +94,7 @@ fun TripsScreen(
                     }
                 }
                 item {
-                    JournalTotalCard(
-                        title = "Total · ${state.totals.tripCount} trajet" +
-                            if (state.totals.tripCount > 1) "s" else "",
-                        metrics = listOf(
-                            JournalTotalMetric(
-                                label = "Distance",
-                                value = "%.1f km".format(state.totals.distanceKm),
-                            ),
-                            JournalTotalMetric(
-                                label = "Durée",
-                                value = formatDurationHhMm(state.totals.durationSec),
-                            ),
-                            JournalTotalMetric(
-                                label = "Coût",
-                                value = "%.2f €".format(state.totals.costEur),
-                            ),
-                        ),
-                    )
+                    TripJournalTotalCard(totals = state.totals)
                 }
                 if (state.items.isEmpty()) {
                     item {
@@ -144,6 +127,74 @@ fun TripsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TripJournalTotalCard(totals: TripJournalTotals) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Total · ${totals.tripCount} trajet" +
+                    if (totals.tripCount > 1) "s" else "",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TripTotalMetric(
+                    kind = MetricKind.DISTANCE,
+                    value = "%.1f km".format(totals.distanceKm),
+                    modifier = Modifier.weight(1f),
+                )
+                TripTotalMetric(
+                    kind = MetricKind.DURATION,
+                    value = formatDurationHhMm(totals.durationSec),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TripTotalMetric(
+                    kind = MetricKind.CONSUMPTION,
+                    value = totals.consumptionKwh100Km
+                        ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                TripTotalMetric(
+                    kind = MetricKind.COST,
+                    value = "%.2f €".format(totals.costEur),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripTotalMetric(
+    kind: MetricKind,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MetricIcon(kind)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

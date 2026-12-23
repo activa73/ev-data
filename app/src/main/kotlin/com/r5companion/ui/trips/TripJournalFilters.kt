@@ -17,6 +17,7 @@ data class TripJournalTotals(
     val tripCount: Int = 0,
     val distanceKm: Double = 0.0,
     val durationSec: Long = 0L,
+    val consumptionKwh100Km: Double? = null,
     val costEur: Double = 0.0,
 )
 
@@ -36,9 +37,14 @@ fun filterTripItems(
     }
 }
 
-fun tripJournalTotals(items: List<TripItem>): TripJournalTotals = TripJournalTotals(
-    tripCount = items.size,
-    distanceKm = items.sumOf { it.trip.metrics.distanceKm },
-    durationSec = items.sumOf { it.trip.metrics.durationSec },
-    costEur = items.sumOf { it.trip.metrics.estimatedCostEur ?: 0.0 },
-)
+fun tripJournalTotals(items: List<TripItem>): TripJournalTotals {
+    val distanceKm = items.sumOf { it.trip.metrics.distanceKm }
+    val energyKwh = items.sumOf { it.trip.metrics.energyConsumedKwh }
+    return TripJournalTotals(
+        tripCount = items.size,
+        distanceKm = distanceKm,
+        durationSec = items.sumOf { it.trip.metrics.durationSec },
+        consumptionKwh100Km = if (distanceKm > 0.0) energyKwh / distanceKm * 100.0 else null,
+        costEur = items.sumOf { it.trip.metrics.estimatedCostEur ?: 0.0 },
+    )
+}

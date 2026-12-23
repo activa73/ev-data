@@ -3,6 +3,7 @@ package com.r5companion.ui.trips
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -207,7 +208,7 @@ private fun FlagIcon(checkered: Boolean, color: Color) {
     }
 }
 
-private enum class MetricKind {
+internal enum class MetricKind {
     DISTANCE,
     DURATION,
     CONSUMPTION,
@@ -216,6 +217,7 @@ private enum class MetricKind {
     ELEVATION,
     BATTERY,
     CATEGORY,
+    COST,
 }
 
 @Composable
@@ -245,7 +247,7 @@ private fun MetricItem(
 }
 
 @Composable
-private fun MetricIcon(kind: MetricKind) {
+internal fun MetricIcon(kind: MetricKind) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     val description = when (kind) {
         MetricKind.DISTANCE -> "Distance"
@@ -256,6 +258,22 @@ private fun MetricIcon(kind: MetricKind) {
         MetricKind.ELEVATION -> "Dénivelé"
         MetricKind.BATTERY -> "Batterie"
         MetricKind.CATEGORY -> "Catégorie"
+        MetricKind.COST -> "Coût"
+    }
+    if (kind == MetricKind.COST) {
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "€",
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+            )
+        }
+        return
     }
     Canvas(
         modifier = Modifier
@@ -393,6 +411,7 @@ private fun MetricIcon(kind: MetricKind) {
                 )
                 drawCircle(color = color, radius = 1.1.dp.toPx(), center = Offset(6.5.dp.toPx(), 8.dp.toPx()))
             }
+            MetricKind.COST -> Unit
         }
     }
 }
