@@ -216,18 +216,22 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             )
 
             val pct = telemetry?.batteryPct
-            DashboardMetricLine(
-                kind = DashboardIconKind.BATTERY,
-                text = "Batterie : ${pct?.let { "$it %" } ?: "—"}",
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                DashboardMetricLine(
+                    kind = DashboardIconKind.BATTERY,
+                    text = pct?.let { "$it %" } ?: "—",
+                )
+                DashboardMetricLine(
+                    kind = DashboardIconKind.RANGE,
+                    text = telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—",
+                )
+            }
             LinearProgressIndicator(
                 progress = { (pct ?: 0) / 100f },
                 modifier = Modifier.fillMaxWidth(),
-            )
-
-            DashboardMetricLine(
-                kind = DashboardIconKind.RANGE,
-                text = "Autonomie : ${telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—"}",
             )
             DashboardMetricLine(
                 kind = DashboardIconKind.ODOMETER,
