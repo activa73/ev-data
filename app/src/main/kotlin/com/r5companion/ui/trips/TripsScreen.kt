@@ -5,6 +5,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,16 +32,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.r5companion.domain.usecase.Period
+import com.r5companion.ui.common.JournalTotalCard
+import com.r5companion.ui.common.JournalTotalMetric
+import com.r5companion.ui.common.filterLabel
+import com.r5companion.ui.common.formatDurationHhMm
 import com.r5companion.ui.common.formatFrenchDateTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TripsScreen(
     onBack: () -> Unit,
     onTripClick: (String) -> Unit,
     viewModel: TripsViewModel = hiltViewModel(),
 ) {
-    val trips by viewModel.tripItems.collectAsStateWithLifecycle()
+    val state by viewModel.journalState.collectAsStateWithLifecycle()
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -49,7 +57,7 @@ fun TripsScreen(
             )
         },
     ) { padding ->
-        if (trips.isEmpty()) {
+        if (!state.hasAnyTrips) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
                 contentAlignment = Alignment.Center,
@@ -61,23 +69,78 @@ fun TripsScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(trips, key = { it.trip.summary.id }) { item ->
-                    TripRow(
-                        item = item,
-                        showDelete = deleteCandidateId == item.trip.summary.id,
-                        onClick = {
-                            if (deleteCandidateId != null) {
-                                deleteCandidateId = null
-                            } else {
-                                onTripClick(item.trip.summary.id)
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Période", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Period.entries.forEach { period ->
+                                FilterChip(
+                                    selected = state.period == period,
+                                    onClick = { viewModel.selectPeriod(period) },
+                                    label = { Text(period.filterLabel()) },
+                                )
                             }
-                        },
-                        onLongClick = { deleteCandidateId = item.trip.summary.id },
-                        onDeleteClick = {
-                            deleteCandidateId = null
-                            viewModel.deleteTrip(item.trip.summary.id)
-                        },
+                        }
+                        Text("Catégorie", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TripCategoryFilter.entries.forEach { category ->
+                                FilterChip(
+                                    selected = state.category == category,
+                                    onClick = { viewModel.selectCategory(category) },
+                                    label = { Text(category.label) },
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    JournalTotalCard(
+                        title = "Total · ${state.totals.tripCount} trajet" +
+                            if (state.totals.tripCount > 1) "s" else "",
+                        metrics = listOf(
+                            JournalTotalMetric(
+                                label = "Distance",
+                                value = "%.1f km".format(state.totals.distanceKm),
+                            ),
+                            JournalTotalMetric(
+                                label = "Durée",
+                                value = formatDurationHhMm(state.totals.durationSec),
+                            ),
+                            JournalTotalMetric(
+                                label = "Coût",
+                                value = "%.2f €".format(state.totals.costEur),
+                            ),
+                        ),
                     )
+                }
+                if (state.items.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Aucun trajet pour ces filtres.")
+                        }
+                    }
+                } else {
+                    items(state.items, key = { it.trip.summary.id }) { item ->
+                        TripRow(
+                            item = item,
+                            showDelete = deleteCandidateId == item.trip.summary.id,
+                            onClick = {
+                                if (deleteCandidateId != null) {
+                                    deleteCandidateId = null
+                                } else {
+                                    onTripClick(item.trip.summary.id)
+                                }
+                            },
+                            onLongClick = { deleteCandidateId = item.trip.summary.id },
+                            onDeleteClick = {
+                                deleteCandidateId = null
+                                viewModel.deleteTrip(item.trip.summary.id)
+                            },
+                        )
+                    }
                 }
             }
         }

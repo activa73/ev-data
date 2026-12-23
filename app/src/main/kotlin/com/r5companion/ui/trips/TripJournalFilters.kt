@@ -1,0 +1,44 @@
+package com.r5companion.ui.trips
+
+import com.r5companion.domain.usecase.Period
+import com.r5companion.ui.common.isWithin
+import com.r5companion.ui.common.periodBounds
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import java.time.ZoneId
+
+enum class TripCategoryFilter(val label: String) {
+    TOUS("Tous"),
+    PERSO("PERSO"),
+    PRO("PRO"),
+}
+
+data class TripJournalTotals(
+    val tripCount: Int = 0,
+    val distanceKm: Double = 0.0,
+    val durationSec: Long = 0L,
+    val costEur: Double = 0.0,
+)
+
+fun filterTripItems(
+    items: List<TripItem>,
+    period: Period,
+    category: TripCategoryFilter,
+    now: Instant = Clock.System.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<TripItem> {
+    val bounds = periodBounds(period, now, zone)
+    return items.filter { item ->
+        val summary = item.trip.summary
+        summary.startTime.isWithin(bounds) &&
+            (category == TripCategoryFilter.TOUS ||
+                summary.category.equals(category.name, ignoreCase = true))
+    }
+}
+
+fun tripJournalTotals(items: List<TripItem>): TripJournalTotals = TripJournalTotals(
+    tripCount = items.size,
+    distanceKm = items.sumOf { it.trip.metrics.distanceKm },
+    durationSec = items.sumOf { it.trip.metrics.durationSec },
+    costEur = items.sumOf { it.trip.metrics.estimatedCostEur ?: 0.0 },
+)

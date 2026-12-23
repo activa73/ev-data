@@ -6,6 +6,7 @@ import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.repository.TripRepository
+import com.r5companion.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +21,14 @@ data class TripItem(
     val trip: Trip,
     val startAddress: String,
     val endAddress: String,
+)
+
+data class TripJournalUiState(
+    val items: List<TripItem> = emptyList(),
+    val totals: TripJournalTotals = TripJournalTotals(),
+    val period: Period = Period.TOUT,
+    val category: TripCategoryFilter = TripCategoryFilter.TOUS,
+    val hasAnyTrips: Boolean = false,
 )
 
 @HiltViewModel
@@ -38,7 +47,10 @@ class TripsViewModel @Inject constructor(
     private val _addresses = MutableStateFlow<Map<String, TripAddresses>>(emptyMap())
     private val requestedAddresses = mutableSetOf<String>()
 
-    val tripItems: StateFlow<List<TripItem>> = combine(trips, _addresses) { trips, addresses ->
+    private val _period = MutableStateFlow(Period.TOUT)
+    private val _category = MutableStateFlow(TripCategoryFilter.TOUS)
+
+    private val tripItems: StateFlow<List<TripItem>> = combine(trips, _addresses) { trips, addresses ->
         trips.map { trip ->
             val resolved = addresses[trip.summary.id] ?: tripAddressResolver.fallback(trip)
             TripItem(
@@ -51,6 +63,25 @@ class TripsViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
+    )
+
+    val journalState: StateFlow<TripJournalUiState> = combine(
+        tripItems,
+        _period,
+        _category,
+    ) { items, period, category ->
+        val filtered = filterTripItems(items, period, category)
+        TripJournalUiState(
+            items = filtered,
+            totals = tripJournalTotals(filtered),
+            period = period,
+            category = category,
+            hasAnyTrips = items.isNotEmpty(),
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TripJournalUiState(),
     )
 
     init {
@@ -74,6 +105,14 @@ class TripsViewModel @Inject constructor(
         _addresses.update { map ->
             map + (trip.summary.id to addresses)
         }
+    }
+
+    fun selectPeriod(period: Period) {
+        _period.value = period
+    }
+
+    fun selectCategory(category: TripCategoryFilter) {
+        _category.value = category
     }
 
     fun deleteTrip(id: String) {

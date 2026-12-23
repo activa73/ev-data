@@ -8,6 +8,7 @@ import com.r5companion.domain.model.Charge
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,18 @@ data class ChargeItem(
     val charge: Charge,
     val address: String,
     val isSimulation: Boolean,
+)
+
+data class ChargesJournalUiState(
+    val charges: List<ChargeItem> = emptyList(),
+    val simulations: List<ChargeItem> = emptyList(),
+    val totals: ChargeJournalTotals = ChargeJournalTotals(),
+    val period: Period = Period.TOUT,
+    val location: ChargeLocationFilter = ChargeLocationFilter.Tous,
+    val locationOptions: List<ChargeLocationOption> = listOf(
+        ChargeLocationOption(ChargeLocationFilter.Tous, "Tous"),
+    ),
+    val hasAnyCharges: Boolean = false,
 )
 
 @HiltViewModel
@@ -62,7 +75,10 @@ class ChargesViewModel @Inject constructor(
     private val _addresses = MutableStateFlow<Map<String, String>>(emptyMap())
     private val requestedAddresses = mutableSetOf<String>()
 
-    val realChargeItems: StateFlow<List<ChargeItem>> = combine(charges, _addresses) { list, addresses ->
+    private val _period = MutableStateFlow(Period.TOUT)
+    private val _location = MutableStateFlow<ChargeLocationFilter>(ChargeLocationFilter.Tous)
+
+    private val realChargeItems: StateFlow<List<ChargeItem>> = combine(charges, _addresses) { list, addresses ->
         list.map { charge ->
             ChargeItem(
                 charge = charge,
@@ -76,7 +92,7 @@ class ChargesViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
-    val simulationItems: StateFlow<List<ChargeItem>> = combine(simulations, _addresses) { list, addresses ->
+    private val simulationItems: StateFlow<List<ChargeItem>> = combine(simulations, _addresses) { list, addresses ->
         list.map { charge ->
             ChargeItem(
                 charge = charge,
@@ -94,6 +110,29 @@ class ChargesViewModel @Inject constructor(
                 isSimulation = true,
             )
         },
+    )
+
+    val journalState: StateFlow<ChargesJournalUiState> = combine(
+        realChargeItems,
+        simulationItems,
+        _period,
+        _location,
+    ) { real, simulations, period, location ->
+        val filteredReal = filterChargeItems(real, period, location)
+        val filteredSimulations = filterChargeItems(simulations, period, location)
+        ChargesJournalUiState(
+            charges = filteredReal,
+            simulations = filteredSimulations,
+            totals = chargeJournalTotals(filteredReal),
+            period = period,
+            location = location,
+            locationOptions = chargeLocationOptions(real + simulations),
+            hasAnyCharges = real.isNotEmpty(),
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ChargesJournalUiState(),
     )
 
     init {
@@ -171,6 +210,14 @@ class ChargesViewModel @Inject constructor(
         simulationCategories.update { current ->
             matchingIds.fold(current) { map, chargeId -> map + (chargeId to value) }
         }
+    }
+
+    fun selectPeriod(period: Period) {
+        _period.value = period
+    }
+
+    fun selectLocation(location: ChargeLocationFilter) {
+        _location.value = location
     }
 
     fun deleteCharge(id: String) {

@@ -1,0 +1,89 @@
+package com.r5companion.ui.trips
+
+import com.r5companion.domain.model.Trip
+import com.r5companion.domain.model.TripMetrics
+import com.r5companion.domain.model.TripSummary
+import com.r5companion.domain.usecase.Period
+import kotlinx.datetime.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.ZoneId
+
+class TripJournalFiltersTest {
+
+    private val zone = ZoneId.of("UTC")
+    private val now = Instant.parse("2026-12-23T11:00:00Z")
+
+    private fun item(
+        id: String,
+        start: String,
+        category: String,
+        distanceKm: Double,
+        durationSec: Long,
+        costEur: Double?,
+    ) = TripItem(
+        trip = Trip(
+            summary = TripSummary(
+                id = id,
+                vehicleProfileId = "profile",
+                vehicleProfileName = "R5",
+                batteryCapacityKwh = 52.0,
+                startTime = Instant.parse(start),
+                category = category,
+            ),
+            metrics = TripMetrics(
+                distanceKm = distanceKm,
+                durationSec = durationSec,
+                estimatedCostEur = costEur,
+            ),
+        ),
+        startAddress = "Départ",
+        endAddress = "Arrivée",
+    )
+
+    private val mondayPerso = item("monday", "2026-12-21T09:00:00Z", "PERSO", 10.0, 1200, 1.5)
+    private val wednesdayPro = item("wednesday", "2026-12-23T08:00:00Z", "PRO", 20.0, 1800, 2.5)
+    private val previousSunday = item("sunday", "2026-12-20T09:00:00Z", "PERSO", 100.0, 3600, 5.0)
+    private val novemberPro = item("november", "2026-11-10T09:00:00Z", "PRO", 50.0, 2400, null)
+
+    @Test
+    fun `filters trips by calendar week and category`() {
+        val items = listOf(mondayPerso, wednesdayPro, previousSunday, novemberPro)
+
+        assertEquals(
+            listOf("monday"),
+            filterTripItems(items, Period.SEMAINE, TripCategoryFilter.PERSO, now, zone)
+                .map { it.trip.summary.id },
+        )
+        assertEquals(
+            listOf("wednesday"),
+            filterTripItems(items, Period.SEMAINE, TripCategoryFilter.PRO, now, zone)
+                .map { it.trip.summary.id },
+        )
+    }
+
+    @Test
+    fun `month filter keeps current month and total keeps everything`() {
+        val items = listOf(mondayPerso, wednesdayPro, previousSunday, novemberPro)
+
+        assertEquals(
+            listOf("monday", "wednesday", "sunday"),
+            filterTripItems(items, Period.MOIS, TripCategoryFilter.TOUS, now, zone)
+                .map { it.trip.summary.id },
+        )
+        assertEquals(
+            4,
+            filterTripItems(items, Period.TOUT, TripCategoryFilter.TOUS, now, zone).size,
+        )
+    }
+
+    @Test
+    fun `totals sum distance duration and cost`() {
+        val totals = tripJournalTotals(listOf(mondayPerso, wednesdayPro, novemberPro))
+
+        assertEquals(3, totals.tripCount)
+        assertEquals(80.0, totals.distanceKm, 1e-9)
+        assertEquals(5400L, totals.durationSec)
+        assertEquals(4.0, totals.costEur, 1e-9)
+    }
+}
