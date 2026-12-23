@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
@@ -41,7 +42,7 @@ class ChargeDetectionWorker(
                     chargingPlaceRepository.findOrCreate(
                         latitude = latitude,
                         longitude = longitude,
-                        defaultType = settings.defaultChargeLocation,
+                        defaultType = ChargeLocation.EXTERIEUR,
                     )
                 } else {
                     null
@@ -53,7 +54,7 @@ class ChargeDetectionWorker(
                         vehicleProfileName = specs.name,
                         batteryCapacityKwh = specs.batteryCapacityKwh,
                         startTime = telemetry.timestamp,
-                        locationType = place?.locationType ?: settings.defaultChargeLocation,
+                        locationType = place?.locationType ?: ChargeLocation.EXTERIEUR,
                         locationName = place?.name,
                         latitude = latitude,
                         longitude = longitude,

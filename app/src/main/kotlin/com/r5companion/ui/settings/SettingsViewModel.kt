@@ -8,12 +8,9 @@ import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import com.r5companion.domain.model.ChargeLocation
-import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
-import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,7 +34,6 @@ data class BluetoothScanUiState(
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val bluetoothMacScanner: BluetoothMacScanner,
-    private val chargingPlaceRepository: ChargingPlaceRepository,
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     @ApplicationContext private val appContext: Context,
@@ -56,13 +52,6 @@ class SettingsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
-        )
-
-    val chargingPlaces: StateFlow<List<ChargingPlace>> = chargingPlaceRepository.observePlaces()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = emptyList(),
         )
 
     fun selectSource(source: TelemetrySource) {
@@ -160,18 +149,6 @@ class SettingsViewModel @Inject constructor(
 
     fun saveBluetoothMac(mac: String) {
         viewModelScope.launch { settingsRepository.setBluetoothMacAddress(mac) }
-    }
-
-    fun selectChargeLocation(location: ChargeLocation) {
-        viewModelScope.launch { settingsRepository.setChargeLocation(location) }
-    }
-
-    fun renameChargingPlace(id: String, name: String) {
-        viewModelScope.launch { chargingPlaceRepository.rename(id, name) }
-    }
-
-    fun updateChargingPlaceType(id: String, location: ChargeLocation) {
-        viewModelScope.launch { chargingPlaceRepository.updateType(id, location) }
     }
 
     fun scanBluetoothDevices() {

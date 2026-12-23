@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -32,9 +31,6 @@ class SettingsDataStore(private val context: Context) {
                 TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.MOCK.name)
             }.getOrDefault(TelemetrySource.MOCK),
             bluetoothMacAddress = prefs[BLUETOOTH_MAC],
-            defaultChargeLocation = runCatching {
-                ChargeLocation.valueOf(prefs[CHARGE_LOCATION] ?: ChargeLocation.EXTERIEUR.name)
-            }.getOrDefault(ChargeLocation.EXTERIEUR),
         )
     }
 
@@ -56,15 +52,10 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
-    suspend fun setChargeLocation(location: ChargeLocation) {
-        context.r5SettingsDataStore.edit { prefs -> prefs[CHARGE_LOCATION] = location.name }
-    }
-
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
         val TELEMETRY_SOURCE = stringPreferencesKey("telemetry_source")
         val BLUETOOTH_MAC = stringPreferencesKey("bluetooth_mac")
-        val CHARGE_LOCATION = stringPreferencesKey("charge_location")
     }
 }

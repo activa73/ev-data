@@ -7,17 +7,12 @@ import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.ChargingPlace
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.util.Geo
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
 
 class ChargingPlaceRepositoryImpl @Inject constructor(
     private val dao: ChargingPlaceDao,
 ) : ChargingPlaceRepository {
-
-    override fun observePlaces(): Flow<List<ChargingPlace>> =
-        dao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun findOrCreate(
         latitude: Double,
@@ -48,10 +43,6 @@ class ChargingPlaceRepositoryImpl @Inject constructor(
 
     override suspend fun rename(id: String, name: String?) {
         dao.rename(id, name?.trim()?.takeIf { it.isNotBlank() })
-    }
-
-    override suspend fun updateType(id: String, locationType: ChargeLocation) {
-        dao.updateType(id, locationType)
     }
 
 }

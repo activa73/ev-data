@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -42,7 +40,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.BuildConfig
 import com.r5companion.data.bluetooth.isLikelyVehicleName
-import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleVariants
 
@@ -53,7 +50,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val places by viewModel.chargingPlaces.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
@@ -294,7 +290,7 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Véhicule & lieux", style = MaterialTheme.typography.titleMedium)
+                    Text("Véhicule & Bluetooth", style = MaterialTheme.typography.titleMedium)
 
                     var mac by remember(settings?.bluetoothMacAddress) {
                         mutableStateOf(settings?.bluetoothMacAddress.orEmpty())
@@ -372,73 +368,6 @@ fun SettingsScreen(
                             }
                         }
                     }
-
-                    Text("Lieu de recharge par défaut", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChargeLocation.entries.forEach { location ->
-                            FilterChip(
-                                selected = settings?.defaultChargeLocation == location,
-                                onClick = { viewModel.selectChargeLocation(location) },
-                                label = { Text(chargeLocationLabel(location)) },
-                            )
-                        }
-                    }
-
-                    Text("Lieux de recharge enregistrés", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Coordonnées GPS capturées automatiquement au début de chaque recharge.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (places.isEmpty()) {
-                        Text(
-                            "Aucun lieu enregistré pour l'instant. Il sera créé dès qu'une recharge sera détectée.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    places.forEach { place ->
-                        var placeName by remember(place.id, place.name) {
-                            mutableStateOf(place.name.orEmpty())
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                "GPS : %.5f, %.5f".format(place.latitude, place.longitude),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                OutlinedTextField(
-                                    value = placeName,
-                                    onValueChange = { placeName = it },
-                                    label = { Text("Nom du lieu (optionnel)") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        viewModel.renameChargingPlace(place.id, placeName)
-                                    },
-                                ) {
-                                    Text("Nommer")
-                                }
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ChargeLocation.entries.forEach { location ->
-                                    FilterChip(
-                                        selected = place.locationType == location,
-                                        onClick = {
-                                            viewModel.updateChargingPlaceType(place.id, location)
-                                        },
-                                        label = { Text(chargeLocationLabel(location)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
@@ -455,10 +384,4 @@ private fun sourceLabel(source: TelemetrySource) = when (source) {
     TelemetrySource.MOCK -> "Mock (simulation locale)"
     TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
     TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
-}
-
-private fun chargeLocationLabel(location: ChargeLocation) = when (location) {
-    ChargeLocation.DOMICILE -> "Domicile"
-    ChargeLocation.TRAVAIL -> "Travail"
-    ChargeLocation.EXTERIEUR -> "Extérieur"
 }
