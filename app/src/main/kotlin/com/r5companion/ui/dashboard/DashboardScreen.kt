@@ -3,9 +3,13 @@ package com.r5companion.ui.dashboard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +31,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -52,6 +57,8 @@ import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.service.TripRecordingService
+import com.r5companion.ui.theme.R5Green
+import com.r5companion.ui.theme.R5Red
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -167,42 +174,64 @@ fun DashboardScreen(
             Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text("Réglages")
             }
-            Button(
-                onClick = {
-                    if (ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        startRecordingNow()
-                    } else {
-                        permissionsLauncher.launch(
-                            arrayOf(
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = {
+                        if (ContextCompat.checkSelfPermission(
+                                context,
                                 Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ),
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Démarrer un trajet (test)")
-            }
-            Button(
-                onClick = {
-                    val intent = Intent(context, TripRecordingService::class.java).apply {
-                        action = TripRecordingService.ACTION_STOP
-                    }
-                    val stopped = runCatching { context.startService(intent) }.isSuccess
-                    Toast.makeText(
-                        context,
-                        if (stopped) "Arrêt de l'enregistrement demandé" else "Aucun enregistrement en cours",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Arrêter l'enregistrement")
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            startRecordingNow()
+                        } else {
+                            permissionsLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ),
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = R5Green,
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "Démarrer un trajet (test)",
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Button(
+                    onClick = {
+                        val intent = Intent(context, TripRecordingService::class.java).apply {
+                            action = TripRecordingService.ACTION_STOP
+                        }
+                        val stopped = runCatching { context.startService(intent) }.isSuccess
+                        Toast.makeText(
+                            context,
+                            if (stopped) "Arrêt de l'enregistrement demandé" else "Aucun enregistrement en cours",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = R5Red,
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = "Arrêter l'enregistrement",
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
