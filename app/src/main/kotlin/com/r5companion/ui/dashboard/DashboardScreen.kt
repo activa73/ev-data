@@ -386,8 +386,7 @@ private fun DashboardMetricIcon(kind: DashboardIconKind) {
 private fun statusLabel(telemetry: TelemetrySnapshot?): String {
     if (telemetry == null) return "—"
     return when (telemetry.chargingStatus) {
-        ChargingStatus.CHARGING ->
-            "En charge${telemetry.chargingPowerKw?.let { " · %.0f kW".format(it) } ?: ""}"
+        ChargingStatus.CHARGING -> "En charge"
         ChargingStatus.COMPLETE -> "Charge terminée"
         ChargingStatus.IDLE -> "Stationnée"
         ChargingStatus.UNKNOWN -> "Statut inconnu"
