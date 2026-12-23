@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,16 +19,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,7 +61,6 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
-    val tariffMessage by viewModel.tariffMessage.collectAsStateWithLifecycle()
 
     var renaultEmail by remember(renaultCredentials.email) { mutableStateOf(renaultCredentials.email) }
     var renaultPassword by remember(renaultCredentials.password) { mutableStateOf(renaultCredentials.password) }
@@ -88,7 +88,6 @@ fun SettingsScreen(
 
             ElectricityTariffCard(
                 settings = settings,
-                message = tariffMessage,
                 onSave = viewModel::saveElectricityTariff,
             )
 
@@ -166,7 +165,6 @@ fun SettingsScreen(
 @Composable
 private fun ElectricityTariffCard(
     settings: UserSettings?,
-    message: String?,
     onSave: (ElectricityTariffType, Double, Double, Double, List<HcTimeRange>) -> Unit,
 ) {
     var type by remember(settings?.tariffType) {
@@ -199,26 +197,97 @@ private fun ElectricityTariffCard(
     }
     var error by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(
+        settings,
+        type,
+        standardRate,
+        hcRate,
+        hpRate,
+        hc1Start,
+        hc1End,
+        secondRangeEnabled,
+        hc2Start,
+        hc2End,
+    ) {
+        if (settings == null) return@LaunchedEffect
+        val parsedStandard = parseTariffRate(standardRate)
+        val parsedHc = parseTariffRate(hcRate)
+        val parsedHp = parseTariffRate(hpRate)
+        val ranges = mutableListOf<HcTimeRange>()
+        var validationError: String? = null
+
+        if (type == ElectricityTariffType.STANDARD) {
+            if (parsedStandard == null) {
+                validationError = "Tarif invalide."
+            }
+        } else {
+            if (parsedHc == null || parsedHp == null) {
+                validationError = "Tarifs invalides."
+            } else {
+                val start1 = HcTimeRange.parseTime(hc1Start)
+                val end1 = HcTimeRange.parseTime(hc1End)
+                when {
+                    start1 == null || end1 == null ->
+                        validationError = "Plage HC 1 invalide (format HH:mm)."
+                    start1 == end1 ->
+                        validationError = "Début et fin de la plage HC 1 identiques."
+                    else -> ranges.add(HcTimeRange(start1, end1))
+                }
+                if (validationError == null && secondRangeEnabled) {
+                    val start2 = HcTimeRange.parseTime(hc2Start)
+                    val end2 = HcTimeRange.parseTime(hc2End)
+                    when {
+                        start2 == null || end2 == null ->
+                            validationError = "Plage HC 2 invalide (format HH:mm)."
+                        start2 == end2 ->
+                            validationError = "Début et fin de la plage HC 2 identiques."
+                        else -> ranges.add(HcTimeRange(start2, end2))
+                    }
+                }
+            }
+        }
+
+        error = validationError
+        if (validationError != null) return@LaunchedEffect
+
+        val rangesToSave = if (type == ElectricityTariffType.HP_HC) {
+            ranges
+        } else {
+            settings.hcRanges
+        }
+        val standardValue = parsedStandard ?: settings.tariffStandardEurPerKwh
+        val hcValue = parsedHc ?: settings.tariffHcEurPerKwh
+        val hpValue = parsedHp ?: settings.tariffHpEurPerKwh
+        if (settings.tariffType != type ||
+            settings.tariffStandardEurPerKwh != standardValue ||
+            settings.tariffHcEurPerKwh != hcValue ||
+            settings.tariffHpEurPerKwh != hpValue ||
+            settings.hcRanges != rangesToSave
+        ) {
+            onSave(type, standardValue, hcValue, hpValue, rangesToSave)
+        }
+    }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Tarifs électricité", style = MaterialTheme.typography.titleMedium)
-            ElectricityTariffType.entries.forEach { candidate ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { type = candidate }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = type == candidate,
-                        onClick = { type = candidate },
-                    )
-                    Text(candidate.label)
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = type == ElectricityTariffType.STANDARD,
+                    onClick = { type = ElectricityTariffType.STANDARD },
+                    label = { Text("Standard") },
+                )
+                FilterChip(
+                    selected = type == ElectricityTariffType.HP_HC,
+                    onClick = { type = ElectricityTariffType.HP_HC },
+                    label = { Text("HP / HC") },
+                )
             }
             if (type == ElectricityTariffType.STANDARD) {
                 OutlinedTextField(
@@ -230,31 +299,41 @@ private fun ElectricityTariffCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                OutlinedTextField(
-                    value = hcRate,
-                    onValueChange = { hcRate = it },
-                    label = { Text("Heures creuses (€/kWh)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = hpRate,
-                    onValueChange = { hpRate = it },
-                    label = { Text("Heures pleines (€/kWh)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Plages heures creuses", style = MaterialTheme.typography.titleSmall)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(
+                        value = hcRate,
+                        onValueChange = { hcRate = it },
+                        label = { Text("HC (€/kWh)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = hpRate,
+                        onValueChange = { hpRate = it },
+                        label = { Text("HP (€/kWh)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "HC 1",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.width(32.dp),
+                    )
+                    OutlinedTextField(
                         value = hc1Start,
                         onValueChange = { hc1Start = it },
-                        label = { Text("HC 1 début") },
+                        label = { Text("Début") },
                         placeholder = { Text("22:00") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -262,33 +341,32 @@ private fun ElectricityTariffCard(
                     OutlinedTextField(
                         value = hc1End,
                         onValueChange = { hc1End = it },
-                        label = { Text("HC 1 fin") },
+                        label = { Text("Fin") },
                         placeholder = { Text("06:00") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { secondRangeEnabled = !secondRangeEnabled },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = secondRangeEnabled,
-                        onCheckedChange = { secondRangeEnabled = it },
-                    )
-                    Text("Ajouter une 2e plage HC")
-                }
+                FilterChip(
+                    selected = secondRangeEnabled,
+                    onClick = { secondRangeEnabled = !secondRangeEnabled },
+                    label = { Text("Ajouter une 2e plage HC") },
+                )
                 if (secondRangeEnabled) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            "HC 2",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.width(32.dp),
+                        )
                         OutlinedTextField(
                             value = hc2Start,
                             onValueChange = { hc2Start = it },
-                            label = { Text("HC 2 début") },
+                            label = { Text("Début") },
                             placeholder = { Text("12:00") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
@@ -296,79 +374,13 @@ private fun ElectricityTariffCard(
                         OutlinedTextField(
                             value = hc2End,
                             onValueChange = { hc2End = it },
-                            label = { Text("HC 2 fin") },
+                            label = { Text("Fin") },
                             placeholder = { Text("14:00") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
-                Text(
-                    "Format HH:mm. Une plage peut passer minuit (ex. 22:00 → 06:00).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(
-                onClick = {
-                    val parsedStandard = parseTariffRate(standardRate)
-                    val parsedHc = parseTariffRate(hcRate)
-                    val parsedHp = parseTariffRate(hpRate)
-                    val ranges = mutableListOf<HcTimeRange>()
-                    var validationError: String? = null
-
-                    if (type == ElectricityTariffType.STANDARD) {
-                        if (parsedStandard == null) {
-                            validationError = "Tarif invalide."
-                        }
-                    } else {
-                        if (parsedHc == null || parsedHp == null) {
-                            validationError = "Tarifs invalides."
-                        } else {
-                            val start1 = HcTimeRange.parseTime(hc1Start)
-                            val end1 = HcTimeRange.parseTime(hc1End)
-                            when {
-                                start1 == null || end1 == null ->
-                                    validationError = "Plage HC 1 invalide (format HH:mm)."
-                                start1 == end1 ->
-                                    validationError = "Début et fin de la plage HC 1 identiques."
-                                else -> ranges.add(HcTimeRange(start1, end1))
-                            }
-                            if (validationError == null && secondRangeEnabled) {
-                                val start2 = HcTimeRange.parseTime(hc2Start)
-                                val end2 = HcTimeRange.parseTime(hc2End)
-                                when {
-                                    start2 == null || end2 == null ->
-                                        validationError = "Plage HC 2 invalide (format HH:mm)."
-                                    start2 == end2 ->
-                                        validationError = "Début et fin de la plage HC 2 identiques."
-                                    else -> ranges.add(HcTimeRange(start2, end2))
-                                }
-                            }
-                        }
-                    }
-
-                    if (validationError != null) {
-                        error = validationError
-                    } else {
-                        error = null
-                        val rangesToSave = if (type == ElectricityTariffType.HP_HC) {
-                            ranges
-                        } else {
-                            settings?.hcRanges ?: listOf(HcTimeRange.DEFAULT_NIGHT)
-                        }
-                        onSave(
-                            type,
-                            parsedStandard ?: settings?.tariffStandardEurPerKwh ?: 0.27,
-                            parsedHc ?: settings?.tariffHcEurPerKwh ?: 0.20,
-                            parsedHp ?: settings?.tariffHpEurPerKwh ?: 0.27,
-                            rangesToSave,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Enregistrer les tarifs")
             }
             error?.let { validationError ->
                 Text(
@@ -376,9 +388,6 @@ private fun ElectricityTariffCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
-            }
-            message?.let { tariffMessage ->
-                Text(tariffMessage, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
