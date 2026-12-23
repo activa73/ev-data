@@ -41,15 +41,19 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
-enum class StatsMetric(val label: String, val unit: String?) {
+enum class StatsMetric(
+    val label: String,
+    val unit: String?,
+    val isChargingMetric: Boolean = false,
+) {
     TRIPS("Nb trajets", null),
     DISTANCE("Distance", "km"),
     DURATION("Durée de conduite", "min"),
     AVG_CONSUMPTION("Conso moyenne", "kWh/100 km"),
     ENERGY_CONSUMED("Énergie consommée", "kWh"),
-    ENERGY_CHARGED("Énergie rechargée", "kWh"),
-    RECHARGE("Rechargement", null),
-    COST("Coût", "€");
+    RECHARGE("Nb recharges", null, isChargingMetric = true),
+    ENERGY_CHARGED("kWh rechargé", "kWh", isChargingMetric = true),
+    COST("Coût", "€", isChargingMetric = true);
 
     fun value(bucket: StatsBucket): Double? = when (this) {
         TRIPS -> bucket.tripCount.toDouble()
@@ -67,7 +71,10 @@ enum class StatsMetric(val label: String, val unit: String?) {
         return if (values.isEmpty()) 0.0 else values.average()
     }
 
-    fun axisLabel(): String = unit?.let { "$label ($it)" } ?: label
+    fun axisLabel(): String = unit
+        ?.takeIf { !label.contains(it, ignoreCase = true) }
+        ?.let { "$label ($it)" }
+        ?: label
 
     fun formatValue(value: Double): String = formatForUnit(value)
 
@@ -204,11 +211,27 @@ private fun DailyStatsChart(
                 )
             }
 
+            val (drivingMetrics, chargingMetrics) = StatsMetric.entries.partition {
+                !it.isChargingMetric
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                StatsMetric.entries.forEach { metric ->
+                drivingMetrics.forEach { metric ->
+                    FilterChip(
+                        selected = metric == selectedMetric,
+                        onClick = { selectedMetric = metric },
+                        label = { Text(metric.label) },
+                    )
+                }
+            }
+            HorizontalDivider(color = colors.outlineVariant)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                chargingMetrics.forEach { metric ->
                     FilterChip(
                         selected = metric == selectedMetric,
                         onClick = { selectedMetric = metric },
