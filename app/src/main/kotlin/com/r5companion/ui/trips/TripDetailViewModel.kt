@@ -27,6 +27,8 @@ class TripDetailViewModel @Inject constructor(
     private val tripId: String = savedStateHandle.get<String>("tripId").orEmpty()
     private val _addresses = MutableStateFlow<TripAddresses?>(null)
     private var resolvedTripId: String? = null
+    private var resolvedStartTripId: String? = null
+    private var addressesTripId: String? = null
 
     val trip: StateFlow<Trip?> = tripRepository.observeTrips()
         .map { trips -> trips.firstOrNull { it.summary.id == tripId } }
@@ -71,15 +73,28 @@ class TripDetailViewModel @Inject constructor(
             trip.collect { currentTrip ->
                 if (currentTrip == null) return@collect
                 val id = currentTrip.summary.id
+                if (addressesTripId != id) {
+                    addressesTripId = id
+                    resolvedTripId = null
+                    resolvedStartTripId = null
+                    _addresses.value = null
+                }
                 if (currentTrip.summary.endTime == null) {
-                    if (resolvedTripId == id) {
-                        resolvedTripId = null
-                        _addresses.value = null
+                    if (currentTrip.points.isNotEmpty() && resolvedStartTripId != id) {
+                        resolvedStartTripId = id
+                        launch {
+                            val resolved = tripAddressResolver.resolve(currentTrip)
+                            val latest = trip.value
+                            if (latest?.summary?.id == id && latest.summary.endTime == null) {
+                                _addresses.value = resolved
+                            }
+                        }
                     }
                     return@collect
                 }
                 if (id != resolvedTripId) {
                     resolvedTripId = id
+                    resolvedStartTripId = null
                     launch {
                         val resolved = tripAddressResolver.resolve(currentTrip)
                         if (id == resolvedTripId) {

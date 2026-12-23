@@ -19,7 +19,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -93,11 +92,43 @@ class DashboardViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            lastTripRaw.collectLatest { trip ->
-                lastTripAddresses.value = if (trip == null || trip.summary.endTime == null) {
-                    null
-                } else {
-                    tripAddressResolver.resolve(trip)
+            var addressesTripId: String? = null
+            var resolvedStartId: String? = null
+            var resolvedEndId: String? = null
+            lastTripRaw.collect { trip ->
+                if (trip == null) {
+                    addressesTripId = null
+                    resolvedStartId = null
+                    resolvedEndId = null
+                    lastTripAddresses.value = null
+                    return@collect
+                }
+                val id = trip.summary.id
+                if (addressesTripId != id) {
+                    addressesTripId = id
+                    resolvedStartId = null
+                    resolvedEndId = null
+                    lastTripAddresses.value = null
+                }
+                if (trip.summary.endTime == null) {
+                    if (trip.points.isNotEmpty() && resolvedStartId != id) {
+                        resolvedStartId = id
+                        launch {
+                            val resolved = tripAddressResolver.resolve(trip)
+                            val latest = lastTripRaw.value
+                            if (latest?.summary?.id == id && latest.summary.endTime == null) {
+                                lastTripAddresses.value = resolved
+                            }
+                        }
+                    }
+                } else if (resolvedEndId != id) {
+                    resolvedEndId = id
+                    launch {
+                        val resolved = tripAddressResolver.resolve(trip)
+                        if (lastTripRaw.value?.summary?.id == id) {
+                            lastTripAddresses.value = resolved
+                        }
+                    }
                 }
             }
         }

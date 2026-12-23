@@ -89,11 +89,14 @@ class TripsViewModel @Inject constructor(
             trips.collect { currentTrips ->
                 val currentIds = currentTrips.map { it.summary.id }.toSet()
                 _addresses.update { map -> map.filterKeys { it in currentIds } }
-                requestedAddresses.retainAll(currentIds)
+                requestedAddresses.retainAll { key -> key.substringBefore(':') in currentIds }
                 currentTrips.forEach { trip ->
-                    if (trip.summary.endTime == null) return@forEach
                     val id = trip.summary.id
-                    if (requestedAddresses.add(id)) {
+                    val active = trip.summary.endTime == null
+                    val canResolve = !active || trip.points.isNotEmpty()
+                    if (!canResolve) return@forEach
+                    val key = if (active) "$id:start" else "$id:end"
+                    if (requestedAddresses.add(key)) {
                         launch { resolveAddresses(trip) }
                     }
                 }
