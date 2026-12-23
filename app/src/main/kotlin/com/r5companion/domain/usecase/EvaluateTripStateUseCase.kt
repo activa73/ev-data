@@ -32,6 +32,7 @@ class EvaluateTripStateUseCase @Inject constructor() {
         state: TripDetectionState,
         activeTrip: Boolean,
         idleTimeoutMs: Long,
+        autoRecording: Boolean = true,
     ): TripDetectionEvaluation {
         val nowMs = snapshot.timestamp.toEpochMilliseconds()
         val charging = snapshot.chargingStatus == ChargingStatus.CHARGING
@@ -61,7 +62,8 @@ class EvaluateTripStateUseCase @Inject constructor() {
 
         val decision = when {
             moving && !activeTrip -> TripDetectionDecision.START
-            !moving && activeTrip && stoppedForMs >= idleTimeoutMs -> TripDetectionDecision.STOP
+            !moving && activeTrip && autoRecording && stoppedForMs >= idleTimeoutMs ->
+                TripDetectionDecision.STOP
             else -> TripDetectionDecision.NONE
         }
 

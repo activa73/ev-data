@@ -55,8 +55,11 @@ import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.service.TripRecordingService
+import com.r5companion.ui.common.formatDurationHhMm
+import com.r5companion.ui.common.formatShortDateTime
 import com.r5companion.ui.theme.R5Green
 import com.r5companion.ui.theme.R5Red
 import kotlin.math.roundToInt
@@ -72,6 +75,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val startRecordingNow: () -> Unit = {
         val intent = Intent(context, TripRecordingService::class.java).apply {
@@ -160,7 +164,7 @@ fun DashboardScreen(
             Button(onClick = onOpenVehicleDetails, modifier = Modifier.fillMaxWidth()) {
                 Text("Toutes les infos véhicule")
             }
-            LastTripCard()
+            LastTripCard(lastTrip)
 
             Button(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
                 Text("Journal des trajets")
@@ -423,17 +427,37 @@ private fun statusLabel(telemetry: TelemetrySnapshot?): String {
 }
 
 @Composable
-private fun LastTripCard() {
+private fun LastTripCard(lastTrip: Trip?) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(text = "Dernier trajet", style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = "Aucun trajet enregistré (journal GPS prévu à l'étape 2).",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (lastTrip == null) {
+                Text(
+                    text = "Aucun trajet enregistré.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                val summary = lastTrip.summary
+                val metrics = lastTrip.metrics
+                Text(
+                    text = formatShortDateTime(summary.startTime) +
+                        if (summary.endTime == null) " · en cours" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "%.1f km · %s · %s".format(
+                        metrics.distanceKm,
+                        formatDurationHhMm(metrics.durationSec),
+                        metrics.consumptionKwh100Km
+                            ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }

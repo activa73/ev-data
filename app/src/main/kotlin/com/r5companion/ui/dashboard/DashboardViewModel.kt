@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
+import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,6 +34,7 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     settingsRepository: SettingsRepository,
+    tripRepository: TripRepository,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
 ) : ViewModel() {
@@ -52,6 +56,14 @@ class DashboardViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     private val _refreshFailed = MutableStateFlow(false)
     private val _refreshedTelemetry = MutableStateFlow<TelemetrySnapshot?>(null)
+
+    val lastTrip: StateFlow<Trip?> = tripRepository.observeTrips()
+        .map { trips -> trips.maxByOrNull { it.summary.startTime } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
 
     val uiState: StateFlow<DashboardUiState> = combine(
         telemetryRepository.observeSnapshot(),

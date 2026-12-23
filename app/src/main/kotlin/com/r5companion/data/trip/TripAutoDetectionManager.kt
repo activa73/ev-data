@@ -43,6 +43,7 @@ class TripAutoDetectionManager @Inject constructor(
             state = state,
             activeTrip = activeTrip != null,
             idleTimeoutMs = idleTimeoutMs,
+            autoRecording = detectionStore.isAutoRecordingActive(),
         )
         detectionStore.save(evaluation.state)
 
@@ -79,6 +80,7 @@ class TripAutoDetectionManager @Inject constructor(
         lastStartAttemptMs = now
         val intent = Intent(context, TripRecordingService::class.java).apply {
             action = TripRecordingService.ACTION_START
+            putExtra(TripRecordingService.EXTRA_AUTO_STARTED, true)
         }
         runCatching { ContextCompat.startForegroundService(context, intent) }
             .onFailure { Log.w(TAG, "Démarrage service trajet impossible : ${it.message}") }

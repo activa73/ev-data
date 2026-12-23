@@ -3,6 +3,7 @@ package com.r5companion.data.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -33,6 +34,15 @@ class TripDetectionStore @Inject constructor(
         )
     }
 
+    suspend fun isAutoRecordingActive(): Boolean =
+        dataStore.data.first()[AUTO_RECORDING_ACTIVE] ?: false
+
+    suspend fun setAutoRecordingActive(active: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[AUTO_RECORDING_ACTIVE] = active
+        }
+    }
+
     suspend fun save(state: TripDetectionState) {
         dataStore.edit { prefs ->
             update(prefs, LAST_ODOMETER, state.lastOdometerKm)
@@ -57,5 +67,6 @@ class TripDetectionStore @Inject constructor(
         val LAST_LON = doublePreferencesKey("last_longitude")
         val LAST_TS = longPreferencesKey("last_timestamp_ms")
         val LAST_MOVING_TS = longPreferencesKey("last_moving_timestamp_ms")
+        val AUTO_RECORDING_ACTIVE = booleanPreferencesKey("auto_recording_active")
     }
 }

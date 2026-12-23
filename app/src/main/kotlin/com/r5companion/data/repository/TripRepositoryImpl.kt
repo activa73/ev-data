@@ -11,6 +11,7 @@ import com.r5companion.domain.model.TripPoint
 import com.r5companion.domain.repository.TripRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Instant
 import javax.inject.Inject
 
 class TripRepositoryImpl @Inject constructor(
@@ -67,6 +68,10 @@ class TripRepositoryImpl @Inject constructor(
                 points = pointDao.findByTripId(entity.id).map { it.toDomain() },
             )
         }
+
+    override suspend fun closeOpenTrips(endTime: Instant) {
+        tripDao.closeOpenTrips(endTime)
+    }
 
     override suspend fun markSynced(id: String) {
         tripDao.markSynced(id)

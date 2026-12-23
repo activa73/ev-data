@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.r5companion.data.local.entity.TripEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.Instant
 
 @Dao
 interface TripDao {
@@ -28,6 +29,9 @@ interface TripDao {
 
     @Query("SELECT * FROM trips WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
     suspend fun findActive(): TripEntity?
+
+    @Query("UPDATE trips SET endTime = :endTime WHERE endTime IS NULL")
+    suspend fun closeOpenTrips(endTime: Instant)
 
     @Query("UPDATE trips SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)

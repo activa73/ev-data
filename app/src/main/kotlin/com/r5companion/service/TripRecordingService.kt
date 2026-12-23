@@ -16,6 +16,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.r5companion.MainActivity
+import com.r5companion.data.datastore.TripDetectionStore
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.TripMetrics
 import com.r5companion.domain.model.TripPoint
@@ -30,11 +31,15 @@ import com.r5companion.domain.usecase.MotionSample
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import java.util.UUID
@@ -52,6 +57,7 @@ class TripRecordingService : Service() {
     @Inject lateinit var telemetryRepository: TelemetryRepository
     @Inject lateinit var energyUseCase: ComputeEnergyUseCase
     @Inject lateinit var calibrationUseCase: CalibrateTripEnergyUseCase
+    @Inject lateinit var detectionStore: TripDetectionStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val locationManager: LocationManager by lazy {
@@ -60,11 +66,27 @@ class TripRecordingService : Service() {
 
     private val locationListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            val speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0.0
             val nowMs = System.currentTimeMillis()
+            val previousLat = lastFixLatitude
+            val previousLon = lastFixLongitude
+            val movedMeters = if (previousLat != null && previousLon != null) {
+                distanceMeters(previousLat, previousLon, location.latitude, location.longitude)
+            } else {
+                0.0
+            }
+            val elapsedMs = if (lastFixTimestampMs > 0L) nowMs - lastFixTimestampMs else 0L
+            lastFixLatitude = location.latitude
+            lastFixLongitude = location.longitude
+            lastFixTimestampMs = nowMs
 
-            if (speedKmh < MIN_MOVING_SPEED_KMH) {
-                if (nowMs - lastMoveMs >= idleTimeoutMs) {
+            val assessment = assessTripMovement(
+                hasSpeed = location.hasSpeed(),
+                speedMs = location.speed,
+                movedMeters = movedMeters,
+                elapsedMs = elapsedMs,
+            )
+            if (!assessment.moving) {
+                if (summary != null && nowMs - lastMoveMs >= idleTimeoutMs) {
                     scope.launch { finalizeAndStop() }
                 }
                 return
@@ -73,7 +95,7 @@ class TripRecordingService : Service() {
             lastMoveMs = nowMs
             if (nowMs - lastSampleMs < SAMPLE_INTERVAL_MS) return
             lastSampleMs = nowMs
-            scope.launch { recordPoint(location, speedKmh, nowMs) }
+            scope.launch { recordPoint(location, assessment.speedKmh, nowMs) }
         }
 
         override fun onProviderDisabled(provider: String) = Unit
@@ -94,18 +116,25 @@ class TripRecordingService : Service() {
     private var lastSampleMs = 0L
     private var lastMoveMs = 0L
     private var idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS
+    private var lastFixLatitude: Double? = null
+    private var lastFixLongitude: Double? = null
+    private var lastFixTimestampMs = 0L
+    private var autoStarted = false
+    private var stopRequested = false
+    private var startJob: Job? = null
+    private val finalizeMutex = Mutex()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startRecording()
+            ACTION_START -> startRecording(intent)
             ACTION_STOP -> scope.launch { finalizeAndStop() }
         }
         return START_STICKY
     }
 
-    private fun startRecording() {
+    private fun startRecording(intent: Intent?) {
         if (summary != null) return
         if (ContextCompat.checkSelfPermission(
                 this,
@@ -124,10 +153,17 @@ class TripRecordingService : Service() {
             return
         }
 
-        scope.launch {
+        autoStarted = intent?.getBooleanExtra(EXTRA_AUTO_STARTED, false) == true
+        stopRequested = false
+        lastFixLatitude = null
+        lastFixLongitude = null
+        lastFixTimestampMs = 0L
+
+        startJob = scope.launch {
+            detectionStore.setAutoRecordingActive(autoStarted)
             val specs = settingsRepository.activeProfile()
             val settings = settingsRepository.settings.first()
-            val startBattery = runCatching { telemetryRepository.snapshot() }.getOrNull()?.batteryPct
+            val startBattery = readBatteryPct(preferCache = true)
             val now = Clock.System.now()
             val newSummary = TripSummary(
                 id = UUID.randomUUID().toString(),
@@ -142,13 +178,23 @@ class TripRecordingService : Service() {
 
             profile = specs
             summary = newSummary
+            lastPoint = null
+            sequence = 0
+            distanceM = 0.0
+            durationMs = 0L
+            maxSpeedKmh = 0.0
+            elevationGainM = 0.0
+            elevationLossM = 0.0
+            energyJ = 0.0
             recoveredEnergyJ = 0.0
             idleTimeoutMs = settings.idleTimeoutMin * 60_000L
             lastSampleMs = System.currentTimeMillis()
             lastMoveMs = lastSampleMs
+            tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
 
             withContext(Dispatchers.Main) { registerLocationListener() }
+            if (stopRequested) finalizeAndStop()
         }
     }
 
@@ -249,52 +295,70 @@ class TripRecordingService : Service() {
     }
 
     private suspend fun finalizeAndStop() {
-        val finishedSummary = summary ?: run {
-            stopSelf()
-            return
-        }
-        summary = null
+        finalizeMutex.withLock {
+            val finishedSummary = summary
+            if (finishedSummary == null) {
+                stopRequested = true
+                val job = startJob
+                if (job == null || job.isCompleted) stopSelf()
+                return@withLock
+            }
+            summary = null
 
-        val specs = profile
-        val endBattery = runCatching { telemetryRepository.snapshot() }.getOrNull()?.batteryPct
-        val metrics = currentMetrics()
-        val calibration = if (specs != null) {
-            calibrationUseCase(
-                estimatedEnergyKwh = metrics.energyConsumedKwh,
-                distanceKm = metrics.distanceKm,
-                startBatteryPct = finishedSummary.startBatteryPct,
-                endBatteryPct = endBattery,
-                specs = specs,
-            )
-        } else {
-            null
-        }
-        val consumption = if (metrics.distanceKm > 0 && calibration != null) {
-            calibration.energyKwh / metrics.distanceKm * 100.0
-        } else {
-            null
-        }
-        val tariff = settingsRepository.settings.first().tariffHpEurPerKwh
-        val cost = consumption?.let { it / 100.0 * metrics.distanceKm * tariff }
-
-        tripRepository.updateTrip(
-            Trip(
-                summary = finishedSummary.copy(
-                    endTime = Clock.System.now(),
+            val specs = profile
+            val endBattery = readBatteryPct(preferCache = false)
+            val metrics = currentMetrics()
+            val calibration = if (specs != null) {
+                calibrationUseCase(
+                    estimatedEnergyKwh = metrics.energyConsumedKwh,
+                    distanceKm = metrics.distanceKm,
+                    startBatteryPct = finishedSummary.startBatteryPct,
                     endBatteryPct = endBattery,
-                ),
-                metrics = metrics.copy(
-                    consumptionKwh100Km = consumption,
-                    estimatedCostEur = cost,
-                ),
-            )
-        )
+                    specs = specs,
+                )
+            } else {
+                null
+            }
+            val consumption = if (metrics.distanceKm > 0 && calibration != null) {
+                calibration.energyKwh / metrics.distanceKm * 100.0
+            } else {
+                null
+            }
+            val tariff = settingsRepository.settings.first().tariffHpEurPerKwh
+            val cost = consumption?.let { it / 100.0 * metrics.distanceKm * tariff }
 
-        withContext(Dispatchers.Main) {
-            unregisterLocationListener()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            tripRepository.updateTrip(
+                Trip(
+                    summary = finishedSummary.copy(
+                        endTime = Clock.System.now(),
+                        endBatteryPct = endBattery,
+                    ),
+                    metrics = metrics.copy(
+                        consumptionKwh100Km = consumption,
+                        estimatedCostEur = cost,
+                    ),
+                )
+            )
+            detectionStore.setAutoRecordingActive(false)
+
+            withContext(Dispatchers.Main) {
+                unregisterLocationListener()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
         }
+    }
+
+    private suspend fun readBatteryPct(preferCache: Boolean): Int? {
+        suspend fun cached(): Int? = withTimeoutOrNull(CACHE_SNAPSHOT_TIMEOUT_MS) {
+            telemetryRepository.observeSnapshot().first().batteryPct
+        }
+
+        suspend fun fresh(): Int? = withTimeoutOrNull(FRESH_SNAPSHOT_TIMEOUT_MS) {
+            runCatching { telemetryRepository.snapshot() }.getOrNull()?.batteryPct
+        }
+
+        return if (preferCache) cached() ?: fresh() else fresh() ?: cached()
     }
 
     private fun createChannel() {
@@ -333,11 +397,13 @@ class TripRecordingService : Service() {
     companion object {
         const val ACTION_START = "com.r5companion.action.START_TRIP"
         const val ACTION_STOP = "com.r5companion.action.STOP_TRIP"
+        const val EXTRA_AUTO_STARTED = "com.r5companion.extra.AUTO_STARTED"
         const val CHANNEL_ID = "trip_recording"
         const val NOTIFICATION_ID = 1
         const val SAMPLE_INTERVAL_MS = 3_000L
-        const val MIN_MOVING_SPEED_KMH = 1.0
         const val DEFAULT_IDLE_TIMEOUT_MS = 10 * 60_000L
+        const val CACHE_SNAPSHOT_TIMEOUT_MS = 1_000L
+        const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val EARTH_RADIUS_M = 6_371_000.0
 
         fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

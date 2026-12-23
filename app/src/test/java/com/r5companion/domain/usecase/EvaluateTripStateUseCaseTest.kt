@@ -55,6 +55,21 @@ class EvaluateTripStateUseCaseTest {
     }
 
     @Test
+    fun `manual recording is not stopped by stationary telemetry`() {
+        val state = TripDetectionState(lastMovingTimestampMs = baseMs - 20 * 60_000L)
+        val result = useCase(
+            snapshot(speedKmh = 0.0),
+            state,
+            activeTrip = true,
+            idleTimeoutMs = 600_000L,
+            autoRecording = false,
+        )
+
+        assertFalse(result.moving)
+        assertEquals(TripDetectionDecision.NONE, result.decision)
+    }
+
+    @Test
     fun `stationary vehicle keeps trip before idle timeout`() {
         val state = TripDetectionState(lastMovingTimestampMs = baseMs - 60_000L)
         val result = useCase(snapshot(speedKmh = 0.0), state, activeTrip = true, idleTimeoutMs = 600_000L)
