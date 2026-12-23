@@ -5,3 +5,15 @@
   - Méthode actuelle : `consommation / 100 × distance × tariffHpEurPerKwh`.
   - Coût `null` si la distance est nulle ou le profil véhicule absent ; figé à l’enregistrement du trajet.
   - Points à revoir dans la méthode : distinction HP/HC éventuelle, recalcul lors des changements de tarif.
+
+## 4. Détail trajet plus analytique
+- [ ] Afficher l’énergie nette consommée − récupérée, la part récupérée en %, et éventuellement un petit profil d’altitude ou de puissance.
+  - Cohérent avec la nouvelle donnée de régénération.
+
+## 5. Statistiques : comparaison et coût réel
+- [ ] Comparer la période à la précédente.
+- [ ] Ajouter un coût moyen par recharge et un coût par 100 km.
+- [ ] Pour Énergie consommée / récupérée, afficher aussi le total net de la période.
+
+## 6. Indicateur de synchronisation
+- [ ] Ajouter un badge discret « synchronisé / en attente » avec le nombre d’éléments non synchronisés, pour rassurer sur le fonctionnement offline-first.
