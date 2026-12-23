@@ -43,11 +43,17 @@ fun TripHighlights(
         AddressLine(address = item.startAddress, checkered = false)
         AddressLine(address = item.endAddress, checkered = true)
         if (showCategory) {
-            Text(
-                text = "Catégorie : ${trip.summary.category} · synchronisé : ${trip.summary.isSynced}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MetricIcon(MetricKind.CATEGORY)
+                Text(
+                    text = "${trip.summary.category} · synchronisé : ${trip.summary.isSynced}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
