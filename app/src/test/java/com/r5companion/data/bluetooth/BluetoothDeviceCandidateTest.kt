@@ -12,6 +12,7 @@ class BluetoothDeviceCandidateTest {
         assertTrue(isLikelyVehicleName("EASYLINK-1234"))
         assertTrue(isLikelyVehicleName("OpenR Link"))
         assertTrue(isLikelyVehicleName("RN5-ABC"))
+        assertTrue(isLikelyVehicleName("MY_CAR"))
     }
 
     @Test

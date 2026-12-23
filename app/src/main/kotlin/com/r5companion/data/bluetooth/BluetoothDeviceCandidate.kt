@@ -8,6 +8,7 @@ data class BluetoothDeviceCandidate(
 private val VEHICLE_KEYWORDS = listOf(
     "renault", "easylink", "openr", "open r", "r5", "rn5", "clio", "megane",
     "zoe", "captur", "arkana", "austral", "espace", "twingo", "dacia", "spring",
+    "my_car", "my car", "mycar",
 )
 
 /** Heuristique de tri : remonte les têtes d'affiche Renault à consonance véhicule. */
