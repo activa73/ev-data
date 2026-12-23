@@ -52,6 +52,14 @@ class R5WorkerFactory @Inject constructor(
         TripAutoDetectionWorker::class.java.name ->
             TripAutoDetectionWorker(appContext, workerParameters, autoDetectionController)
 
+        TripStartMonitorWorker::class.java.name ->
+            TripStartMonitorWorker(
+                appContext,
+                workerParameters,
+                autoDetectionController,
+                tripRepository,
+            )
+
         TripPostStopRefreshWorker::class.java.name ->
             TripPostStopRefreshWorker(
                 appContext,

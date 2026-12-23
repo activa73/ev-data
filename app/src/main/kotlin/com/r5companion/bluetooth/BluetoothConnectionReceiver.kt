@@ -6,9 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import com.r5companion.data.bluetooth.isLikelyVehicleName
+import com.r5companion.data.worker.TripStartMonitorScheduling
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
+import com.r5companion.domain.usecase.TripDetectionDecision
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,8 +69,16 @@ class BluetoothConnectionReceiver : BroadcastReceiver() {
 
                 if (action == BluetoothDevice.ACTION_ACL_CONNECTED) {
                     runCatching { detectVehicleProfileUseCase.detectAndApply() }
+                } else {
+                    runCatching { TripStartMonitorScheduling.stop(context) }
                 }
-                runCatching { tripAutoDetectionController.evaluateCurrent() }
+                val decision = runCatching { tripAutoDetectionController.evaluateCurrent() }
+                    .getOrDefault(TripDetectionDecision.NONE)
+                if (action == BluetoothDevice.ACTION_ACL_CONNECTED &&
+                    decision != TripDetectionDecision.START
+                ) {
+                    runCatching { TripStartMonitorScheduling.start(context) }
+                }
             } finally {
                 pendingResult.finish()
             }
