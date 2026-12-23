@@ -126,6 +126,40 @@ fun TripHighlights(
                     modifier = Modifier.weight(1f),
                 )
             }
+            val energy = computeTripEnergyBreakdown(trip)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                EnergyMetric(
+                    label = "Énergie nette",
+                    value = energy.netKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                EnergyMetric(
+                    label = "Récupérée",
+                    value = energy.recoveredKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                EnergyMetric(
+                    label = "Brute",
+                    value = energy.tractionKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+                EnergyMetric(
+                    label = "Part récupérée",
+                    value = energy.recoveredSharePct
+                        ?.let { "%.0f %%".format(it) } ?: "—",
+                    modifier = Modifier.weight(1f),
+                )
+            }
             MetricItem(
                 icon = { MetricIcon(MetricKind.CATEGORY) },
                 value = trip.summary.category,
@@ -225,6 +259,33 @@ internal enum class MetricKind {
     CATEGORY,
     COST,
     TOTAL,
+}
+
+@Composable
+private fun EnergyMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = "$label :",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

@@ -1,9 +1,5 @@
 ### **TODO**  
    
-### **2. Détail trajet plus analytique**  
-- Afficher l'**énergie nette** (consommée − récupérée).  
-- Afficher la **part récupérée en %** (cohérent avec la nouvelle donnée de régénération).  
-- En option : ajouter un mini-graphique de **profil d'altitude** ou de **puissance**.  
 ### **3. Statistiques — comparaison et coût réel**  
 - Ajouter la **comparaison de la période en cours** avec la période précédente.  
 - Afficher le **coût moyen par recharge** et le **coût aux 100 km**.  
