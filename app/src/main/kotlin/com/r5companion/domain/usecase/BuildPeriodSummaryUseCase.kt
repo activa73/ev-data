@@ -17,10 +17,13 @@ data class PeriodSummary(
     val durationSec: Long,
     val energyConsumedKwh: Double,
     val regeneratedKwh: Double,
+    val netEnergyKwh: Double,
     val consumptionKwh100Km: Double?,
     val chargedKwh: Double,
     val chargeCount: Int,
     val electricityCostEur: Double,
+    val averageChargeCostEur: Double?,
+    val costPer100KmEur: Double?,
     val thermalCostEur: Double,
     val savingsEur: Double,
 )
@@ -82,7 +85,19 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         val durationSec = filteredTrips.sumOf { it.metrics.durationSec }
         val chargedKwh = filteredCharges.sumOf { it.energyAddedKwh ?: 0.0 }
         val chargeCount = filteredCharges.size
-        val electricityCost = filteredCharges.sumOf { it.costEur ?: 0.0 }
+        val knownChargeCosts = filteredCharges.mapNotNull { it.costEur }
+        val electricityCost = knownChargeCosts.sum()
+        val averageChargeCost = if (knownChargeCosts.isNotEmpty()) {
+            knownChargeCosts.average()
+        } else {
+            null
+        }
+        val tripCost = filteredTrips.sumOf { it.metrics.estimatedCostEur ?: 0.0 }
+        val costPer100Km = if (distanceKm > 0.0) {
+            tripCost / distanceKm * 100.0
+        } else {
+            null
+        }
         val thermalCost = distanceKm / 100.0 *
             settings.thermalConsumptionL100 * settings.thermalFuelEurPerL
 
@@ -93,10 +108,13 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
             durationSec = durationSec,
             energyConsumedKwh = energyKwh,
             regeneratedKwh = regeneratedKwh,
+            netEnergyKwh = (energyKwh - regeneratedKwh).coerceAtLeast(0.0),
             consumptionKwh100Km = if (distanceKm > 0) energyKwh / distanceKm * 100.0 else null,
             chargedKwh = chargedKwh,
             chargeCount = chargeCount,
             electricityCostEur = electricityCost,
+            averageChargeCostEur = averageChargeCost,
+            costPer100KmEur = costPer100Km,
             thermalCostEur = thermalCost,
             savingsEur = thermalCost - electricityCost,
         )

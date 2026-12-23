@@ -141,6 +141,10 @@ fun StatsScreen(
                         ),
                     )
                     StatsInfoRow(
+                        kind = StatsInfoIconKind.ENERGY,
+                        text = "Énergie nette estimée : %.1f kWh".format(summary.netEnergyKwh),
+                    )
+                    StatsInfoRow(
                         kind = StatsInfoIconKind.CHARGES,
                         text = "Nb recharges : ${summary.chargeCount}",
                     )
@@ -151,6 +155,16 @@ fun StatsScreen(
                     StatsInfoRow(
                         kind = StatsInfoIconKind.COST,
                         text = "Coût : %.2f €".format(summary.electricityCostEur),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.COST,
+                        text = "Coût moyen / recharge : " + (summary.averageChargeCostEur
+                            ?.let { "%.2f €".format(it) } ?: "—"),
+                    )
+                    StatsInfoRow(
+                        kind = StatsInfoIconKind.COST,
+                        text = "Coût aux 100 km : " + (summary.costPer100KmEur
+                            ?.let { "%.2f €/100 km".format(it) } ?: "—"),
                     )
                 }
             }

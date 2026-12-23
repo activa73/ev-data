@@ -33,9 +33,13 @@ class BuildPeriodSummaryUseCaseTest {
         thermalFuelEurPerL = 1.80,
     )
 
-    private fun trip(ageDays: Long, distanceKm: Double) = Trip(
+    private fun trip(
+        ageDays: Long,
+        distanceKm: Double,
+        estimatedCostEur: Double? = null,
+    ) = Trip(
         summary = TripSummary(
-            id = "trip-$ageDays-$distanceKm",
+            id = "trip-$ageDays-$distanceKm-$estimatedCostEur",
             vehicleProfileId = "test",
             vehicleProfileName = "Test",
             batteryCapacityKwh = 52.0,
@@ -47,6 +51,7 @@ class BuildPeriodSummaryUseCaseTest {
             distanceKm = distanceKm,
             energyConsumedKwh = distanceKm / 10.0,
             regeneratedKwh = distanceKm / 100.0,
+            estimatedCostEur = estimatedCostEur,
         ),
     )
 
@@ -220,6 +225,84 @@ class BuildPeriodSummaryUseCaseTest {
 
         assertEquals(1, summary.tripCount)
         assertEquals(10.0, summary.distanceKm, 1e-9)
+    }
+
+    @Test
+    fun `average charge cost ignores null costs`() {
+        val charges = listOf(
+            Charge(
+                id = "known-1",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = now,
+                energyAddedKwh = 10.0,
+                costEur = 2.0,
+            ),
+            Charge(
+                id = "unknown",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = now,
+                energyAddedKwh = 10.0,
+                costEur = null,
+            ),
+            Charge(
+                id = "known-2",
+                vehicleProfileId = "test",
+                vehicleProfileName = "Test",
+                batteryCapacityKwh = 52.0,
+                startTime = now,
+                energyAddedKwh = 10.0,
+                costEur = 4.0,
+            ),
+        )
+
+        val summary = useCase(emptyList(), charges, Period.MOIS, settings, now)
+
+        assertEquals(3, summary.chargeCount)
+        assertEquals(6.0, summary.electricityCostEur, 1e-9)
+        assertEquals(3.0, summary.averageChargeCostEur!!, 1e-9)
+    }
+
+    @Test
+    fun `average charge cost is null without known cost`() {
+        val charge = Charge(
+            id = "unknown",
+            vehicleProfileId = "test",
+            vehicleProfileName = "Test",
+            batteryCapacityKwh = 52.0,
+            startTime = now,
+            energyAddedKwh = 10.0,
+            costEur = null,
+        )
+
+        val summary = useCase(emptyList(), listOf(charge), Period.MOIS, settings, now)
+
+        assertEquals(null, summary.averageChargeCostEur)
+    }
+
+    @Test
+    fun `cost per 100 km uses trip estimated costs and total distance`() {
+        val trips = listOf(
+            trip(1, 50.0, estimatedCostEur = 1.5),
+            trip(2, 50.0, estimatedCostEur = 2.5),
+            trip(3, 50.0, estimatedCostEur = null),
+        )
+
+        val summary = useCase(trips, emptyList(), Period.MOIS, settings, now)
+
+        assertEquals(4.0 / 150.0 * 100.0, summary.costPer100KmEur!!, 1e-9)
+        assertEquals(13.5, summary.netEnergyKwh, 1e-9)
+    }
+
+    @Test
+    fun `cost per 100 km is null without distance`() {
+        val summary = useCase(emptyList(), emptyList(), Period.MOIS, settings, now)
+
+        assertEquals(null, summary.costPer100KmEur)
+        assertEquals(0.0, summary.netEnergyKwh, 1e-9)
     }
 
     @Test
