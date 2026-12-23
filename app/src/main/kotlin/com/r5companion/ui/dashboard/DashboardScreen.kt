@@ -79,6 +79,7 @@ fun DashboardScreen(
     onOpenStats: () -> Unit,
     onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenNotice: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -220,8 +221,25 @@ fun DashboardScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("Réglages")
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text("Réglages", textAlign = TextAlign.Center)
+                }
+                Button(
+                    onClick = onOpenNotice,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text("Notice", textAlign = TextAlign.Center)
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),

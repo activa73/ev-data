@@ -8,6 +8,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.r5companion.ui.charges.ChargesScreen
 import com.r5companion.ui.dashboard.DashboardScreen
+import com.r5companion.ui.notice.NoticeScreen
 import com.r5companion.ui.settings.SettingsScreen
 import com.r5companion.ui.stats.StatsScreen
 import com.r5companion.ui.trips.TripDetailScreen
@@ -30,6 +31,7 @@ fun AppNavHost() {
                 onOpenStats = { navController.navigate(Screen.Stats.route) },
                 onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
                 onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                onOpenNotice = { navController.navigate(Screen.Notice.route) },
             )
         }
         composable(Screen.Trips.route) {
@@ -55,6 +57,9 @@ fun AppNavHost() {
         }
         composable(Screen.Settings.route) {
             SettingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable(Screen.Notice.route) {
+            NoticeScreen(onBack = { navController.popBackStack() })
         }
     }
 }
