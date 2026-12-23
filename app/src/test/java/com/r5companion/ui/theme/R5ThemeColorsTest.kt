@@ -26,7 +26,7 @@ class R5ThemeColorsTest {
     }
 
     @Test
-    fun `each R5 color produces a distinct light and dark scheme`() {
+    fun `buttons use the exact swatch color in light and dark themes`() {
         val lightPrimaries = InterfaceColor.entries.map { colorSchemeFor(it, darkTheme = false).primary }
         val darkPrimaries = InterfaceColor.entries.map { colorSchemeFor(it, darkTheme = true).primary }
 
@@ -35,10 +35,13 @@ class R5ThemeColorsTest {
         InterfaceColor.entries.forEach { color ->
             val light = colorSchemeFor(color, darkTheme = false)
             val dark = colorSchemeFor(color, darkTheme = true)
+            val swatch = interfaceColorSwatch(color)
+            assertEquals(swatch, light.primary)
+            assertEquals(swatch, dark.primary)
             assertEquals(light.primary, light.secondary)
             assertEquals(light.primaryContainer, light.tertiaryContainer)
-            assertNotEquals(light.primary, dark.primary)
-            assertTrue(interfaceColorSwatch(color).alpha == 1f)
+            assertNotEquals(light.onPrimary, light.primary)
+            assertTrue(swatch.alpha == 1f)
         }
     }
 
