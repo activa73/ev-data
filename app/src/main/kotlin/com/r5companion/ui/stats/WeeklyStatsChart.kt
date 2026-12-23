@@ -46,31 +46,40 @@ enum class StatsMetric(
     val label: String,
     val unit: String?,
     val isChargingMetric: Boolean = false,
+    val isBidirectional: Boolean = false,
 ) {
     TRIPS("Nb trajets", null),
     DISTANCE("Distance", "km"),
     DURATION("Durée de conduite", "min"),
     AVG_CONSUMPTION("Conso moyenne", "kWh/100 km"),
-    ENERGY_CONSUMED("Consommation", "kWh"),
-    ENERGY_CHARGED("Régénération", "kWh"),
+    ENERGY("Énergie consommée / régénérée", "kWh", isBidirectional = true),
     RECHARGE("Nb recharges", null, isChargingMetric = true),
     CHARGED_KWH("Énergie rechargée", "kWh", isChargingMetric = true),
     COST("Coût", "€", isChargingMetric = true);
 
-    fun value(bucket: StatsBucket): Double? = when (this) {
+    fun positiveValue(bucket: StatsBucket): Double? = when (this) {
         TRIPS -> bucket.tripCount.toDouble()
         DISTANCE -> bucket.distanceKm
         DURATION -> bucket.durationSec / 60.0
         AVG_CONSUMPTION -> bucket.consumptionKwh100Km
-        ENERGY_CONSUMED -> bucket.energyConsumedKwh
-        ENERGY_CHARGED -> bucket.chargedKwh
+        ENERGY -> bucket.energyConsumedKwh
         RECHARGE -> bucket.chargeCount.toDouble()
         CHARGED_KWH -> bucket.chargedKwh
         COST -> bucket.chargingCostEur
     }
 
-    fun average(buckets: List<StatsBucket>): Double {
-        val values = buckets.mapNotNull { value(it) }
+    fun negativeValue(bucket: StatsBucket): Double? = when (this) {
+        ENERGY -> bucket.chargedKwh
+        else -> null
+    }
+
+    fun averagePositive(buckets: List<StatsBucket>): Double {
+        val values = buckets.mapNotNull { positiveValue(it) }
+        return if (values.isEmpty()) 0.0 else values.average()
+    }
+
+    fun averageNegative(buckets: List<StatsBucket>): Double {
+        val values = buckets.mapNotNull { negativeValue(it) }
         return if (values.isEmpty()) 0.0 else values.average()
     }
 
@@ -182,9 +191,17 @@ private fun DailyStatsChart(
     modifier: Modifier = Modifier,
 ) {
     var selectedMetric by remember { mutableStateOf(StatsMetric.TRIPS) }
-    val values = days.map { selectedMetric.value(it) ?: 0.0 }
-    val average = selectedMetric.average(days)
-    val chartMax = niceAxisMax(values.maxOrNull() ?: 0.0)
+    val positiveValues = days.map { selectedMetric.positiveValue(it) ?: 0.0 }
+    val negativeValues = days.map { selectedMetric.negativeValue(it) ?: 0.0 }
+    val averagePositive = selectedMetric.averagePositive(days)
+    val averageNegative = selectedMetric.averageNegative(days)
+    val chartMax = niceAxisMax(
+        if (selectedMetric.isBidirectional) {
+            maxOf(positiveValues.maxOrNull() ?: 0.0, negativeValues.maxOrNull() ?: 0.0)
+        } else {
+            positiveValues.maxOrNull() ?: 0.0
+        },
+    )
     val colors = MaterialTheme.colorScheme
     val labelColor = colors.onSurfaceVariant
 
@@ -207,8 +224,10 @@ private fun DailyStatsChart(
             }
 
             DailyBarChart(
-                values = values,
-                average = average,
+                positiveValues = positiveValues,
+                negativeValues = negativeValues,
+                averagePositive = averagePositive,
+                averageNegative = averageNegative,
                 chartMax = chartMax,
                 metric = selectedMetric,
                 dayLabels = dayLabels,
@@ -229,7 +248,12 @@ private fun DailyStatsChart(
                         .background(colors.error),
                 )
                 Text(
-                    text = "Moyenne : ${selectedMetric.formatWithUnit(average)}",
+                    text = if (selectedMetric.isBidirectional) {
+                        "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)} / " +
+                            selectedMetric.formatWithUnit(-averageNegative)
+                    } else {
+                        "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = labelColor,
                 )
@@ -269,8 +293,10 @@ private fun DailyStatsChart(
 
 @Composable
 private fun DailyBarChart(
-    values: List<Double>,
-    average: Double,
+    positiveValues: List<Double>,
+    negativeValues: List<Double>,
+    averagePositive: Double,
+    averageNegative: Double,
     chartMax: Double,
     metric: StatsMetric,
     dayLabels: List<String>,
@@ -279,7 +305,7 @@ private fun DailyBarChart(
     gridColor: Color,
     labelColor: Color,
 ) {
-    val compact = values.size > 10
+    val compact = positiveValues.size > 10
     val barSpacing = if (compact) 1.dp else 4.dp
     val labelStyle: TextStyle = if (compact) {
         MaterialTheme.typography.labelSmall
@@ -298,9 +324,14 @@ private fun DailyBarChart(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End,
             ) {
-                listOf(chartMax, chartMax / 2.0, 0.0).forEach { axisValue ->
+                val axisValues = if (metric.isBidirectional) {
+                    listOf("+${metric.formatValue(chartMax)}", "0", metric.formatValue(-chartMax))
+                } else {
+                    listOf(chartMax, chartMax / 2.0, 0.0).map { metric.formatValue(it) }
+                }
+                axisValues.forEach { axisText ->
                     Text(
-                        text = metric.formatValue(axisValue),
+                        text = axisText,
                         style = MaterialTheme.typography.labelSmall,
                         color = labelColor,
                         maxLines = 1,
@@ -316,40 +347,124 @@ private fun DailyBarChart(
                     repeat(3) { HorizontalDivider(color = gridColor) }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(barSpacing),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    values.forEach { value ->
-                        val rawFraction = if (chartMax > 0.0) {
-                            (value / chartMax).toFloat().coerceIn(0f, 1f)
-                        } else {
-                            0f
+                if (metric.isBidirectional) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(barSpacing),
+                    ) {
+                        positiveValues.forEachIndexed { index, positive ->
+                            val negative = negativeValues.getOrElse(index) { 0.0 }
+                            val positiveFraction = if (positive > 0.0 && chartMax > 0.0) {
+                                (positive / chartMax).toFloat().coerceIn(0f, 1f).coerceAtLeast(0.03f)
+                            } else {
+                                0f
+                            }
+                            val negativeFraction = if (negative > 0.0 && chartMax > 0.0) {
+                                (negative / chartMax).toFloat().coerceIn(0f, 1f).coerceAtLeast(0.03f)
+                            } else {
+                                0f
+                            }
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    if (positiveFraction > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(positiveFraction)
+                                                .background(
+                                                    color = barColor,
+                                                    shape = RoundedCornerShape(
+                                                        topStart = 2.dp,
+                                                        topEnd = 2.dp,
+                                                    ),
+                                                ),
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    if (negativeFraction > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(negativeFraction)
+                                                .background(
+                                                    color = barColor.copy(alpha = 0.75f),
+                                                    shape = RoundedCornerShape(
+                                                        bottomStart = 2.dp,
+                                                        bottomEnd = 2.dp,
+                                                    ),
+                                                ),
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        val fraction = if (value > 0.0) rawFraction.coerceAtLeast(0.03f) else 0f
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(fraction)
-                                .background(
-                                    color = if (value > 0.0) barColor else Color.Transparent,
-                                    shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
-                                ),
-                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(barSpacing),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        positiveValues.forEach { value ->
+                            val rawFraction = if (chartMax > 0.0) {
+                                (value / chartMax).toFloat().coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                            val fraction = if (value > 0.0) rawFraction.coerceAtLeast(0.03f) else 0f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(fraction)
+                                    .background(
+                                        color = if (value > 0.0) barColor else Color.Transparent,
+                                        shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
+                                    ),
+                            )
+                        }
                     }
                 }
 
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    if (average > 0.0 && chartMax > 0.0) {
-                        val ratio = (average / chartMax).toFloat().coerceIn(0f, 1f)
-                        val y = size.height * (1f - ratio)
-                        drawLine(
-                            color = averageColor,
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 2.dp.toPx(),
-                        )
+                    if (chartMax > 0.0) {
+                        if (metric.isBidirectional) {
+                            if (averagePositive > 0.0) {
+                                val ratio = (averagePositive / chartMax).toFloat().coerceIn(0f, 1f)
+                                val y = size.height * (0.5f - ratio * 0.5f)
+                                drawLine(
+                                    color = averageColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 2.dp.toPx(),
+                                )
+                            }
+                            if (averageNegative > 0.0) {
+                                val ratio = (averageNegative / chartMax).toFloat().coerceIn(0f, 1f)
+                                val y = size.height * (0.5f + ratio * 0.5f)
+                                drawLine(
+                                    color = averageColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 2.dp.toPx(),
+                                )
+                            }
+                        } else if (averagePositive > 0.0) {
+                            val ratio = (averagePositive / chartMax).toFloat().coerceIn(0f, 1f)
+                            val y = size.height * (1f - ratio)
+                            drawLine(
+                                color = averageColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 2.dp.toPx(),
+                            )
+                        }
                     }
                 }
             }
