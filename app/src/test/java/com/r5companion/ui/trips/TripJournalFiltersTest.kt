@@ -100,6 +100,56 @@ class TripJournalFiltersTest {
     }
 
     @Test
+    fun `totals use canonical net energy for calibrated and uncalibrated trips`() {
+        val calibrated = TripItem(
+            trip = Trip(
+                summary = TripSummary(
+                    id = "calibrated",
+                    vehicleProfileId = "profile",
+                    vehicleProfileName = "R5",
+                    batteryCapacityKwh = 52.0,
+                    startTime = Instant.parse("2026-12-23T08:00:00Z"),
+                    endTime = Instant.parse("2026-12-23T08:30:00Z"),
+                    startBatteryPct = 80,
+                    endBatteryPct = 70,
+                ),
+                metrics = TripMetrics(
+                    distanceKm = 20.0,
+                    durationSec = 1800,
+                    energyConsumedKwh = 10.0,
+                    regeneratedKwh = 1.5,
+                    consumptionKwh100Km = 26.0,
+                ),
+            ),
+            startAddress = "Départ",
+            endAddress = "Arrivée",
+        )
+        val uncalibrated = item(
+            id = "short",
+            start = "2026-12-23T09:00:00Z",
+            category = "PERSO",
+            distanceKm = 5.0,
+            durationSec = 600,
+            costEur = null,
+            energyKwh = 1.24,
+        ).let { original ->
+            original.copy(
+                trip = original.trip.copy(
+                    metrics = original.trip.metrics.copy(
+                        regeneratedKwh = 0.1,
+                        consumptionKwh100Km = 24.8,
+                    ),
+                ),
+            )
+        }
+
+        val totals = tripJournalTotals(listOf(calibrated, uncalibrated))
+
+        val expectedNet = 5.2 + 1.14
+        assertEquals(expectedNet / 25.0 * 100.0, totals.consumptionKwh100Km ?: 0.0, 1e-9)
+    }
+
+    @Test
     fun `totals clamp negative energy and cost to zero`() {
         val negativeTrip = item(
             id = "negative",

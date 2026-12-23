@@ -27,16 +27,18 @@ class BuildYearlyStatsUseCase @Inject constructor() {
             val weekTrips = tripsByWeek[week].orEmpty()
             val weekCharges = chargesByWeek[week].orEmpty()
             val distanceKm = weekTrips.sumOf { it.metrics.distanceKm }
-            val energyKwh = weekTrips.sumOf { it.metrics.energyConsumedKwh }
+            val resolvedEnergy = weekTrips.map { resolveTripEnergy(it) }
+            val grossEnergyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
+            val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
             WeeklyPeriodStats(
                 weekNumber = week,
                 tripCount = weekTrips.size,
                 distanceKm = distanceKm,
                 durationSec = weekTrips.sumOf { it.metrics.durationSec },
-                energyConsumedKwh = energyKwh,
-                regeneratedKwh = weekTrips.sumOf { it.metrics.regeneratedKwh },
+                energyConsumedKwh = grossEnergyKwh,
+                regeneratedKwh = resolvedEnergy.sumOf { it.recoveredKwh ?: 0.0 },
                 consumptionKwh100Km = if (distanceKm > 0.0) {
-                    energyKwh / distanceKm * 100.0
+                    netEnergyKwh / distanceKm * 100.0
                 } else {
                     null
                 },

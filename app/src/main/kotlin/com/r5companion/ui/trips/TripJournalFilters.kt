@@ -1,6 +1,7 @@
 package com.r5companion.ui.trips
 
 import com.r5companion.domain.usecase.Period
+import com.r5companion.domain.usecase.resolveTripEnergy
 import com.r5companion.ui.common.isWithin
 import com.r5companion.ui.common.periodBounds
 import kotlinx.datetime.Clock
@@ -39,7 +40,9 @@ fun filterTripItems(
 
 fun tripJournalTotals(items: List<TripItem>): TripJournalTotals {
     val distanceKm = items.sumOf { it.trip.metrics.distanceKm }
-    val energyKwh = items.sumOf { it.trip.metrics.energyConsumedKwh.coerceAtLeast(0.0) }
+    val energyKwh = items.sumOf {
+        resolveTripEnergy(it.trip).netKwh?.coerceAtLeast(0.0) ?: 0.0
+    }
     return TripJournalTotals(
         tripCount = items.size,
         distanceKm = distanceKm,

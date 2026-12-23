@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.r5companion.domain.usecase.resolveTripEnergy
 import com.r5companion.ui.common.formatDurationHhMm
 
 @Composable
@@ -38,6 +39,7 @@ fun TripHighlights(
     onCategoryClick: (() -> Unit)? = null,
 ) {
     val trip = item.trip
+    val resolvedEnergy = resolveTripEnergy(trip)
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -74,7 +76,7 @@ fun TripHighlights(
             )
             MetricItem(
                 icon = { MetricIcon(MetricKind.CONSUMPTION) },
-                value = trip.metrics.consumptionKwh100Km
+                value = resolvedEnergy.consumptionKwh100Km
                     ?.let { "%.1f kWh/100 km".format(it.coerceAtLeast(0.0)) } ?: "—",
                 modifier = Modifier.weight(1.7f),
             )

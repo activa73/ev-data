@@ -51,8 +51,13 @@ class TripPostStopRefreshWorker(
                     specs = it,
                 )
             }
-            val consumption = if (metrics.distanceKm > 0 && calibration != null) {
-                (calibration.energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
+            val energyKwh = when {
+                calibration == null -> null
+                calibration.applied -> calibration.energyKwh
+                else -> (metrics.energyConsumedKwh - metrics.regeneratedKwh).coerceAtLeast(0.0)
+            }
+            val consumption = if (metrics.distanceKm > 0 && energyKwh != null) {
+                (energyKwh / metrics.distanceKm * 100.0).coerceAtLeast(0.0)
             } else {
                 metrics.consumptionKwh100Km
             }

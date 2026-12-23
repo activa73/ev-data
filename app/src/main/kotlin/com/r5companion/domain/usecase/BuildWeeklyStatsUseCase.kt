@@ -88,16 +88,18 @@ internal fun buildDailyStats(
         val dayTrips = tripsByDate[date].orEmpty()
         val dayCharges = chargesByDate[date].orEmpty()
         val distanceKm = dayTrips.sumOf { it.metrics.distanceKm }
-        val energyKwh = dayTrips.sumOf { it.metrics.energyConsumedKwh }
+        val resolvedEnergy = dayTrips.map { resolveTripEnergy(it) }
+        val grossEnergyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
+        val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
         DailyStats(
             date = date,
             tripCount = dayTrips.size,
             distanceKm = distanceKm,
             durationSec = dayTrips.sumOf { it.metrics.durationSec },
-            energyConsumedKwh = energyKwh,
-            regeneratedKwh = dayTrips.sumOf { it.metrics.regeneratedKwh },
+            energyConsumedKwh = grossEnergyKwh,
+            regeneratedKwh = resolvedEnergy.sumOf { it.recoveredKwh ?: 0.0 },
             consumptionKwh100Km = if (distanceKm > 0.0) {
-                energyKwh / distanceKm * 100.0
+                netEnergyKwh / distanceKm * 100.0
             } else {
                 null
             },

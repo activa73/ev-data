@@ -81,8 +81,10 @@ class BuildPeriodSummaryUseCaseTest {
 
         assertEquals(1, summary.tripCount)
         assertEquals(100.0, summary.distanceKm, 1e-9)
+        assertEquals(10.0, summary.energyConsumedKwh, 1e-9)
         assertEquals(1.0, summary.regeneratedKwh, 1e-9)
-        assertEquals(10.0, summary.consumptionKwh100Km ?: 0.0, 1e-9)
+        assertEquals(9.0, summary.netEnergyKwh, 1e-9)
+        assertEquals(9.0, summary.consumptionKwh100Km ?: 0.0, 1e-9)
     }
 
     @Test

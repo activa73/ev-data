@@ -74,7 +74,7 @@ class ComputeTripCostUseCase @Inject constructor() {
         allTrips.forEach { trip ->
             if (trip.summary.id == currentTrip.summary.id) return@forEach
             if (trip.summary.endTime == null) return@forEach
-            val energyKwh = trip.metrics.energyConsumedKwh
+            val energyKwh = resolveTripEnergy(trip).netKwh ?: 0.0
             if (energyKwh <= 0.0) return@forEach
             val startMs = trip.summary.startTime.toEpochMilliseconds()
             if (startMs > tripStartMs) return@forEach

@@ -52,7 +52,7 @@ enum class StatsMetric(
     DISTANCE("Distance", "km"),
     DURATION("Durée", "min"),
     AVG_CONSUMPTION("Consommation", "kWh/100 km"),
-    ENERGY("Énergie consommée / récupérée", "kWh", isBidirectional = true),
+    ENERGY("Énergie brute / récupérée", "kWh", isBidirectional = true),
     RECHARGE("Nb recharges", null, isChargingMetric = true),
     CHARGED_KWH("Énergie rechargée", "kWh", isChargingMetric = true),
     COST("Coût", "€", isChargingMetric = true);

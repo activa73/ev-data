@@ -76,7 +76,7 @@ class BuildWeeklyStatsUseCaseTest {
         assertEquals(1500L, monday.durationSec)
         assertEquals(4.0, monday.energyConsumedKwh, 1e-9)
         assertEquals(0.6, monday.regeneratedKwh, 1e-9)
-        assertEquals(16.0, monday.consumptionKwh100Km ?: 0.0, 1e-9)
+        assertEquals(13.6, monday.consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(5.0, monday.chargedKwh, 1e-9)
         assertEquals(1, monday.chargeCount)
         assertEquals(1.25, monday.chargingCostEur, 1e-9)

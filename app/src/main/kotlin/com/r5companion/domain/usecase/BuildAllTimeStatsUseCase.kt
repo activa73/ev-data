@@ -46,16 +46,18 @@ class BuildAllTimeStatsUseCase @Inject constructor() {
             val yearTrips = tripsByYear[year].orEmpty()
             val yearCharges = chargesByYear[year].orEmpty()
             val distanceKm = yearTrips.sumOf { it.metrics.distanceKm }
-            val energyKwh = yearTrips.sumOf { it.metrics.energyConsumedKwh }
+            val resolvedEnergy = yearTrips.map { resolveTripEnergy(it) }
+            val grossEnergyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
+            val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
             YearPeriodStats(
                 year = year,
                 tripCount = yearTrips.size,
                 distanceKm = distanceKm,
                 durationSec = yearTrips.sumOf { it.metrics.durationSec },
-                energyConsumedKwh = energyKwh,
-                regeneratedKwh = yearTrips.sumOf { it.metrics.regeneratedKwh },
+                energyConsumedKwh = grossEnergyKwh,
+                regeneratedKwh = resolvedEnergy.sumOf { it.recoveredKwh ?: 0.0 },
                 consumptionKwh100Km = if (distanceKm > 0.0) {
-                    energyKwh / distanceKm * 100.0
+                    netEnergyKwh / distanceKm * 100.0
                 } else {
                     null
                 },

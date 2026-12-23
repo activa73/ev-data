@@ -80,8 +80,10 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
         }
 
         val distanceKm = filteredTrips.sumOf { it.metrics.distanceKm }
-        val energyKwh = filteredTrips.sumOf { it.metrics.energyConsumedKwh }
-        val regeneratedKwh = filteredTrips.sumOf { it.metrics.regeneratedKwh }
+        val resolvedEnergy = filteredTrips.map { resolveTripEnergy(it) }
+        val energyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
+        val regeneratedKwh = resolvedEnergy.sumOf { it.recoveredKwh ?: 0.0 }
+        val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
         val durationSec = filteredTrips.sumOf { it.metrics.durationSec }
         val chargedKwh = filteredCharges.sumOf { it.energyAddedKwh ?: 0.0 }
         val chargeCount = filteredCharges.size
@@ -108,8 +110,8 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
             durationSec = durationSec,
             energyConsumedKwh = energyKwh,
             regeneratedKwh = regeneratedKwh,
-            netEnergyKwh = (energyKwh - regeneratedKwh).coerceAtLeast(0.0),
-            consumptionKwh100Km = if (distanceKm > 0) energyKwh / distanceKm * 100.0 else null,
+            netEnergyKwh = netEnergyKwh,
+            consumptionKwh100Km = if (distanceKm > 0) netEnergyKwh / distanceKm * 100.0 else null,
             chargedKwh = chargedKwh,
             chargeCount = chargeCount,
             electricityCostEur = electricityCost,

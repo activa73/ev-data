@@ -15,14 +15,15 @@ class ExportCsvUseCase @Inject constructor(
         val tripsCsv = buildString {
             appendLine("date;profil;distance_km;duree_s;conso_kwh_100km;energie_kwh;energie_recuperee_kwh;categorie")
             trips.forEach { trip ->
+                val energy = resolveTripEnergy(trip)
                 listOf(
                     trip.summary.startTime.toString(),
                     trip.summary.vehicleProfileName,
                     trip.metrics.distanceKm,
                     trip.metrics.durationSec,
-                    trip.metrics.consumptionKwh100Km ?: "",
-                    trip.metrics.energyConsumedKwh,
-                    trip.metrics.regeneratedKwh,
+                    energy.consumptionKwh100Km ?: "",
+                    energy.grossTractionKwh ?: "",
+                    energy.recoveredKwh ?: "",
                     trip.summary.category,
                 ).joinToString(";") { escape(it) }.let(::appendLine)
             }
