@@ -1,6 +1,7 @@
 package com.r5companion.ui.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -68,6 +69,7 @@ import kotlin.math.roundToInt
 @Composable
 fun DashboardScreen(
     onOpenTrips: () -> Unit,
+    onOpenTrip: (String) -> Unit,
     onOpenCharges: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenVehicleDetails: () -> Unit,
@@ -164,7 +166,12 @@ fun DashboardScreen(
             Button(onClick = onOpenVehicleDetails, modifier = Modifier.fillMaxWidth()) {
                 Text("Toutes les infos véhicule")
             }
-            LastTripCard(lastTrip)
+            LastTripCard(
+                lastTrip = lastTrip,
+                onClick = lastTrip?.let { item ->
+                    { onOpenTrip(item.trip.summary.id) }
+                },
+            )
 
             Button(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
                 Text("Journal des trajets")
@@ -427,10 +434,19 @@ private fun statusLabel(telemetry: TelemetrySnapshot?): String {
 }
 
 @Composable
-private fun LastTripCard(lastTrip: TripItem?) {
+private fun LastTripCard(
+    lastTrip: TripItem?,
+    onClick: (() -> Unit)? = null,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = "Dernier trajet", style = MaterialTheme.typography.titleMedium)
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+                ),
+        ) {
             if (lastTrip == null) {
                 Text(
                     text = "Aucun trajet enregistré.",

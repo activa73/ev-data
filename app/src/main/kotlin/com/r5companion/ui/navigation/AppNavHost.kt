@@ -25,6 +25,7 @@ fun AppNavHost() {
         composable(Screen.Dashboard.route) {
             DashboardScreen(
                 onOpenTrips = { navController.navigate(Screen.Trips.route) },
+                onOpenTrip = { tripId -> navController.navigate(Screen.TripDetail.createRoute(tripId)) },
                 onOpenCharges = { navController.navigate(Screen.Charges.route) },
                 onOpenStats = { navController.navigate(Screen.Stats.route) },
                 onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
