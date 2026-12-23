@@ -152,6 +152,11 @@ fun SettingsScreen(
                 onSave = viewModel::saveElectricityTariff,
             )
 
+            ThermalComparisonCard(
+                settings = settings,
+                onSave = viewModel::saveThermalComparison,
+            )
+
             Button(
                 onClick = onOpenAdvanced,
                 modifier = Modifier.fillMaxWidth(),
@@ -381,6 +386,73 @@ private fun ElectricityTariffCard(
                         )
                     }
                 }
+            }
+            error?.let { validationError ->
+                Text(
+                    validationError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThermalComparisonCard(
+    settings: UserSettings?,
+    onSave: (Double, Double) -> Unit,
+) {
+    var consumption by remember(settings?.thermalConsumptionL100) {
+        mutableStateOf(formatTariffRate(settings?.thermalConsumptionL100 ?: 6.0))
+    }
+    var fuelPrice by remember(settings?.thermalFuelEurPerL) {
+        mutableStateOf(formatTariffRate(settings?.thermalFuelEurPerL ?: 1.80))
+    }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(settings, consumption, fuelPrice) {
+        if (settings == null) return@LaunchedEffect
+        val parsedConsumption = parseTariffRate(consumption)?.takeIf { it > 0.0 }
+        val parsedFuelPrice = parseTariffRate(fuelPrice)?.takeIf { it > 0.0 }
+        if (parsedConsumption == null || parsedFuelPrice == null) {
+            error = "Valeurs invalides."
+            return@LaunchedEffect
+        }
+        error = null
+        if (settings.thermalConsumptionL100 != parsedConsumption ||
+            settings.thermalFuelEurPerL != parsedFuelPrice
+        ) {
+            onSave(parsedConsumption, parsedFuelPrice)
+        }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Comparaison thermique", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = consumption,
+                    onValueChange = { consumption = it },
+                    label = { Text("Conso (L/100 km)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = fuelPrice,
+                    onValueChange = { fuelPrice = it },
+                    label = { Text("Essence (€/L)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
             }
             error?.let { validationError ->
                 Text(

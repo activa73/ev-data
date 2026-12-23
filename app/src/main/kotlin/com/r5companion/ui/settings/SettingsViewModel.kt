@@ -83,6 +83,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun saveThermalComparison(consumptionL100: Double, fuelEurPerL: Double) {
+        viewModelScope.launch {
+            settingsRepository.setThermalComparisonSettings(
+                consumptionL100 = consumptionL100,
+                fuelEurPerL = fuelEurPerL,
+            )
+        }
+    }
+
     fun saveRenaultCredentials(
         email: String,
         password: String,

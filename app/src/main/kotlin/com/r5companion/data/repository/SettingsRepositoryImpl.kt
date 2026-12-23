@@ -48,4 +48,12 @@ class SettingsRepositoryImpl @Inject constructor(
         hpEurPerKwh = hpEurPerKwh,
         hcRanges = hcRanges,
     )
+
+    override suspend fun setThermalComparisonSettings(
+        consumptionL100: Double,
+        fuelEurPerL: Double,
+    ) = dataStore.setThermalComparisonSettings(
+        consumptionL100 = consumptionL100,
+        fuelEurPerL = fuelEurPerL,
+    )
 }

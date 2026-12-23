@@ -56,6 +56,24 @@ class BuildPeriodSummaryUseCaseTest {
     )
 
     @Test
+    fun `thermal comparator uses configured fuel consumption and price`() {
+        val customSettings = settings.copy(
+            thermalConsumptionL100 = 5.0,
+            thermalFuelEurPerL = 2.0,
+        )
+
+        val summary = useCase(
+            listOf(trip(1, 100.0)),
+            emptyList(),
+            Period.MOIS,
+            customSettings,
+            now,
+        )
+
+        assertEquals(10.0, summary.thermalCostEur, 1e-9)
+    }
+
+    @Test
     fun `month filter excludes older trips`() {
         val trips = listOf(trip(1, 100.0), trip(40, 500.0))
 

@@ -24,4 +24,8 @@ interface SettingsRepository {
         hpEurPerKwh: Double,
         hcRanges: List<HcTimeRange>,
     )
+    suspend fun setThermalComparisonSettings(
+        consumptionL100: Double,
+        fuelEurPerL: Double,
+    )
 }

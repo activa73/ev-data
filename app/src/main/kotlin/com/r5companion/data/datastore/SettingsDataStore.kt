@@ -45,6 +45,8 @@ class SettingsDataStore(private val context: Context) {
                 ?.let { runCatching { json.decodeFromString<List<HcTimeRange>>(it) }.getOrNull() }
                 ?.takeIf { it.isNotEmpty() }
                 ?: listOf(HcTimeRange.DEFAULT_NIGHT),
+            thermalConsumptionL100 = prefs[THERMAL_CONSUMPTION] ?: 6.0,
+            thermalFuelEurPerL = prefs[THERMAL_FUEL] ?: 1.80,
             interfaceColor = prefs[INTERFACE_COLOR]
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,
@@ -89,6 +91,16 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setThermalComparisonSettings(
+        consumptionL100: Double,
+        fuelEurPerL: Double,
+    ) {
+        context.r5SettingsDataStore.edit { prefs ->
+            prefs[THERMAL_CONSUMPTION] = consumptionL100
+            prefs[THERMAL_FUEL] = fuelEurPerL
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
@@ -100,5 +112,7 @@ class SettingsDataStore(private val context: Context) {
         val TARIFF_HC = doublePreferencesKey("tariff_hc")
         val TARIFF_HP = doublePreferencesKey("tariff_hp")
         val HC_RANGES = stringPreferencesKey("hc_ranges")
+        val THERMAL_CONSUMPTION = doublePreferencesKey("thermal_consumption_l100")
+        val THERMAL_FUEL = doublePreferencesKey("thermal_fuel_eur_per_l")
     }
 }
