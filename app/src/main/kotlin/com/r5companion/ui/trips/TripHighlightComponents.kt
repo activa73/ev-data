@@ -60,23 +60,29 @@ fun TripHighlights(
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MetricItem(
                 icon = { MetricIcon(MetricKind.DISTANCE) },
                 value = "%.1f km".format(trip.metrics.distanceKm),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1.0f),
             )
             MetricItem(
                 icon = { MetricIcon(MetricKind.DURATION) },
                 value = formatDurationHhMm(trip.metrics.durationSec),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.85f),
             )
             MetricItem(
                 icon = { MetricIcon(MetricKind.CONSUMPTION) },
                 value = trip.metrics.consumptionKwh100Km
                     ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
-                modifier = Modifier.weight(1.5f),
+                modifier = Modifier.weight(1.7f),
+            )
+            MetricItem(
+                icon = { MetricIcon(MetricKind.COST) },
+                value = trip.metrics.estimatedCostEur
+                    ?.let { "%.2f €".format(it) } ?: "—",
+                modifier = Modifier.weight(0.95f),
             )
         }
         if (extended) {
