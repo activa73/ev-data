@@ -54,7 +54,7 @@ enum class StatsMetric(
     ENERGY_CONSUMED("Énergie consommée", "kWh"),
     RECHARGE("Nb recharges", null, isChargingMetric = true),
     CHARGED_KWH("kWh rechargé", "kWh", isChargingMetric = true),
-    ENERGY_CHARGED("Énergie rechargée", "kWh", isChargingMetric = true),
+    ENERGY_CHARGED("Énergie régénérée", "kWh", isChargingMetric = true),
     COST("Coût", "€", isChargingMetric = true);
 
     fun value(bucket: StatsBucket): Double? = when (this) {

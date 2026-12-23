@@ -119,7 +119,7 @@ fun StatsScreen(
                             ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
                     )
                     Text("Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh))
-                    Text("Énergie rechargée : %.1f kWh".format(summary.chargedKwh))
+                    Text("Énergie régénérée : %.1f kWh".format(summary.chargedKwh))
                 }
             }
 
