@@ -28,6 +28,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,9 @@ import com.r5companion.domain.model.RenaultVcd
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleSpecs
-import kotlin.math.roundToInt
 import com.r5companion.service.TripRecordingService
+import com.r5companion.ui.common.formatFrenchDateTime
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,6 +129,28 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             VehicleStatusCard(state.profile, state.telemetry)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = { viewModel.refresh() },
+                    enabled = !state.isRefreshing,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (state.isRefreshing) "Actualisation…" else "Actualiser maintenant")
+                }
+                if (state.isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                }
+            }
+            if (state.refreshFailed) {
+                Text(
+                    text = "Actualisation impossible, dernière donnée conservée.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Button(onClick = onOpenVehicleDetails, modifier = Modifier.fillMaxWidth()) {
                 Text("Toutes les infos véhicule")
             }
@@ -238,6 +262,17 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
                 text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",
             )
             Text(text = "Statut : ${statusLabel(telemetry)}")
+            Text(
+                text = "Source : ${telemetrySourceLabel(telemetry?.source)}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val lastUpdate = vehicleLastUpdateAt(telemetry)
+            Text(
+                text = "Dernière mise à jour : ${
+                    lastUpdate?.let { formatFrenchDateTime(it) } ?: "—"
+                }",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

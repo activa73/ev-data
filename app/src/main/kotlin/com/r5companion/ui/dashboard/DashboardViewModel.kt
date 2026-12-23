@@ -10,6 +10,7 @@ import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,11 +23,13 @@ import javax.inject.Inject
 data class DashboardUiState(
     val telemetry: TelemetrySnapshot? = null,
     val profile: VehicleSpecs? = null,
+    val isRefreshing: Boolean = false,
+    val refreshFailed: Boolean = false,
 )
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    telemetryRepository: TelemetryRepository,
+    private val telemetryRepository: TelemetryRepository,
     settingsRepository: SettingsRepository,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
@@ -46,15 +49,50 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private val _isRefreshing = MutableStateFlow(false)
+    private val _refreshFailed = MutableStateFlow(false)
+    private val _refreshedTelemetry = MutableStateFlow<TelemetrySnapshot?>(null)
+
     val uiState: StateFlow<DashboardUiState> = combine(
         telemetryRepository.observeSnapshot(),
         settingsRepository.settings,
-    ) { telemetry, settings ->
-        runCatching { tripAutoDetectionController.evaluate(telemetry) }
-        DashboardUiState(telemetry = telemetry, profile = settings.activeProfile)
+        _isRefreshing,
+        _refreshFailed,
+        _refreshedTelemetry,
+    ) { telemetry, settings, isRefreshing, refreshFailed, refreshedTelemetry ->
+        val latestTelemetry = if (
+            refreshedTelemetry != null &&
+            refreshedTelemetry.timestamp.toEpochMilliseconds() >=
+            telemetry.timestamp.toEpochMilliseconds()
+        ) {
+            refreshedTelemetry
+        } else {
+            telemetry
+        }
+        runCatching { tripAutoDetectionController.evaluate(latestTelemetry) }
+        DashboardUiState(
+            telemetry = latestTelemetry,
+            profile = settings.activeProfile,
+            isRefreshing = isRefreshing,
+            refreshFailed = refreshFailed,
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DashboardUiState(),
     )
+
+    fun refresh() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            _refreshFailed.value = false
+            val result = runCatching { telemetryRepository.snapshot() }
+            result.fold(
+                onSuccess = { snapshot -> _refreshedTelemetry.value = snapshot },
+                onFailure = { _refreshFailed.value = true },
+            )
+            _isRefreshing.value = false
+        }
+    }
 }
