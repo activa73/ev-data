@@ -1,10 +1,13 @@
 package com.r5companion.ui.dashboard
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -26,8 +29,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -203,15 +216,126 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             )
 
             val pct = telemetry?.batteryPct
-            Text(text = "Batterie : ${pct?.let { "$it %" } ?: "—"}")
+            DashboardMetricLine(
+                kind = DashboardIconKind.BATTERY,
+                text = "Batterie : ${pct?.let { "$it %" } ?: "—"}",
+            )
             LinearProgressIndicator(
                 progress = { (pct ?: 0) / 100f },
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Text(text = "Autonomie : ${telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—"}")
-            Text(text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}")
+            DashboardMetricLine(
+                kind = DashboardIconKind.RANGE,
+                text = "Autonomie : ${telemetry?.rangeKm?.let { "%.0f km".format(it) } ?: "—"}",
+            )
+            DashboardMetricLine(
+                kind = DashboardIconKind.ODOMETER,
+                text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",
+            )
             Text(text = "Statut : ${statusLabel(telemetry)}")
+        }
+    }
+}
+
+private enum class DashboardIconKind { BATTERY, RANGE, ODOMETER }
+
+@Composable
+private fun DashboardMetricLine(kind: DashboardIconKind, text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DashboardMetricIcon(kind)
+        Text(text = text)
+    }
+}
+
+@Composable
+private fun DashboardMetricIcon(kind: DashboardIconKind) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val description = when (kind) {
+        DashboardIconKind.BATTERY -> "Batterie"
+        DashboardIconKind.RANGE -> "Autonomie"
+        DashboardIconKind.ODOMETER -> "Kilométrage"
+    }
+    Canvas(
+        modifier = Modifier
+            .size(18.dp)
+            .semantics { contentDescription = description },
+    ) {
+        val stroke = 1.7.dp.toPx()
+        when (kind) {
+            DashboardIconKind.BATTERY -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(1.5.dp.toPx(), 4.5.dp.toPx()),
+                    size = Size(12.dp.toPx(), 9.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                    style = Stroke(width = stroke),
+                )
+                drawRoundRect(
+                    color = color.copy(alpha = 0.65f),
+                    topLeft = Offset(3.5.dp.toPx(), 6.5.dp.toPx()),
+                    size = Size(8.dp.toPx(), 5.dp.toPx()),
+                    cornerRadius = CornerRadius(1.dp.toPx()),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(15.dp.toPx(), 7.5.dp.toPx()),
+                    end = Offset(15.dp.toPx(), 10.5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            DashboardIconKind.RANGE -> {
+                val center = Offset(9.dp.toPx(), 11.dp.toPx())
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(2.5.dp.toPx(), 4.5.dp.toPx()),
+                    size = Size(13.dp.toPx(), 13.dp.toPx()),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+                drawLine(
+                    color = color,
+                    start = center,
+                    end = Offset(12.5.dp.toPx(), 6.5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(color = color, radius = 1.4.dp.toPx(), center = center)
+            }
+            DashboardIconKind.ODOMETER -> {
+                val path = Path().apply {
+                    moveTo(3.5.dp.toPx(), 14.dp.toPx())
+                    cubicTo(
+                        3.5.dp.toPx(),
+                        8.dp.toPx(),
+                        14.5.dp.toPx(),
+                        10.dp.toPx(),
+                        14.5.dp.toPx(),
+                        4.dp.toPx(),
+                    )
+                }
+                drawPath(
+                    path = path,
+                    color = color,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+                drawCircle(
+                    color = color,
+                    radius = 2.dp.toPx(),
+                    center = Offset(3.5.dp.toPx(), 14.dp.toPx()),
+                )
+                drawCircle(
+                    color = color,
+                    radius = 2.dp.toPx(),
+                    center = Offset(14.5.dp.toPx(), 4.dp.toPx()),
+                )
+            }
         }
     }
 }
