@@ -2,6 +2,8 @@ package com.r5companion.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.r5companion.data.geocoding.TripAddressResolver
+import com.r5companion.data.geocoding.TripAddresses
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.Trip
@@ -11,10 +13,12 @@ import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
+import com.r5companion.ui.trips.TripItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -35,9 +39,41 @@ class DashboardViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     settingsRepository: SettingsRepository,
     tripRepository: TripRepository,
+    private val tripAddressResolver: TripAddressResolver,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
 ) : ViewModel() {
+
+    private val _isRefreshing = MutableStateFlow(false)
+    private val _refreshFailed = MutableStateFlow(false)
+    private val _refreshedTelemetry = MutableStateFlow<TelemetrySnapshot?>(null)
+
+    private val lastTripRaw: StateFlow<Trip?> = tripRepository.observeTrips()
+        .map { trips -> trips.maxByOrNull { it.summary.startTime } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    private val lastTripAddresses = MutableStateFlow<TripAddresses?>(null)
+
+    val lastTrip: StateFlow<TripItem?> = combine(lastTripRaw, lastTripAddresses) { trip, addresses ->
+        if (trip == null) {
+            null
+        } else {
+            val resolved = addresses ?: tripAddressResolver.fallback(trip)
+            TripItem(
+                trip = trip,
+                startAddress = resolved.start,
+                endAddress = resolved.end,
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
 
     init {
         viewModelScope.launch {
@@ -51,19 +87,16 @@ class DashboardViewModel @Inject constructor(
                     runCatching { detectVehicleProfileUseCase.reconcileBatteryFromVcd(vcd) }
                 }
         }
+        viewModelScope.launch {
+            lastTripRaw.collectLatest { trip ->
+                lastTripAddresses.value = if (trip == null) {
+                    null
+                } else {
+                    tripAddressResolver.resolve(trip)
+                }
+            }
+        }
     }
-
-    private val _isRefreshing = MutableStateFlow(false)
-    private val _refreshFailed = MutableStateFlow(false)
-    private val _refreshedTelemetry = MutableStateFlow<TelemetrySnapshot?>(null)
-
-    val lastTrip: StateFlow<Trip?> = tripRepository.observeTrips()
-        .map { trips -> trips.maxByOrNull { it.summary.startTime } }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
-        )
 
     val uiState: StateFlow<DashboardUiState> = combine(
         telemetryRepository.observeSnapshot(),
