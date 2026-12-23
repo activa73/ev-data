@@ -66,7 +66,7 @@ private fun StatsInfoIcon(kind: StatsInfoIconKind) {
         StatsInfoIconKind.CONSUMPTION -> "Consommation moyenne"
         StatsInfoIconKind.ENERGY -> "Énergie consommée"
         StatsInfoIconKind.CHARGES -> "Nombre de recharges"
-        StatsInfoIconKind.CHARGED_KWH -> "kWh rechargé"
+        StatsInfoIconKind.CHARGED_KWH -> "Énergie rechargée"
         StatsInfoIconKind.REGENERATED -> "Énergie régénérée"
         StatsInfoIconKind.COST -> "Coût"
         StatsInfoIconKind.THERMAL -> "Coût essence équivalent"

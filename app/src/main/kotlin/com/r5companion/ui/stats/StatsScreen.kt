@@ -133,16 +133,16 @@ fun StatsScreen(
                         text = "Énergie consommée : %.1f kWh".format(summary.energyConsumedKwh),
                     )
                     StatsInfoRow(
+                        kind = StatsInfoIconKind.REGENERATED,
+                        text = "Énergie régénérée : %.1f kWh".format(summary.chargedKwh),
+                    )
+                    StatsInfoRow(
                         kind = StatsInfoIconKind.CHARGES,
                         text = "Nb recharges : ${summary.chargeCount}",
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.CHARGED_KWH,
-                        text = "kWh rechargé : %.1f kWh".format(summary.chargedKwh),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.REGENERATED,
-                        text = "Énergie régénérée : %.1f kWh".format(summary.chargedKwh),
+                        text = "Énergie rechargée : %.1f kWh".format(summary.chargedKwh),
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.COST,
