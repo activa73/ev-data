@@ -4,14 +4,23 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,15 +40,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.BuildConfig
 import com.r5companion.data.bluetooth.isLikelyVehicleName
+import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.ui.theme.interfaceColorSwatch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +151,11 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            InterfaceColorCard(
+                selected = settings?.interfaceColor ?: InterfaceColor.DEFAULT,
+                onSelect = viewModel::selectInterfaceColor,
+            )
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -345,6 +364,68 @@ fun SettingsScreen(
                     "Clés Supabase : local.properties (non commité).",
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InterfaceColorCard(
+    selected: InterfaceColor,
+    onSelect: (InterfaceColor) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Couleur de l'interface", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Coloris disponibles sur la Renault 5 E-Tech electric.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                InterfaceColor.entries.forEach { color ->
+                    val isSelected = color == selected
+                    Column(
+                        modifier = Modifier
+                            .width(84.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelect(color) }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    shape = CircleShape,
+                                )
+                                .padding(5.dp)
+                                .clip(CircleShape)
+                                .background(interfaceColorSwatch(color)),
+                        )
+                        Text(
+                            text = color.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
         }
     }
 }

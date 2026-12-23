@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -31,6 +32,9 @@ class SettingsDataStore(private val context: Context) {
                 TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.MOCK.name)
             }.getOrDefault(TelemetrySource.MOCK),
             bluetoothMacAddress = prefs[BLUETOOTH_MAC],
+            interfaceColor = prefs[INTERFACE_COLOR]
+                ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
+                ?: InterfaceColor.DEFAULT,
         )
     }
 
@@ -52,10 +56,15 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setInterfaceColor(color: InterfaceColor) {
+        context.r5SettingsDataStore.edit { prefs -> prefs[INTERFACE_COLOR] = color.name }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
         val TELEMETRY_SOURCE = stringPreferencesKey("telemetry_source")
         val BLUETOOTH_MAC = stringPreferencesKey("bluetooth_mac")
+        val INTERFACE_COLOR = stringPreferencesKey("interface_color")
     }
 }

@@ -1,5 +1,6 @@
 package com.r5companion.domain.repository
 
+import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -13,4 +14,5 @@ interface SettingsRepository {
     suspend fun setTelemetrySource(source: TelemetrySource)
     suspend fun setActiveProfile(specs: VehicleSpecs)
     suspend fun setBluetoothMacAddress(mac: String?)
+    suspend fun setInterfaceColor(color: InterfaceColor)
 }

@@ -1,6 +1,7 @@
 package com.r5companion.data.repository
 
 import com.r5companion.data.datastore.SettingsDataStore
+import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleSpecs
@@ -29,4 +30,6 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setBluetoothMacAddress(mac: String?) =
         dataStore.setBluetoothMacAddress(mac)
 
+    override suspend fun setInterfaceColor(color: InterfaceColor) =
+        dataStore.setInterfaceColor(color)
 }

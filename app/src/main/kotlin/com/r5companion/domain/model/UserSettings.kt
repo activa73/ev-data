@@ -12,4 +12,5 @@ data class UserSettings(
     val thermalConsumptionL100: Double = 6.0,
     val thermalFuelEurPerL: Double = 1.80,
     val idleTimeoutMin: Long = 10,
+    val interfaceColor: InterfaceColor = InterfaceColor.DEFAULT,
 )

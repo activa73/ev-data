@@ -8,6 +8,7 @@ import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
@@ -56,6 +57,10 @@ class SettingsViewModel @Inject constructor(
 
     fun selectSource(source: TelemetrySource) {
         viewModelScope.launch { settingsRepository.setTelemetrySource(source) }
+    }
+
+    fun selectInterfaceColor(color: InterfaceColor) {
+        viewModelScope.launch { settingsRepository.setInterfaceColor(color) }
     }
 
     fun saveRenaultCredentials(
