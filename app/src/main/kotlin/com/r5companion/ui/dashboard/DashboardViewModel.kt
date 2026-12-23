@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
+import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.VehicleSpecs
+import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
@@ -39,7 +41,8 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     private val settingsRepository: SettingsRepository,
-    tripRepository: TripRepository,
+    private val tripRepository: TripRepository,
+    private val chargeRepository: ChargeRepository,
     private val tripAddressResolver: TripAddressResolver,
     private val bluetoothMacScanner: BluetoothMacScanner,
     tripAutoDetectionController: TripAutoDetectionController,
@@ -59,6 +62,17 @@ class DashboardViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )
+
+    val pendingSyncCount: StateFlow<Int> = combine(
+        tripRepository.observeTrips(),
+        chargeRepository.observeCharges(),
+    ) { trips: List<Trip>, charges: List<Charge> ->
+        countPendingSync(trips, charges)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 0,
+    )
 
     private val lastTripAddresses = MutableStateFlow<TripAddresses?>(null)
 
