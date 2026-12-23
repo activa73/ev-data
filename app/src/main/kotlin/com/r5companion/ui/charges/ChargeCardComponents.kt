@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.isHomeCharge
 import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -56,6 +57,7 @@ internal fun ChargeRow(
     onCategoryClick: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val costEditable = !charge.isHomeCharge()
     Card(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -140,7 +142,9 @@ internal fun ChargeRow(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onCostClick)
+                        .then(
+                            if (costEditable) Modifier.clickable(onClick = onCostClick) else Modifier,
+                        )
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -163,11 +167,13 @@ internal fun ChargeRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        "▾",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                    )
+                    if (costEditable) {
+                        Text(
+                            "▾",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                        )
+                    }
                 }
             }
             if (showDelete) {

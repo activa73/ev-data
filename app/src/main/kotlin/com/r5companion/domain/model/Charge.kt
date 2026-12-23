@@ -24,3 +24,7 @@ data class Charge(
     val isSynced: Boolean = false,
     val createdAt: Instant = Clock.System.now(),
 )
+
+fun Charge.isHomeCharge(): Boolean =
+    locationType == ChargeLocation.DOMICILE ||
+        locationName?.trim()?.equals("DOMICILE", ignoreCase = true) == true

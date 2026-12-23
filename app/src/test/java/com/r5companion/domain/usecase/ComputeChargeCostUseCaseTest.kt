@@ -5,8 +5,10 @@ import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.model.VehicleProfilePreset
 import com.r5companion.domain.model.VehicleSpecs
+import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.ZoneId
 
 class ComputeChargeCostUseCaseTest {
 
@@ -71,5 +73,32 @@ class ComputeChargeCostUseCaseTest {
         assertEquals(2.0, useCase(10.0, minute(3), twoRanges), 1e-9)
         assertEquals(2.0, useCase(10.0, minute(13), twoRanges), 1e-9)
         assertEquals(2.7, useCase(10.0, minute(10), twoRanges), 1e-9)
+    }
+
+    @Test
+    fun `duration cost splits energy between peak and off peak`() {
+        val start = Instant.parse("2026-12-23T21:00:00Z")
+        val end = Instant.parse("2026-12-23T23:00:00Z")
+
+        val cost = useCase(10.0, start, end, settings, ZoneId.of("UTC"))
+
+        assertEquals(2.35, cost, 1e-9)
+    }
+
+    @Test
+    fun `duration cost uses standard tariff all day`() {
+        val standard = settings.copy(
+            tariffType = ElectricityTariffType.STANDARD,
+            tariffStandardEurPerKwh = 0.30,
+        )
+        val cost = useCase(
+            10.0,
+            Instant.parse("2026-12-23T21:00:00Z"),
+            Instant.parse("2026-12-23T23:00:00Z"),
+            standard,
+            ZoneId.of("UTC"),
+        )
+
+        assertEquals(3.0, cost, 1e-9)
     }
 }

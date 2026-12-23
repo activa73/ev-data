@@ -4,14 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.geocoding.ChargeAddressResolver
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.ChargeLocation
+import com.r5companion.domain.model.isHomeCharge
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
+import com.r5companion.domain.repository.SettingsRepository
+import com.r5companion.domain.usecase.ComputeChargeCostUseCase
 import com.r5companion.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +42,8 @@ data class ChargesJournalUiState(
 class ChargesViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val chargingPlaceRepository: ChargingPlaceRepository,
+    private val settingsRepository: SettingsRepository,
+    private val costUseCase: ComputeChargeCostUseCase,
     private val chargeAddressResolver: ChargeAddressResolver,
 ) : ViewModel() {
 
@@ -106,6 +113,7 @@ class ChargesViewModel @Inject constructor(
     fun updateChargeCost(id: String, costEur: Double) {
         if (!costEur.isFinite() || costEur < 0.0) return
         val realCharge = charges.value.firstOrNull { it.id == id } ?: return
+        if (realCharge.isHomeCharge()) return
         viewModelScope.launch {
             chargeRepository.updateCharge(
                 realCharge.copy(
@@ -122,12 +130,46 @@ class ChargesViewModel @Inject constructor(
 
         val realCharge = charges.value.firstOrNull { it.id == id } ?: return
         viewModelScope.launch {
+            val settings = settingsRepository.settings.first()
+            val updatedLocationType = when {
+                value.equals("DOMICILE", ignoreCase = true) -> ChargeLocation.DOMICILE
+                value.equals("TRAVAIL", ignoreCase = true) -> ChargeLocation.TRAVAIL
+                realCharge.locationType == ChargeLocation.DOMICILE ||
+                    realCharge.locationType == ChargeLocation.TRAVAIL -> ChargeLocation.EXTERIEUR
+                else -> realCharge.locationType
+            }
             charges.value
                 .filter { target -> isWithinChargeMargin(target, realCharge) }
                 .forEach { target ->
-                    if (target.locationName != value) {
+                    val becomingHome = updatedLocationType == ChargeLocation.DOMICILE &&
+                        (target.locationType != ChargeLocation.DOMICILE ||
+                            target.locationName != value)
+                    val updatedCost = if (
+                        (target.costEur == null || becomingHome) &&
+                        updatedLocationType == ChargeLocation.DOMICILE &&
+                        target.endTime != null &&
+                        target.energyAddedKwh != null
+                    ) {
+                        costUseCase(
+                            energyKwh = target.energyAddedKwh ?: 0.0,
+                            start = target.startTime,
+                            end = target.endTime,
+                            settings = settings,
+                        )
+                    } else {
+                        target.costEur
+                    }
+                    if (target.locationName != value ||
+                        target.locationType != updatedLocationType ||
+                        target.costEur != updatedCost
+                    ) {
                         chargeRepository.updateCharge(
-                            target.copy(locationName = value, isSynced = false),
+                            target.copy(
+                                locationName = value,
+                                locationType = updatedLocationType,
+                                costEur = updatedCost,
+                                isSynced = false,
+                            ),
                         )
                     }
                 }

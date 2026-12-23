@@ -6,15 +6,13 @@ import androidx.work.WorkerParameters
 import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.ChargingStatus
+import com.r5companion.domain.model.isHomeCharge
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.usecase.ComputeChargeCostUseCase
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import java.util.UUID
 
 /** Détecte passage en charge / fin de charge et enregistre localement (isSynced = false). */
@@ -71,16 +69,18 @@ class ChargeDetectionWorker(
                 } else {
                     0.0
                 }
-                val startTime = active.startTime
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                val startMinuteOfDay = startTime.hour * 60 + startTime.minute
+                val cost = if (active.costEur == null && active.isHomeCharge()) {
+                    costUseCase(addedKwh, active.startTime, telemetry.timestamp, settings)
+                } else {
+                    active.costEur
+                }
                 chargeRepository.updateCharge(
                     active.copy(
                         endTime = telemetry.timestamp,
                         endBatteryPct = telemetry.batteryPct,
                         energyAddedKwh = addedKwh,
                         avgPowerKw = telemetry.chargingPowerKw,
-                        costEur = costUseCase(addedKwh, startMinuteOfDay, settings),
+                        costEur = cost,
                     ),
                 )
             }
