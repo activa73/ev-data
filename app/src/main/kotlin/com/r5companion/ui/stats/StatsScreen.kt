@@ -33,6 +33,7 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.usecase.Period
+import com.r5companion.ui.common.formatDurationHhMm
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -121,16 +122,16 @@ fun StatsScreen(
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.DURATION,
-                        text = "Durée de conduite : %d s".format(summary.durationSec),
+                        text = "Durée : ${formatDurationHhMm(summary.durationSec)}",
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.CONSUMPTION,
-                        text = "Conso moyenne : " + (summary.consumptionKwh100Km
+                        text = "Consommation : " + (summary.consumptionKwh100Km
                             ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
                     )
                     StatsInfoRow(
                         kind = StatsInfoIconKind.ENERGY,
-                        text = "Énergie consommée / régénérée : %.1f / %.1f kWh".format(
+                        text = "Énergie consommée / récupérée : %.1f / %.1f kWh".format(
                             summary.energyConsumedKwh,
                             summary.chargedKwh,
                         ),

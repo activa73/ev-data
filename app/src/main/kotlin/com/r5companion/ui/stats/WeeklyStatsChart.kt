@@ -50,9 +50,9 @@ enum class StatsMetric(
 ) {
     TRIPS("Nb trajets", null),
     DISTANCE("Distance", "km"),
-    DURATION("Durée de conduite", "min"),
-    AVG_CONSUMPTION("Conso moyenne", "kWh/100 km"),
-    ENERGY("Énergie consommée / régénérée", "kWh", isBidirectional = true),
+    DURATION("Durée", "min"),
+    AVG_CONSUMPTION("Consommation", "kWh/100 km"),
+    ENERGY("Énergie consommée / récupérée", "kWh", isBidirectional = true),
     RECHARGE("Nb recharges", null, isChargingMetric = true),
     CHARGED_KWH("Énergie rechargée", "kWh", isChargingMetric = true),
     COST("Coût", "€", isChargingMetric = true);
