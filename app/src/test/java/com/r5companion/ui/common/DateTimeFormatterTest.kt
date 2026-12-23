@@ -33,4 +33,17 @@ class DateTimeFormatterTest {
 
         assertEquals("mardi 2 décembre 2025 9h05", text)
     }
+
+    @Test
+    fun `formats compact date time as day month year hour minute`() {
+        val instant = Instant.parse("2026-12-23T09:05:00Z")
+
+        val text = formatShortDateTime(
+            instant = instant,
+            zoneId = ZoneId.of("UTC"),
+            locale = Locale.FRENCH,
+        )
+
+        assertEquals("23/12/26 09:05", text)
+    }
 }

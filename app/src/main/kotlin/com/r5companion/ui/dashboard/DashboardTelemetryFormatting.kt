@@ -2,7 +2,9 @@ package com.r5companion.ui.dashboard
 
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
+import com.r5companion.ui.common.formatShortDateTime
 import kotlinx.datetime.Instant
+import java.time.ZoneId
 
 internal fun telemetrySourceLabel(source: TelemetrySource?): String = when (source) {
     TelemetrySource.KAMEREON -> "Kamereon"
@@ -33,4 +35,20 @@ internal fun vehicleLastUpdateAt(snapshot: TelemetrySnapshot?): Instant? {
     } else {
         actualUpdate ?: snapshot.timestamp
     }
+}
+
+/**
+ * Ligne compacte : source · dernière donnée véhicule · dernière actualisation.
+ * Ex. « Kamereon · 22/12/26 20:57 · 23/12/26 10:47 ».
+ */
+internal fun dashboardFreshnessLine(
+    snapshot: TelemetrySnapshot?,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String {
+    val source = telemetrySourceLabel(snapshot?.source)
+    val vehicleUpdate = vehicleLastUpdateAt(snapshot)
+        ?.let { formatShortDateTime(it, zoneId) } ?: "—"
+    val lastRefresh = lastRefreshAt(snapshot)
+        ?.let { formatShortDateTime(it, zoneId) } ?: "—"
+    return "$source · $vehicleUpdate · $lastRefresh"
 }

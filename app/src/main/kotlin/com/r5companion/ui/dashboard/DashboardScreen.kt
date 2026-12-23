@@ -52,7 +52,6 @@ import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.VehicleSpecs
 import com.r5companion.service.TripRecordingService
-import com.r5companion.ui.common.formatFrenchDateTime
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -263,22 +262,9 @@ private fun VehicleStatusCard(profile: VehicleSpecs?, telemetry: TelemetrySnapsh
             )
             Text(text = "Statut : ${statusLabel(telemetry)}")
             Text(
-                text = "Source : ${telemetrySourceLabel(telemetry?.source)}",
+                text = dashboardFreshnessLine(telemetry),
                 style = MaterialTheme.typography.bodySmall,
-            )
-            val lastUpdate = vehicleLastUpdateAt(telemetry)
-            Text(
-                text = "Dernière mise à jour véhicule : ${
-                    lastUpdate?.let { formatFrenchDateTime(it) } ?: "—"
-                }",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            val lastRefresh = lastRefreshAt(telemetry)
-            Text(
-                text = "Dernière actualisation : ${
-                    lastRefresh?.let { formatFrenchDateTime(it) } ?: "—"
-                }",
-                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
             )
         }
     }

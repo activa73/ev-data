@@ -7,6 +7,7 @@ import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.ZoneId
 
 class DashboardTelemetryFormattingTest {
 
@@ -73,5 +74,28 @@ class DashboardTelemetryFormattingTest {
         )
 
         assertEquals(snapshotTime, vehicleLastUpdateAt(snapshot))
+    }
+
+    @Test
+    fun `freshness line is compact on a single line`() {
+        val snapshot = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            source = TelemetrySource.KAMEREON,
+            details = VehicleTelemetryDetails(
+                battery = com.r5companion.domain.model.BatteryTelemetry(
+                    updatedAt = Instant.parse("2026-12-22T19:57:00Z"),
+                ),
+            ),
+        )
+
+        assertEquals(
+            "Kamereon · 22/12/26 19:57 · 23/12/26 09:47",
+            dashboardFreshnessLine(snapshot, ZoneId.of("UTC")),
+        )
+    }
+
+    @Test
+    fun `freshness line handles missing data`() {
+        assertEquals("— · — · —", dashboardFreshnessLine(null, ZoneId.of("UTC")))
     }
 }
