@@ -30,13 +30,14 @@ class BuildYearlyStatsUseCaseTest {
         ),
     )
 
-    private fun charge(id: String, start: Instant, energyKwh: Double) = Charge(
+    private fun charge(id: String, start: Instant, energyKwh: Double, costEur: Double? = null) = Charge(
         id = id,
         vehicleProfileId = "test",
         vehicleProfileName = "Test",
         batteryCapacityKwh = 52.0,
         startTime = start,
         energyAddedKwh = energyKwh,
+        costEur = costEur,
     )
 
     @Test
@@ -62,7 +63,7 @@ class BuildYearlyStatsUseCaseTest {
         )
         val charges = listOf(
             charge("week-5-charge", Instant.parse("2026-01-30T20:00:00Z"), 6.0),
-            charge("week-52-charge", Instant.parse("2026-12-21T20:00:00Z"), 4.0),
+            charge("week-52-charge", Instant.parse("2026-12-21T20:00:00Z"), 4.0, 2.50),
             charge("previous-year-charge", Instant.parse("2025-12-20T20:00:00Z"), 9.0),
         )
 
@@ -77,6 +78,8 @@ class BuildYearlyStatsUseCaseTest {
         assertEquals(20.0, stats.weeks[51].distanceKm, 1e-9)
         assertEquals(20.0, stats.weeks[51].consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(4.0, stats.weeks[51].chargedKwh, 1e-9)
+        assertEquals(1, stats.weeks[51].chargeCount)
+        assertEquals(2.50, stats.weeks[51].chargingCostEur, 1e-9)
         assertNull(stats.weeks[1].consumptionKwh100Km)
         assertEquals(0, stats.weeks[1].tripCount)
     }

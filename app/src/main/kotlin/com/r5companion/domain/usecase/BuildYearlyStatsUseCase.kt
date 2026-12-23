@@ -40,6 +40,8 @@ class BuildYearlyStatsUseCase @Inject constructor() {
                     null
                 },
                 chargedKwh = weekCharges.sumOf { it.energyAddedKwh ?: 0.0 },
+                chargeCount = weekCharges.size,
+                chargingCostEur = weekCharges.sumOf { it.costEur ?: 0.0 },
             )
         }
         return YearlyStats(weeks = weeks)

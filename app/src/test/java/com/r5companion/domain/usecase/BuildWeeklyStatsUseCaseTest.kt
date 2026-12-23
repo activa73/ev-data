@@ -38,13 +38,14 @@ class BuildWeeklyStatsUseCaseTest {
         ),
     )
 
-    private fun charge(id: String, start: Instant, energyKwh: Double) = Charge(
+    private fun charge(id: String, start: Instant, energyKwh: Double, costEur: Double? = null) = Charge(
         id = id,
         vehicleProfileId = "test",
         vehicleProfileName = "Test",
         batteryCapacityKwh = 52.0,
         startTime = start,
         energyAddedKwh = energyKwh,
+        costEur = costEur,
     )
 
     @Test
@@ -56,8 +57,8 @@ class BuildWeeklyStatsUseCaseTest {
             trip("prev-sun", Instant.parse("2026-12-20T09:00:00Z"), 99.0, 15.0, 3600L),
         )
         val charges = listOf(
-            charge("mon-charge", Instant.parse("2026-12-21T12:00:00Z"), 5.0),
-            charge("tue-charge", Instant.parse("2026-12-22T20:00:00Z"), 2.0),
+            charge("mon-charge", Instant.parse("2026-12-21T12:00:00Z"), 5.0, 1.25),
+            charge("tue-charge", Instant.parse("2026-12-22T20:00:00Z"), 2.0, 0.75),
             charge("prev-sun-charge", Instant.parse("2026-12-20T12:00:00Z"), 8.0),
         )
 
@@ -74,12 +75,16 @@ class BuildWeeklyStatsUseCaseTest {
         assertEquals(4.0, monday.energyConsumedKwh, 1e-9)
         assertEquals(16.0, monday.consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(5.0, monday.chargedKwh, 1e-9)
+        assertEquals(1, monday.chargeCount)
+        assertEquals(1.25, monday.chargingCostEur, 1e-9)
 
         val tuesday = stats.days[1]
         assertEquals(1, tuesday.tripCount)
         assertEquals(30.0, tuesday.distanceKm, 1e-9)
         assertEquals(20.0, tuesday.consumptionKwh100Km ?: 0.0, 1e-9)
         assertEquals(2.0, tuesday.chargedKwh, 1e-9)
+        assertEquals(1, tuesday.chargeCount)
+        assertEquals(0.75, tuesday.chargingCostEur, 1e-9)
 
         assertNull(stats.days[2].consumptionKwh100Km)
         assertEquals(0, stats.days[2].tripCount)

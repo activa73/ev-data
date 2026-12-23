@@ -47,7 +47,9 @@ enum class StatsMetric(val label: String, val unit: String?) {
     DURATION("Durée de conduite", "min"),
     AVG_CONSUMPTION("Conso moyenne", "kWh/100 km"),
     ENERGY_CONSUMED("Énergie consommée", "kWh"),
-    ENERGY_CHARGED("Énergie rechargée", "kWh");
+    ENERGY_CHARGED("Énergie rechargée", "kWh"),
+    RECHARGE("Rechargement", null),
+    COST("Coût", "€");
 
     fun value(bucket: StatsBucket): Double? = when (this) {
         TRIPS -> bucket.tripCount.toDouble()
@@ -56,6 +58,8 @@ enum class StatsMetric(val label: String, val unit: String?) {
         AVG_CONSUMPTION -> bucket.consumptionKwh100Km
         ENERGY_CONSUMED -> bucket.energyConsumedKwh
         ENERGY_CHARGED -> bucket.chargedKwh
+        RECHARGE -> bucket.chargeCount.toDouble()
+        COST -> bucket.chargingCostEur
     }
 
     fun average(buckets: List<StatsBucket>): Double {
@@ -65,10 +69,13 @@ enum class StatsMetric(val label: String, val unit: String?) {
 
     fun axisLabel(): String = unit?.let { "$label ($it)" } ?: label
 
-    fun formatValue(value: Double): String = formatNumber(value)
+    fun formatValue(value: Double): String = formatForUnit(value)
 
     fun formatWithUnit(value: Double): String =
-        unit?.let { "${formatNumber(value)} $it" } ?: formatNumber(value)
+        unit?.let { "${formatForUnit(value)} $it" } ?: formatForUnit(value)
+
+    private fun formatForUnit(value: Double): String =
+        if (unit == "€") "%.2f".format(value) else formatNumber(value)
 
     private companion object {
         fun formatNumber(value: Double): String = when {
