@@ -32,9 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.r5companion.domain.usecase.ComparisonMetric
 import com.r5companion.domain.usecase.Period
+import com.r5companion.domain.usecase.PeriodComparison
 import com.r5companion.ui.common.formatDurationHhMm
 import java.io.File
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -43,6 +46,7 @@ fun StatsScreen(
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val comparison by viewModel.comparison.collectAsStateWithLifecycle()
     val weeklyStats by viewModel.weeklyStats.collectAsStateWithLifecycle()
     val monthlyStats by viewModel.monthlyStats.collectAsStateWithLifecycle()
     val yearlyStats by viewModel.yearlyStats.collectAsStateWithLifecycle()
@@ -151,6 +155,10 @@ fun StatsScreen(
                 }
             }
 
+            if (selectedPeriod != Period.TOUT) {
+                comparison?.let { PeriodComparisonCard(comparison = it) }
+            }
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -177,6 +185,80 @@ fun StatsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PeriodComparisonCard(comparison: PeriodComparison) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Comparaison", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = if (comparison.comparableToDate) {
+                    "Période précédente à date comparable"
+                } else {
+                    "Période précédente complète"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!comparison.hasPreviousData) {
+                Text(
+                    text = "Aucune donnée sur la période précédente.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ComparisonRow(
+                kind = StatsInfoIconKind.DISTANCE,
+                label = "Distance",
+                value = comparison.distanceKm.current?.let { "%.1f km".format(it) } ?: "—",
+                metric = comparison.distanceKm,
+            )
+            ComparisonRow(
+                kind = StatsInfoIconKind.TRIPS,
+                label = "Trajets",
+                value = comparison.tripCount.current?.let { "%.0f".format(it) } ?: "—",
+                metric = comparison.tripCount,
+            )
+            ComparisonRow(
+                kind = StatsInfoIconKind.CONSUMPTION,
+                label = "Consommation",
+                value = comparison.consumptionKwh100Km.current
+                    ?.let { "%.1f kWh/100 km".format(it) } ?: "—",
+                metric = comparison.consumptionKwh100Km,
+            )
+            ComparisonRow(
+                kind = StatsInfoIconKind.COST,
+                label = "Coût recharges",
+                value = comparison.electricityCostEur.current
+                    ?.let { "%.2f €".format(it) } ?: "—",
+                metric = comparison.electricityCostEur,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComparisonRow(
+    kind: StatsInfoIconKind,
+    label: String,
+    value: String,
+    metric: ComparisonMetric,
+) {
+    StatsInfoRow(
+        kind = kind,
+        text = "$label : $value (${formatPercentChange(metric.percentChange)})",
+    )
+}
+
+private fun formatPercentChange(change: Double?): String = when {
+    change == null -> "—"
+    abs(change) < 0.5 -> "→ 0 %"
+    change > 0 -> "↑ %.0f %%".format(change)
+    else -> "↓ %.0f %%".format(-change)
 }
 
 @Composable

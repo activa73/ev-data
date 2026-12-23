@@ -8,6 +8,7 @@ import com.r5companion.domain.model.UserSettings
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TripRepository
+import com.r5companion.domain.usecase.BuildPeriodComparisonUseCase
 import com.r5companion.domain.usecase.BuildPeriodSummaryUseCase
 import com.r5companion.domain.usecase.BuildAllTimeStatsUseCase
 import com.r5companion.domain.usecase.BuildMonthlyStatsUseCase
@@ -18,6 +19,7 @@ import com.r5companion.domain.usecase.ExportCsvUseCase
 import com.r5companion.domain.usecase.AllTimeStats
 import com.r5companion.domain.usecase.MonthlyStats
 import com.r5companion.domain.usecase.Period
+import com.r5companion.domain.usecase.PeriodComparison
 import com.r5companion.domain.usecase.WeeklyStats
 import com.r5companion.domain.usecase.YearlyStats
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +43,7 @@ class StatsViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     settingsRepository: SettingsRepository,
     private val summaryUseCase: BuildPeriodSummaryUseCase,
+    private val comparisonUseCase: BuildPeriodComparisonUseCase,
     private val weeklyStatsUseCase: BuildWeeklyStatsUseCase,
     private val monthlyStatsUseCase: BuildMonthlyStatsUseCase,
     private val yearlyStatsUseCase: BuildYearlyStatsUseCase,
@@ -91,6 +94,28 @@ class StatsViewModel @Inject constructor(
             thermalCostEur = 0.0,
             savingsEur = 0.0,
         ),
+    )
+
+    val comparison: StateFlow<PeriodComparison?> = combine(
+        tripRepository.observeTrips(),
+        chargeRepository.observeCharges(),
+        settingsRepository.settings,
+        _period,
+        _referenceDate,
+    ) { trips: List<Trip>, charges: List<Charge>, settings: UserSettings, period: Period, date: LocalDate ->
+        comparisonUseCase(
+            trips = trips,
+            charges = charges,
+            period = period,
+            settings = settings,
+            referenceDate = date,
+            today = LocalDate.now(zone),
+            zone = zone,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
     )
 
     val weeklyStats: StateFlow<WeeklyStats> = combine(

@@ -56,7 +56,17 @@ class BuildPeriodSummaryUseCase @Inject constructor() {
             ?.atStartOfDay(zone)
             ?.toInstant()
             ?.toEpochMilli()
+        return summarizeWindow(trips, charges, period, settings, startMs, endMs)
+    }
 
+    internal fun summarizeWindow(
+        trips: List<Trip>,
+        charges: List<Charge>,
+        period: Period,
+        settings: UserSettings,
+        startMs: Long?,
+        endMs: Long?,
+    ): PeriodSummary {
         val filteredTrips = trips.filter { trip ->
             val time = trip.summary.startTime.toEpochMilliseconds()
             (startMs == null || time >= startMs) && (endMs == null || time < endMs)
