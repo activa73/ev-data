@@ -45,13 +45,15 @@ class ChargeDetectionWorker(
                 } else {
                     null
                 }
+                val startTime = telemetry.details?.battery?.chargingStatusUpdatedAt
+                    ?: telemetry.timestamp
                 chargeRepository.insertCharge(
                     Charge(
                         id = UUID.randomUUID().toString(),
                         vehicleProfileId = specs.id,
                         vehicleProfileName = specs.name,
                         batteryCapacityKwh = specs.batteryCapacityKwh,
-                        startTime = telemetry.timestamp,
+                        startTime = startTime,
                         locationType = place?.locationType ?: ChargeLocation.EXTERIEUR,
                         locationName = place?.name,
                         latitude = latitude,
@@ -64,22 +66,32 @@ class ChargeDetectionWorker(
 
             telemetry.chargingStatus != ChargingStatus.CHARGING && active != null -> {
                 val addedKwh = if (active.startBatteryPct != null && telemetry.batteryPct != null) {
-                    (active.startBatteryPct - telemetry.batteryPct) / 100.0 *
-                        active.batteryCapacityKwh
+                    ((telemetry.batteryPct - active.startBatteryPct) / 100.0 *
+                        active.batteryCapacityKwh).coerceAtLeast(0.0)
                 } else {
                     0.0
                 }
+                val endTime = telemetry.details?.battery?.chargingStatusUpdatedAt
+                    ?.takeIf { it >= active.startTime }
+                    ?: telemetry.timestamp
+                val durationMs = (endTime.toEpochMilliseconds() -
+                    active.startTime.toEpochMilliseconds()).coerceAtLeast(0L)
+                val averagePowerKw = if (durationMs > 0L && addedKwh > 0.0) {
+                    addedKwh / (durationMs / 3_600_000.0)
+                } else {
+                    telemetry.chargingPowerKw
+                }
                 val cost = if (active.costEur == null && active.isHomeCharge()) {
-                    costUseCase(addedKwh, active.startTime, telemetry.timestamp, settings)
+                    costUseCase(addedKwh, active.startTime, endTime, settings)
                 } else {
                     active.costEur
                 }
                 chargeRepository.updateCharge(
                     active.copy(
-                        endTime = telemetry.timestamp,
+                        endTime = endTime,
                         endBatteryPct = telemetry.batteryPct,
                         energyAddedKwh = addedKwh,
-                        avgPowerKw = telemetry.chargingPowerKw,
+                        avgPowerKw = averagePowerKw,
                         costEur = cost,
                     ),
                 )
