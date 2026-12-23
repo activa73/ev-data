@@ -181,11 +181,17 @@ private fun ChargeJournalTotalCard(totals: ChargeJournalTotals) {
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Total enregistré · ${totals.chargeCount} recharge" +
-                    if (totals.chargeCount > 1) "s" else "",
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ChargeIcon(ChargeIconKind.TOTAL, iconColor, "Total enregistré")
+                Text(
+                    text = "${totals.chargeCount} recharge" +
+                        if (totals.chargeCount > 1) "s" else "",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
