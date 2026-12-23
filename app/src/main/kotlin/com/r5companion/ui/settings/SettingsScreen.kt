@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,9 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.BuildConfig
 import com.r5companion.data.bluetooth.isLikelyVehicleName
 import com.r5companion.domain.model.TelemetrySource
-import com.r5companion.domain.model.VehicleVariants
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -246,38 +244,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Profil véhicule actif", style = MaterialTheme.typography.titleMedium)
-                    val profile = settings?.activeProfile
-                    if (profile != null) {
-                        val motorization = VehicleVariants.inferMotorization(profile)
-                        val battery = VehicleVariants.inferBattery(profile)
-                        val finish = VehicleVariants.inferFinish(profile)
-
-                        Text(
-                            "Motorisation : ${motorization.label} · récupération " +
-                                "%.0f kW".format(profile.maxRegenPowerKw),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "Batterie : ${battery.label}",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "Finition : ${finish.label}",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "Masse : %.0f kg (%.0f à vide + %.0f conducteur + %.0f finition)".format(
-                                VehicleVariants.massKg(battery, finish),
-                                battery.baseMassKg,
-                                VehicleVariants.DRIVER_MASS_KG,
-                                finish.extraMassKg,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                    Text("Tarifs électricité", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Tarifs : HC %.2f €/kWh · HP %.2f €/kWh".format(
+                        "Heures creuses : %.2f €/kWh · heures pleines : %.2f €/kWh".format(
                             settings?.tariffHcEurPerKwh ?: 0.0,
                             settings?.tariffHpEurPerKwh ?: 0.0,
                         ),
