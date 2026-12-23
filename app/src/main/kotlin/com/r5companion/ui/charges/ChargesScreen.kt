@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -24,12 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.usecase.Period
-import com.r5companion.ui.common.JournalTotalCard
-import com.r5companion.ui.common.JournalTotalMetric
 import com.r5companion.ui.common.filterLabel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -80,20 +83,7 @@ fun ChargesScreen(
                 }
             }
             item {
-                JournalTotalCard(
-                    title = "Total enregistré · ${state.totals.chargeCount} recharge" +
-                        if (state.totals.chargeCount > 1) "s" else "",
-                    metrics = listOf(
-                        JournalTotalMetric(
-                            label = "Énergie",
-                            value = "%.1f kWh".format(state.totals.energyKwh),
-                        ),
-                        JournalTotalMetric(
-                            label = "Coût",
-                            value = "%.2f €".format(state.totals.costEur),
-                        ),
-                    ),
-                )
+                ChargeJournalTotalCard(totals = state.totals)
             }
             if (state.charges.isEmpty()) {
                 item {
@@ -179,6 +169,72 @@ fun ChargesScreen(
                 viewModel.updateChargeCategory(item.charge.id, category)
                 categoryEditTarget = null
             },
+        )
+    }
+}
+
+@Composable
+private fun ChargeJournalTotalCard(totals: ChargeJournalTotals) {
+    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Total enregistré · ${totals.chargeCount} recharge" +
+                    if (totals.chargeCount > 1) "s" else "",
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChargeTotalMetric(
+                    icon = { ChargeIcon(ChargeIconKind.ENERGY, iconColor, "Énergie") },
+                    value = "%.1f kWh".format(totals.energyKwh),
+                    modifier = Modifier.weight(1f),
+                )
+                ChargeTotalMetric(
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .semantics { contentDescription = "Coût" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "€",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = iconColor,
+                            )
+                        }
+                    },
+                    value = "%.2f €".format(totals.costEur),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChargeTotalMetric(
+    icon: @Composable () -> Unit,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        icon()
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
         )
     }
 }

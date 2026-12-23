@@ -329,7 +329,7 @@ private fun ChargeMetricItem(
     }
 }
 
-private enum class ChargeIconKind {
+internal enum class ChargeIconKind {
     LOCATION,
     CATEGORY,
     BATTERY,
@@ -338,7 +338,7 @@ private enum class ChargeIconKind {
 }
 
 @Composable
-private fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String) {
+internal fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String) {
     Canvas(
         modifier = Modifier
             .size(16.dp)
