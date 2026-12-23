@@ -52,7 +52,8 @@ enum class StatsMetric(
     AVG_CONSUMPTION("Conso moyenne", "kWh/100 km"),
     ENERGY_CONSUMED("Énergie consommée", "kWh"),
     RECHARGE("Nb recharges", null, isChargingMetric = true),
-    ENERGY_CHARGED("kWh rechargé", "kWh", isChargingMetric = true),
+    CHARGED_KWH("kWh rechargé", "kWh", isChargingMetric = true),
+    ENERGY_CHARGED("Énergie rechargée", "kWh", isChargingMetric = true),
     COST("Coût", "€", isChargingMetric = true);
 
     fun value(bucket: StatsBucket): Double? = when (this) {
@@ -63,6 +64,7 @@ enum class StatsMetric(
         ENERGY_CONSUMED -> bucket.energyConsumedKwh
         ENERGY_CHARGED -> bucket.chargedKwh
         RECHARGE -> bucket.chargeCount.toDouble()
+        CHARGED_KWH -> bucket.chargedKwh
         COST -> bucket.chargingCostEur
     }
 
