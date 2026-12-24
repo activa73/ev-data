@@ -153,11 +153,13 @@ fun DashboardScreen(
                             text = "EV Data",
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        SyncStatusBadge(
-                            pendingCount = pendingSyncCount,
-                            isSyncing = isSyncing,
-                            onClick = viewModel::syncNow,
-                        )
+                        if (pendingSyncCount > 0 || isSyncing) {
+                            SyncStatusBadge(
+                                pendingCount = pendingSyncCount,
+                                isSyncing = isSyncing,
+                                onClick = viewModel::syncNow,
+                            )
+                        }
                     }
                 },
                 actions = {

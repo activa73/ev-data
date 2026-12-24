@@ -2,9 +2,7 @@ package com.r5companion.ui
 
 import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,11 +29,8 @@ class AppNavigationTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun dashboardShowsMainActionsAndSyncStatus() {
+    fun dashboardShowsMainActionsAndControls() {
         composeRule.onNodeWithText("EV Data").assertIsDisplayed()
-        composeRule.onAllNodes(hasText("Synchron", substring = true))
-            .onFirst()
-            .assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Actualiser").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Réglages").assertIsDisplayed()
         composeRule.onNodeWithText("Démarrer le trajet").performScrollTo().assertIsDisplayed()
