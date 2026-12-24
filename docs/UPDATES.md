@@ -83,7 +83,15 @@ Le script télécharge l’APK officiel arm64, vérifie son SHA-256 et l’insta
 
 ### GitHub Releases
 
-Quand le dépôt sera poussé sur GitHub, publier les artefacts de `dist/` :
+Avec GitHub CLI connecté (`gh auth login`, déjà installé dans `~/.local/bin/gh`) :
+
+```bash
+./scripts/publish-github.sh <compte>/ev-data --public
+```
+
+Le script crée le dépôt si besoin, pousse le code, puis publie la release
+`v<versionName>` avec l’APK et son SHA-256. Il est aussi possible de le faire
+manuellement :
 
 ```bash
 gh release create v0.2.0 \
@@ -94,7 +102,8 @@ gh release create v0.2.0 \
 ```
 
 Dans Obtainium, ajouter l’URL du dépôt GitHub (`https://github.com/<compte>/<repo>`).
-Obtainium suivra les releases et téléchargera le nouvel APK.
+Obtainium suivra les releases et téléchargera le nouvel APK. Pour un dépôt privé,
+il faudra renseigner un jeton GitHub dans Obtainium ; un dépôt public est plus simple.
 
 ### Nextcloud / espace auto-hébergé
 
