@@ -169,10 +169,6 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Conducteur de ce téléphone", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "Prénom repris automatiquement sur les nouveaux trajets et recharges de ce téléphone, puis modifiable sur chaque entrée.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
                     OutlinedTextField(
                         value = driverName,
                         onValueChange = { driverName = it },
