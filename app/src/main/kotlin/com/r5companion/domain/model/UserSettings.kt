@@ -16,4 +16,5 @@ data class UserSettings(
     val thermalFuelEurPerL: Double = 1.80,
     val idleTimeoutMin: Long = 10,
     val interfaceColor: InterfaceColor = InterfaceColor.DEFAULT,
+    val driverName: String = "",
 )

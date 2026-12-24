@@ -1,13 +1,16 @@
 package com.r5companion.ui.trips
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +38,7 @@ data class TripJournalUiState(
 class TripsViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
@@ -120,6 +124,9 @@ class TripsViewModel @Inject constructor(
     }
 
     fun deleteTrip(id: String) {
-        viewModelScope.launch { tripRepository.deleteTrip(id) }
+        viewModelScope.launch {
+            tripRepository.deleteTrip(id)
+            SyncScheduling.requestImmediate(appContext)
+        }
     }
 }

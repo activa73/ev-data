@@ -17,6 +17,7 @@ interface SettingsRepository {
     suspend fun setActiveProfile(specs: VehicleSpecs)
     suspend fun setBluetoothMacAddress(mac: String?)
     suspend fun setInterfaceColor(color: InterfaceColor)
+    suspend fun setDriverName(name: String?)
     suspend fun setElectricityTariffSettings(
         type: ElectricityTariffType,
         standardEurPerKwh: Double,

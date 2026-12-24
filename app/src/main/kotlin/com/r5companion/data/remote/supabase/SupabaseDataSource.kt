@@ -5,10 +5,18 @@ import com.r5companion.data.remote.supabase.dto.ChargeDto
 import com.r5companion.data.remote.supabase.dto.TripDto
 import com.r5companion.data.remote.supabase.dto.TripRouteDto
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,13 +32,56 @@ class SupabaseDataSource @Inject constructor() {
         install(Postgrest)
     }
 
-    /** Session anonyme automatique : aucune saisie ni configuration côté utilisateur final. */
-    suspend fun ensureSignedIn(): String {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val sessionStatus: StateFlow<SessionStatus> = client.auth.sessionStatus
+
+    init {
+        // Nettoie l'ancienne session anonyme automatique sans toucher aux données locales Room.
+        scope.launch { signOutAnonymousIfNeeded() }
+    }
+
+    private suspend fun signOutAnonymousIfNeeded() {
         client.auth.awaitInitialization()
-        client.auth.currentUserOrNull()?.id?.let { return it }
-        client.auth.signInAnonymously()
-        return client.auth.currentUserOrNull()?.id
-            ?: error("Session Supabase anonyme indisponible")
+        val user = client.auth.currentUserOrNull() ?: return
+        if (user.email.isNullOrBlank()) {
+            runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+        }
+    }
+
+    /** Retourne l'utilisateur du compte partagé uniquement s'il est connecté par email. */
+    suspend fun currentAccountUserId(): String? {
+        client.auth.awaitInitialization()
+        val user = client.auth.currentUserOrNull() ?: return null
+        if (user.email.isNullOrBlank()) {
+            runCatching { client.auth.signOut(SignOutScope.LOCAL) }
+            return null
+        }
+        return user.id
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        client.auth.awaitInitialization()
+        signOutAnonymousIfNeeded()
+        client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signUp(email: String, password: String) {
+        client.auth.awaitInitialization()
+        signOutAnonymousIfNeeded()
+        client.auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    /** Déconnexion locale : l'autre téléphone reste connecté au compte partagé. */
+    suspend fun signOut() {
+        client.auth.awaitInitialization()
+        client.auth.signOut(SignOutScope.LOCAL)
     }
 
     suspend fun upsertTrips(dtos: List<TripDto>) {
@@ -44,4 +95,19 @@ class SupabaseDataSource @Inject constructor() {
     suspend fun upsertCharges(dtos: List<ChargeDto>) {
         if (dtos.isNotEmpty()) client.from("charges").upsert(dtos)
     }
+
+    suspend fun fetchTrips(userId: String): List<TripDto> =
+        client.from("trips")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList()
+
+    suspend fun fetchRoutes(userId: String): List<TripRouteDto> =
+        client.from("trip_routes")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList()
+
+    suspend fun fetchCharges(userId: String): List<ChargeDto> =
+        client.from("charges")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList()
 }

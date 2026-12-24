@@ -11,8 +11,10 @@ import com.r5companion.data.local.dao.TripPointDao
 import com.r5companion.data.local.db.AppDatabase
 import com.r5companion.data.local.db.MIGRATION_1_2
 import com.r5companion.data.local.db.MIGRATION_2_3
+import com.r5companion.data.local.db.MIGRATION_3_4
 import com.r5companion.data.repository.ChargeRepositoryImpl
 import com.r5companion.data.repository.ChargingPlaceRepositoryImpl
+import com.r5companion.data.repository.CloudAccountRepositoryImpl
 import com.r5companion.data.repository.RenaultCredentialsRepositoryImpl
 import com.r5companion.data.repository.SettingsRepositoryImpl
 import com.r5companion.data.repository.SyncRepositoryImpl
@@ -26,6 +28,7 @@ import com.r5companion.data.trip.TripAutoDetectionManager
 import com.r5companion.data.telemetry.TelemetryProvider
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
+import com.r5companion.domain.repository.CloudAccountRepository
 import com.r5companion.domain.repository.CsvFileWriter
 import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
@@ -96,6 +99,12 @@ abstract class AppModule {
 
     @Binds
     @Singleton
+    abstract fun bindCloudAccountRepository(
+        impl: CloudAccountRepositoryImpl,
+    ): CloudAccountRepository
+
+    @Binds
+    @Singleton
     abstract fun bindCsvFileWriter(impl: AndroidCsvFileWriter): CsvFileWriter
 
     @Binds
@@ -118,7 +127,7 @@ abstract class AppModule {
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         @Provides

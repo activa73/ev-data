@@ -16,6 +16,10 @@ data class TripSummary(
     val category: String = "PERSO",
     val isSynced: Boolean = false,
     val createdAt: Instant = Clock.System.now(),
+    val driverLabel: String? = null,
+    val updatedAt: Instant = createdAt,
+    val deletedAt: Instant? = null,
+    val duplicateOf: String? = null,
 )
 
 /** Métriques calculées, séparées de l'identité du trajet. */

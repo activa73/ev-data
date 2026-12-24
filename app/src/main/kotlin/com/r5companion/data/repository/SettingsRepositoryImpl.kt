@@ -35,6 +35,9 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setInterfaceColor(color: InterfaceColor) =
         dataStore.setInterfaceColor(color)
 
+    override suspend fun setDriverName(name: String?) =
+        dataStore.setDriverName(name)
+
     override suspend fun setElectricityTariffSettings(
         type: ElectricityTariffType,
         standardEurPerKwh: Double,

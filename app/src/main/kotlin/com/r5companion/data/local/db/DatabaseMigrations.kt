@@ -25,3 +25,17 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        listOf("trips", "charges").forEach { table ->
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `driverLabel` TEXT")
+            db.execSQL(
+                "ALTER TABLE `$table` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `deletedAt` INTEGER")
+            db.execSQL("ALTER TABLE `$table` ADD COLUMN `duplicateOf` TEXT")
+            db.execSQL("UPDATE `$table` SET `updatedAt` = `createdAt`")
+        }
+    }
+}

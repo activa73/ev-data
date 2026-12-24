@@ -50,6 +50,7 @@ class SettingsDataStore(private val context: Context) {
             interfaceColor = prefs[INTERFACE_COLOR]
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,
+            driverName = prefs[DRIVER_NAME].orEmpty(),
         )
     }
 
@@ -73,6 +74,13 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setInterfaceColor(color: InterfaceColor) {
         context.r5SettingsDataStore.edit { prefs -> prefs[INTERFACE_COLOR] = color.name }
+    }
+
+    suspend fun setDriverName(name: String?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            val normalized = name?.trim()?.takeIf { it.isNotBlank() }
+            if (normalized == null) prefs.remove(DRIVER_NAME) else prefs[DRIVER_NAME] = normalized
+        }
     }
 
     suspend fun setElectricityTariffSettings(
@@ -114,5 +122,6 @@ class SettingsDataStore(private val context: Context) {
         val HC_RANGES = stringPreferencesKey("hc_ranges")
         val THERMAL_CONSUMPTION = doublePreferencesKey("thermal_consumption_l100")
         val THERMAL_FUEL = doublePreferencesKey("thermal_fuel_eur_per_l")
+        val DRIVER_NAME = stringPreferencesKey("driver_name")
     }
 }

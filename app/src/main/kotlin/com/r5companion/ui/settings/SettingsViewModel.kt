@@ -6,14 +6,17 @@ import androidx.lifecycle.viewModelScope
 import com.r5companion.data.bluetooth.BluetoothDeviceCandidate
 import com.r5companion.data.bluetooth.BluetoothMacScanner
 import com.r5companion.data.telemetry.kamereon.KamereonTelemetryProvider
+import com.r5companion.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import com.r5companion.domain.model.CloudAccountState
 import com.r5companion.domain.model.ElectricityTariffType
 import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
 import com.r5companion.domain.model.RenaultCredentials
 import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.UserSettings
+import com.r5companion.domain.repository.CloudAccountRepository
 import com.r5companion.domain.repository.RenaultCredentialsRepository
 import com.r5companion.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val bluetoothMacScanner: BluetoothMacScanner,
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
+    private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -47,6 +51,16 @@ class SettingsViewModel @Inject constructor(
 
     private val _renaultMessage = MutableStateFlow<String?>(null)
     val renaultMessage: StateFlow<String?> = _renaultMessage.asStateFlow()
+
+    private val _cloudMessage = MutableStateFlow<String?>(null)
+    val cloudMessage: StateFlow<String?> = _cloudMessage.asStateFlow()
+
+    val cloudAccount: StateFlow<CloudAccountState> = cloudAccountRepository.state
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = CloudAccountState.Loading,
+        )
 
     val renaultCredentials: StateFlow<RenaultCredentials> = renaultCredentialsRepository.credentials
 
@@ -63,6 +77,58 @@ class SettingsViewModel @Inject constructor(
 
     fun selectInterfaceColor(color: InterfaceColor) {
         viewModelScope.launch { settingsRepository.setInterfaceColor(color) }
+    }
+
+    fun saveDriverName(name: String) {
+        viewModelScope.launch { settingsRepository.setDriverName(name) }
+    }
+
+    fun signInCloudAccount(email: String, password: String) {
+        viewModelScope.launch {
+            if (email.isBlank() || password.isBlank()) {
+                _cloudMessage.value = "Renseignez l'email et le mot de passe du compte partagé."
+                return@launch
+            }
+            _cloudMessage.value = "Connexion au compte partagé…"
+            val result = cloudAccountRepository.signIn(email, password)
+            if (result.isSuccess) {
+                SyncScheduling.requestImmediate(appContext)
+            }
+            _cloudMessage.value = result.fold(
+                onSuccess = { "Connecté au compte partagé." },
+                onFailure = { "Échec connexion : ${it.message ?: "impossible"}" },
+            )
+        }
+    }
+
+    fun signUpCloudAccount(email: String, password: String) {
+        viewModelScope.launch {
+            if (email.isBlank() || password.isBlank()) {
+                _cloudMessage.value = "Renseignez l'email et le mot de passe du compte partagé."
+                return@launch
+            }
+            _cloudMessage.value = "Création du compte partagé…"
+            val result = cloudAccountRepository.signUp(email, password)
+            if (result.isSuccess) {
+                SyncScheduling.requestImmediate(appContext)
+            }
+            _cloudMessage.value = result.fold(
+                onSuccess = {
+                    "Compte créé. S'il est demandé de confirmer l'email, validez le lien puis connectez-vous."
+                },
+                onFailure = { "Échec création : ${it.message ?: "impossible"}" },
+            )
+        }
+    }
+
+    fun signOutCloudAccount() {
+        viewModelScope.launch {
+            val result = cloudAccountRepository.signOut()
+            _cloudMessage.value = result.fold(
+                onSuccess = { "Déconnecté de ce téléphone (les données locales restent)." },
+                onFailure = { "Échec déconnexion : ${it.message ?: "impossible"}" },
+            )
+        }
     }
 
     fun saveElectricityTariff(

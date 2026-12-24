@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.r5companion.data.worker.ChargeDetectionWorker
 import com.r5companion.data.worker.R5WorkerFactory
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.data.worker.SyncWorker
 import com.r5companion.data.worker.TripAutoDetectionWorker
 import dagger.hilt.android.HiltAndroidApp
@@ -66,5 +67,7 @@ class R5CompanionApp : Application(), Configuration.Provider {
             ExistingPeriodicWorkPolicy.KEEP,
             sync,
         )
+
+        SyncScheduling.requestImmediate(this)
     }
 }

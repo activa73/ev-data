@@ -34,4 +34,8 @@ data class TripEntity(
     val category: String = "PERSO",
     val isSynced: Boolean = false,
     val createdAt: Instant = Clock.System.now(),
+    val driverLabel: String? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Instant = createdAt,
+    val deletedAt: Instant? = null,
+    val duplicateOf: String? = null,
 )

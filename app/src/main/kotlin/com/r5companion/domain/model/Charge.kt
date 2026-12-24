@@ -23,6 +23,10 @@ data class Charge(
     val costEur: Double? = null,
     val isSynced: Boolean = false,
     val createdAt: Instant = Clock.System.now(),
+    val driverLabel: String? = null,
+    val updatedAt: Instant = createdAt,
+    val deletedAt: Instant? = null,
+    val duplicateOf: String? = null,
 )
 
 fun Charge.isHomeCharge(): Boolean =

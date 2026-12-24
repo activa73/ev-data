@@ -10,6 +10,8 @@ fun Trip.toTripDto(userId: String) = TripDto(
     batteryCapacityKwh = summary.batteryCapacityKwh,
     startTime = summary.startTime.toString(),
     endTime = summary.endTime?.toString(),
+    startAddress = null,
+    endAddress = null,
     distanceKm = metrics.distanceKm,
     durationSec = metrics.durationSec,
     avgSpeedKmh = metrics.avgSpeedKmh,
@@ -25,6 +27,10 @@ fun Trip.toTripDto(userId: String) = TripDto(
     ecoScore = metrics.ecoScore,
     category = summary.category,
     createdAt = summary.createdAt.toString(),
+    driverLabel = summary.driverLabel,
+    updatedAt = summary.updatedAt.toString(),
+    deletedAt = summary.deletedAt?.toString(),
+    duplicateOf = summary.duplicateOf,
 )
 
 fun Trip.toRouteDto(userId: String) = TripRouteDto(
@@ -40,6 +46,7 @@ fun Charge.toChargeDto(userId: String) = ChargeDto(
     batteryCapacityKwh = batteryCapacityKwh,
     startTime = startTime.toString(),
     endTime = endTime?.toString(),
+    locationType = locationType.name,
     locationName = locationName ?: locationType.name,
     latitude = latitude,
     longitude = longitude,
@@ -49,4 +56,8 @@ fun Charge.toChargeDto(userId: String) = ChargeDto(
     avgPowerKw = avgPowerKw,
     costEur = costEur,
     createdAt = createdAt.toString(),
+    driverLabel = driverLabel,
+    updatedAt = updatedAt.toString(),
+    deletedAt = deletedAt?.toString(),
+    duplicateOf = duplicateOf,
 )

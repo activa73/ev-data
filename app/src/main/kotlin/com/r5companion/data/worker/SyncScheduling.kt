@@ -1,6 +1,7 @@
 package com.r5companion.data.worker
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -12,6 +13,18 @@ import java.util.concurrent.TimeUnit
 internal object SyncScheduling {
     private const val UNIQUE_NAME = "supabase_sync_now"
     private const val INITIAL_DELAY_SECONDS = 2L
+    private const val FOREGROUND_THROTTLE_MS = 30_000L
+
+    @Volatile
+    private var lastForegroundRequestMs = 0L
+
+    /** Synchro au démarrage / retour au premier plan, limitée à une demande toutes les 30 s. */
+    fun requestOnForeground(context: Context) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastForegroundRequestMs < FOREGROUND_THROTTLE_MS) return
+        lastForegroundRequestMs = now
+        requestImmediate(context)
+    }
 
     fun requestImmediate(context: Context) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()

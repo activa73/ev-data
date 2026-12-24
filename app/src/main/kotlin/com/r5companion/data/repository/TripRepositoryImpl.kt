@@ -11,6 +11,7 @@ import com.r5companion.domain.model.TripPoint
 import com.r5companion.domain.repository.TripRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import javax.inject.Inject
 
@@ -31,7 +32,12 @@ class TripRepositoryImpl @Inject constructor(
         }
 
     override suspend fun insertTrip(trip: Trip) {
-        tripDao.insert(trip.toEntity())
+        val now = Clock.System.now()
+        tripDao.insert(
+            trip.copy(
+                summary = trip.summary.copy(updatedAt = now, isSynced = false),
+            ).toEntity(),
+        )
     }
 
     override suspend fun insertPoint(tripId: String, point: TripPoint) {
@@ -39,17 +45,24 @@ class TripRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTrip(trip: Trip) {
-        tripDao.update(trip.toEntity())
+        val now = Clock.System.now()
+        tripDao.update(
+            trip.copy(
+                summary = trip.summary.copy(updatedAt = now, isSynced = false),
+            ).toEntity(),
+        )
     }
 
     override suspend fun findTrip(id: String): Trip? =
-        tripDao.findById(id)?.let { entity ->
-            Trip(
-                summary = entity.toSummary(),
-                metrics = entity.toMetrics(),
-                points = pointDao.findByTripId(entity.id).map { it.toDomain() },
-            )
-        }
+        tripDao.findById(id)
+            ?.takeIf { it.deletedAt == null && it.duplicateOf == null }
+            ?.let { entity ->
+                Trip(
+                    summary = entity.toSummary(),
+                    metrics = entity.toMetrics(),
+                    points = pointDao.findByTripId(entity.id).map { it.toDomain() },
+                )
+            }
 
     override suspend fun unsyncedTrips(): List<Trip> =
         tripDao.findUnsynced().map { entity ->
@@ -78,6 +91,7 @@ class TripRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteTrip(id: String) {
-        tripDao.deleteWithPoints(id)
+        val now = Clock.System.now()
+        tripDao.softDelete(id = id, deletedAt = now, updatedAt = now)
     }
 }

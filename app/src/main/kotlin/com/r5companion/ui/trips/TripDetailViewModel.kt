@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.repository.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,7 @@ class TripDetailViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
     savedStateHandle: SavedStateHandle,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val tripId: String = savedStateHandle.get<String>("tripId").orEmpty()
@@ -65,6 +69,7 @@ class TripDetailViewModel @Inject constructor(
                     ),
                 ),
             )
+            SyncScheduling.requestImmediate(appContext)
         }
     }
 

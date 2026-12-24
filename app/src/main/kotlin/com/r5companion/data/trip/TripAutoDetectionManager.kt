@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.r5companion.data.datastore.TripDetectionStore
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
@@ -95,6 +96,7 @@ class TripAutoDetectionManager @Inject constructor(
             tripRepository.updateTrip(
                 activeTrip.copy(summary = activeTrip.summary.copy(endTime = snapshot.timestamp)),
             )
+            SyncScheduling.requestImmediate(context)
         }
     }
 

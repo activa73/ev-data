@@ -7,6 +7,7 @@ import com.r5companion.domain.model.Charge
 import com.r5companion.domain.repository.ChargeRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Clock
 import javax.inject.Inject
 
 class ChargeRepositoryImpl @Inject constructor(
@@ -17,11 +18,13 @@ class ChargeRepositoryImpl @Inject constructor(
         chargeDao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun insertCharge(charge: Charge) {
-        chargeDao.insert(charge.toEntity())
+        val now = Clock.System.now()
+        chargeDao.insert(charge.copy(updatedAt = now, isSynced = false).toEntity())
     }
 
     override suspend fun updateCharge(charge: Charge) {
-        chargeDao.update(charge.toEntity())
+        val now = Clock.System.now()
+        chargeDao.update(charge.copy(updatedAt = now, isSynced = false).toEntity())
     }
 
     override suspend fun findActive(): Charge? = chargeDao.findActive()?.toDomain()
@@ -34,6 +37,7 @@ class ChargeRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteCharge(id: String) {
-        chargeDao.delete(id)
+        val now = Clock.System.now()
+        chargeDao.softDelete(id = id, deletedAt = now, updatedAt = now)
     }
 }

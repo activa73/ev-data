@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import com.r5companion.data.local.entity.TripEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
@@ -18,7 +19,10 @@ interface TripDao {
     @Update
     suspend fun update(trip: TripEntity)
 
-    @Query("SELECT * FROM trips ORDER BY startTime DESC")
+    @Upsert
+    suspend fun upsert(trip: TripEntity)
+
+    @Query("SELECT * FROM trips WHERE deletedAt IS NULL AND duplicateOf IS NULL ORDER BY startTime DESC")
     fun observeAll(): Flow<List<TripEntity>>
 
     @Query("SELECT * FROM trips WHERE id = :id LIMIT 1")
@@ -27,7 +31,7 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE isSynced = 0 ORDER BY startTime ASC")
     suspend fun findUnsynced(): List<TripEntity>
 
-    @Query("SELECT * FROM trips WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
+    @Query("SELECT * FROM trips WHERE endTime IS NULL AND deletedAt IS NULL AND duplicateOf IS NULL ORDER BY startTime DESC LIMIT 1")
     suspend fun findActive(): TripEntity?
 
     @Query("UPDATE trips SET endTime = :endTime WHERE endTime IS NULL")
@@ -35,6 +39,9 @@ interface TripDao {
 
     @Query("UPDATE trips SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
+
+    @Query("UPDATE trips SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 WHERE id = :id")
+    suspend fun softDelete(id: String, deletedAt: Instant, updatedAt: Instant)
 
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: String)

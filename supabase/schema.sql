@@ -1,6 +1,6 @@
 -- Schéma EV Data pour Supabase (à exécuter une seule fois dans SQL Editor).
--- Les utilisateurs finaux se voient attribuer une session anonyme automatiquement ;
--- les policies RLS isolent les données par auth.uid().
+-- Compte partagé email/mot de passe saisi sur les deux téléphones ; les policies RLS
+-- isolent les données par auth.uid().
 
 create table if not exists public.trips (
   id text primary key,
@@ -25,7 +25,11 @@ create table if not exists public.trips (
   estimated_cost_eur double precision,
   eco_score integer,
   category text default 'PERSO',
-  created_at timestamptz
+  created_at timestamptz,
+  driver_label text,
+  updated_at timestamptz not null default now(),
+  duplicate_of text,
+  deleted_at timestamptz
 );
 
 create table if not exists public.trip_routes (
@@ -49,7 +53,12 @@ create table if not exists public.charges (
   energy_added_kwh double precision,
   avg_power_kw double precision,
   cost_eur double precision,
-  created_at timestamptz
+  created_at timestamptz,
+  driver_label text,
+  updated_at timestamptz not null default now(),
+  duplicate_of text,
+  deleted_at timestamptz,
+  location_type text
 );
 
 create index if not exists trips_user_id_idx on public.trips(user_id);
@@ -81,3 +90,23 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete
   on public.trips, public.trip_routes, public.charges
   to authenticated;
+
+create or replace function public.evdata_set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = coalesce(new.updated_at, now());
+  return new;
+end;
+$$;
+
+drop trigger if exists trips_set_updated_at on public.trips;
+create trigger trips_set_updated_at
+before insert or update on public.trips
+for each row execute function public.evdata_set_updated_at();
+
+drop trigger if exists charges_set_updated_at on public.charges;
+create trigger charges_set_updated_at
+before insert or update on public.charges
+for each row execute function public.evdata_set_updated_at();

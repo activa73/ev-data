@@ -19,7 +19,7 @@ import com.r5companion.data.local.entity.TripPointEntity
         ChargeEntity::class,
         ChargingPlaceEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

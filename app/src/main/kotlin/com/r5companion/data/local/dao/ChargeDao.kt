@@ -5,8 +5,10 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.r5companion.data.local.entity.ChargeEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.Instant
 
 @Dao
 interface ChargeDao {
@@ -16,10 +18,16 @@ interface ChargeDao {
     @Update
     suspend fun update(charge: ChargeEntity)
 
-    @Query("SELECT * FROM charges ORDER BY startTime DESC")
+    @Upsert
+    suspend fun upsert(charge: ChargeEntity)
+
+    @Query("SELECT * FROM charges WHERE deletedAt IS NULL AND duplicateOf IS NULL ORDER BY startTime DESC")
     fun observeAll(): Flow<List<ChargeEntity>>
 
-    @Query("SELECT * FROM charges WHERE endTime IS NULL LIMIT 1")
+    @Query("SELECT * FROM charges WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): ChargeEntity?
+
+    @Query("SELECT * FROM charges WHERE endTime IS NULL AND deletedAt IS NULL AND duplicateOf IS NULL LIMIT 1")
     suspend fun findActive(): ChargeEntity?
 
     @Query("SELECT * FROM charges WHERE isSynced = 0 ORDER BY startTime ASC")
@@ -27,6 +35,9 @@ interface ChargeDao {
 
     @Query("UPDATE charges SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
+
+    @Query("UPDATE charges SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 WHERE id = :id")
+    suspend fun softDelete(id: String, deletedAt: Instant, updatedAt: Instant)
 
     @Query("DELETE FROM charges WHERE id = :id")
     suspend fun delete(id: String)

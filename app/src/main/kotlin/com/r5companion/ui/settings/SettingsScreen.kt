@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.r5companion.domain.model.CloudAccountState
 import com.r5companion.domain.model.ElectricityTariffType
 import com.r5companion.domain.model.HcTimeRange
 import com.r5companion.domain.model.InterfaceColor
@@ -61,9 +62,14 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
+    val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
+    val cloudMessage by viewModel.cloudMessage.collectAsStateWithLifecycle()
 
     var renaultEmail by remember(renaultCredentials.email) { mutableStateOf(renaultCredentials.email) }
     var renaultPassword by remember(renaultCredentials.password) { mutableStateOf(renaultCredentials.password) }
+    var cloudEmail by remember { mutableStateOf("") }
+    var cloudPassword by remember { mutableStateOf("") }
+    var driverName by remember(settings?.driverName) { mutableStateOf(settings?.driverName.orEmpty()) }
 
     Scaffold(
         topBar = {
@@ -85,6 +91,102 @@ fun SettingsScreen(
                 selected = settings?.interfaceColor ?: InterfaceColor.DEFAULT,
                 onSelect = viewModel::selectInterfaceColor,
             )
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Espace partagé", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Un seul compte pour les deux téléphones. Sans compte connecté, " +
+                            "l'application reste utilisable localement.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    when (val account = cloudAccount) {
+                        is CloudAccountState.SignedIn -> {
+                            Text(
+                                text = "Connecté : ${account.email}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Button(
+                                onClick = viewModel::signOutCloudAccount,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Se déconnecter de ce téléphone")
+                            }
+                        }
+                        CloudAccountState.Loading -> {
+                            Text("Vérification du compte…", style = MaterialTheme.typography.bodySmall)
+                        }
+                        CloudAccountState.SignedOut -> {
+                            OutlinedTextField(
+                                value = cloudEmail,
+                                onValueChange = { cloudEmail = it },
+                                label = { Text("Email du compte partagé") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = cloudPassword,
+                                onValueChange = { cloudPassword = it },
+                                label = { Text("Mot de passe") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.signInCloudAccount(cloudEmail, cloudPassword)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Se connecter")
+                            }
+                            TextButton(
+                                onClick = {
+                                    viewModel.signUpCloudAccount(cloudEmail, cloudPassword)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Créer le compte partagé")
+                            }
+                        }
+                    }
+                    cloudMessage?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Conducteur de ce téléphone", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Prénom utilisé pour étiqueter les trajets et recharges.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = driverName,
+                        onValueChange = { driverName = it },
+                        label = { Text("Prénom") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { viewModel.saveDriverName(driverName) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Enregistrer le prénom")
+                    }
+                }
+            }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(

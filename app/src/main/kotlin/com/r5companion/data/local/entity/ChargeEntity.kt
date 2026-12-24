@@ -1,5 +1,6 @@
 package com.r5companion.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -29,4 +30,8 @@ data class ChargeEntity(
     val costEur: Double? = null,
     val isSynced: Boolean = false,
     val createdAt: Instant = Clock.System.now(),
+    val driverLabel: String? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Instant = createdAt,
+    val deletedAt: Instant? = null,
+    val duplicateOf: String? = null,
 )

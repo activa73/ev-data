@@ -25,6 +25,10 @@ fun TripEntity.toSummary() = TripSummary(
     category = category,
     isSynced = isSynced,
     createdAt = createdAt,
+    driverLabel = driverLabel,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+    duplicateOf = duplicateOf,
 )
 
 fun TripEntity.toMetrics() = TripMetrics(
@@ -75,6 +79,10 @@ fun Trip.toEntity() = TripEntity(
     category = summary.category,
     isSynced = summary.isSynced,
     createdAt = summary.createdAt,
+    driverLabel = summary.driverLabel,
+    updatedAt = summary.updatedAt,
+    deletedAt = summary.deletedAt,
+    duplicateOf = summary.duplicateOf,
 )
 
 fun TripPoint.toEntity(tripId: String) = TripPointEntity(
@@ -106,6 +114,10 @@ fun ChargeEntity.toDomain() = Charge(
     costEur = costEur,
     isSynced = isSynced,
     createdAt = createdAt,
+    driverLabel = driverLabel,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+    duplicateOf = duplicateOf,
 )
 
 fun Charge.toEntity() = ChargeEntity(
@@ -126,6 +138,10 @@ fun Charge.toEntity() = ChargeEntity(
     costEur = costEur,
     isSynced = isSynced,
     createdAt = createdAt,
+    driverLabel = driverLabel,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+    duplicateOf = duplicateOf,
 )
 
 fun ChargingPlaceEntity.toDomain() = ChargingPlace(

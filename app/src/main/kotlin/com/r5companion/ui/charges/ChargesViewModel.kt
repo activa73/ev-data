@@ -1,8 +1,10 @@
 package com.r5companion.ui.charges
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.geocoding.ChargeAddressResolver
+import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.isHomeCharge
@@ -12,6 +14,7 @@ import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.usecase.ComputeChargeCostUseCase
 import com.r5companion.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +48,7 @@ class ChargesViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val costUseCase: ComputeChargeCostUseCase,
     private val chargeAddressResolver: ChargeAddressResolver,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
@@ -121,6 +125,7 @@ class ChargesViewModel @Inject constructor(
                     isSynced = false,
                 ),
             )
+            SyncScheduling.requestImmediate(appContext)
         }
     }
 
@@ -138,6 +143,7 @@ class ChargesViewModel @Inject constructor(
                     realCharge.locationType == ChargeLocation.TRAVAIL -> ChargeLocation.EXTERIEUR
                 else -> realCharge.locationType
             }
+            var changed = false
             charges.value
                 .filter { target -> isWithinChargeMargin(target, realCharge) }
                 .forEach { target ->
@@ -171,8 +177,12 @@ class ChargesViewModel @Inject constructor(
                                 isSynced = false,
                             ),
                         )
+                        changed = true
                     }
                 }
+            if (changed) {
+                SyncScheduling.requestImmediate(appContext)
+            }
             val latitude = realCharge.latitude
             val longitude = realCharge.longitude
             if (latitude != null && longitude != null) {
@@ -195,6 +205,9 @@ class ChargesViewModel @Inject constructor(
     }
 
     fun deleteCharge(id: String) {
-        viewModelScope.launch { chargeRepository.deleteCharge(id) }
+        viewModelScope.launch {
+            chargeRepository.deleteCharge(id)
+            SyncScheduling.requestImmediate(appContext)
+        }
     }
 }
