@@ -1,0 +1,153 @@
+package com.r5companion.ui.dashboard
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.r5companion.domain.model.Charge
+import com.r5companion.ui.charges.ChargeIcon
+import com.r5companion.ui.charges.ChargeIconKind
+import com.r5companion.ui.charges.ChargeItem
+import com.r5companion.ui.common.formatShortDateTime
+
+@Composable
+internal fun LastChargeCard(
+    lastCharge: ChargeItem?,
+    onClick: (() -> Unit)? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = "Dernière recharge", style = MaterialTheme.typography.titleMedium)
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+                ),
+        ) {
+            if (lastCharge == null) {
+                Text(
+                    text = "Aucune recharge enregistrée.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                val charge = lastCharge.charge
+                LastChargeContent(charge = charge, address = lastCharge.address)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastChargeContent(
+    charge: Charge,
+    address: String,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = formatShortDateTime(charge.startTime) +
+                if (charge.endTime == null) " · en cours" else "",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ChargeIcon(ChargeIconKind.LOCATION, color = muted, description = "Adresse")
+            Text(
+                text = address,
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val category = charge.locationName?.takeIf { it.isNotBlank() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ChargeIcon(ChargeIconKind.CATEGORY, color = muted, description = "Catégorie")
+            Text(
+                text = category ?: "Non catégorisée",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (category == null) muted else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LastChargeMetric(
+                icon = { ChargeIcon(ChargeIconKind.BATTERY, muted, "Batterie") },
+                value = "${charge.startBatteryPct ?: "—"} % → ${charge.endBatteryPct ?: "—"} %",
+                modifier = Modifier.weight(1.45f),
+            )
+            LastChargeMetric(
+                icon = { ChargeIcon(ChargeIconKind.ENERGY, muted, "Énergie") },
+                value = charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                modifier = Modifier.weight(1f),
+            )
+            LastChargeMetric(
+                icon = { ChargeIcon(ChargeIconKind.POWER, muted, "Puissance moyenne") },
+                value = charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
+                modifier = Modifier.weight(0.85f),
+            )
+            Row(
+                modifier = Modifier.weight(1.05f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "€",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted,
+                )
+                Text(
+                    text = charge.costEur?.let { "%.2f €".format(it) } ?: "—",
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastChargeMetric(
+    icon: @Composable () -> Unit,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        icon()
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

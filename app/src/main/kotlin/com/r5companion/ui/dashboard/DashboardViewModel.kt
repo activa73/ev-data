@@ -3,6 +3,7 @@ package com.r5companion.ui.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.r5companion.data.bluetooth.BluetoothMacScanner
+import com.r5companion.data.geocoding.ChargeAddressResolver
 import com.r5companion.data.geocoding.TripAddressResolver
 import com.r5companion.data.geocoding.TripAddresses
 import com.r5companion.domain.model.Charge
@@ -17,6 +18,7 @@ import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
 import com.r5companion.domain.repository.TripRepository
 import com.r5companion.domain.usecase.DetectVehicleProfileUseCase
+import com.r5companion.ui.charges.ChargeItem
 import com.r5companion.ui.trips.TripItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,7 @@ class DashboardViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val syncRepository: SyncRepository,
     private val tripAddressResolver: TripAddressResolver,
+    private val chargeAddressResolver: ChargeAddressResolver,
     private val bluetoothMacScanner: BluetoothMacScanner,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
@@ -91,6 +94,31 @@ class DashboardViewModel @Inject constructor(
                 trip = trip,
                 startAddress = resolved.start,
                 endAddress = resolved.end,
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+
+    private val lastChargeRaw: StateFlow<Charge?> = chargeRepository.observeCharges()
+        .map { charges -> charges.maxByOrNull { it.startTime } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    private val lastChargeAddress = MutableStateFlow<String?>(null)
+
+    val lastCharge: StateFlow<ChargeItem?> = combine(lastChargeRaw, lastChargeAddress) { charge, address ->
+        if (charge == null) {
+            null
+        } else {
+            ChargeItem(
+                charge = charge,
+                address = address ?: chargeAddressResolver.fallback(charge),
             )
         }
     }.stateIn(
@@ -147,6 +175,26 @@ class DashboardViewModel @Inject constructor(
                         val resolved = tripAddressResolver.resolve(trip)
                         if (lastTripRaw.value?.summary?.id == id) {
                             lastTripAddresses.value = resolved
+                        }
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            var resolvedChargeId: String? = null
+            lastChargeRaw.collect { charge ->
+                if (charge == null) {
+                    resolvedChargeId = null
+                    lastChargeAddress.value = null
+                    return@collect
+                }
+                if (resolvedChargeId != charge.id) {
+                    resolvedChargeId = charge.id
+                    lastChargeAddress.value = null
+                    launch {
+                        val resolved = chargeAddressResolver.resolve(charge)
+                        if (lastChargeRaw.value?.id == charge.id) {
+                            lastChargeAddress.value = resolved
                         }
                     }
                 }

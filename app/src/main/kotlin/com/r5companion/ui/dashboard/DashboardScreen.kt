@@ -54,12 +54,14 @@ import com.r5companion.ui.theme.R5Red
 @Composable
 fun DashboardScreen(
     onOpenTrip: (String) -> Unit,
+    onOpenCharges: () -> Unit,
     onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
+    val lastCharge by viewModel.lastCharge.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val syncFailed by viewModel.syncFailed.collectAsStateWithLifecycle()
@@ -261,6 +263,10 @@ fun DashboardScreen(
                 onClick = lastTrip?.let { item ->
                     { onOpenTrip(item.trip.summary.id) }
                 },
+            )
+            LastChargeCard(
+                lastCharge = lastCharge,
+                onClick = onOpenCharges,
             )
         }
     }

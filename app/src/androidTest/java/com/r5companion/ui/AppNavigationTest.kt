@@ -34,6 +34,7 @@ class AppNavigationTest {
         composeRule.onNodeWithContentDescription("Actualiser").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Réglages").assertIsDisplayed()
         composeRule.onNodeWithText("Démarrer le trajet").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Dernière recharge").performScrollTo().assertIsDisplayed()
         listOf("Accueil", "Trajets", "Recharges", "Stats").forEach { label ->
             composeRule.onNodeWithText(label).assertIsDisplayed()
         }
