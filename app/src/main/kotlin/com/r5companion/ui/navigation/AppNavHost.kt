@@ -1,5 +1,7 @@
 package com.r5companion.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -23,6 +25,10 @@ fun AppNavHost() {
     NavHost(
         navController = navController,
         startDestination = Screen.Dashboard.route,
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
     ) {
         composable(Screen.Dashboard.route) {
             DashboardScreen(
