@@ -158,60 +158,83 @@ fun StatsScreen(
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.TRIPS,
-                        text = "Nb trajets : ${summary.tripCount}",
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.DISTANCE,
-                        text = "Distance : %.1f km".format(summary.distanceKm),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.DURATION,
-                        text = "Durée : ${formatDurationHhMm(summary.durationSec)}",
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.CONSUMPTION,
-                        text = "Consommation : " + (summary.consumptionKwh100Km
-                            ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.ENERGY,
-                        text = "Énergie brute / récupérée : %.1f / %.1f kWh".format(
-                            summary.energyConsumedKwh,
-                            summary.regeneratedKwh,
-                        ),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.ENERGY,
-                        text = "Énergie nette : %.1f kWh".format(summary.netEnergyKwh),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.CHARGES,
-                        text = "Nb recharges : ${summary.chargeCount}",
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.CHARGED_KWH,
-                        text = "Énergie rechargée : %.1f kWh".format(summary.chargedKwh),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.COST,
-                        text = "Coût : %.2f €".format(summary.electricityCostEur),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.COST,
-                        text = "Coût moyen / recharge : " + (summary.averageChargeCostEur
-                            ?.let { "%.2f €".format(it) } ?: "—"),
-                    )
-                    StatsInfoRow(
-                        kind = StatsInfoIconKind.COST,
-                        text = "Coût aux 100 km : " + (summary.costPer100KmEur
-                            ?.let { "%.2f €/100 km".format(it) } ?: "—"),
-                    )
+                    val compactStyle = MaterialTheme.typography.bodySmall
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.TRIPS,
+                            text = "Nb trajets : ${summary.tripCount}",
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.DISTANCE,
+                            text = "Distance : %.1f km".format(summary.distanceKm),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.DURATION,
+                            text = "Durée : ${formatDurationHhMm(summary.durationSec)}",
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.CONSUMPTION,
+                            text = "Consommation : " + (summary.consumptionKwh100Km
+                                ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.ENERGY,
+                            text = "Énergie brute / récupérée : %.1f / %.1f kWh".format(
+                                summary.energyConsumedKwh,
+                                summary.regeneratedKwh,
+                            ),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.ENERGY,
+                            text = "Énergie nette : %.1f kWh".format(summary.netEnergyKwh),
+                            textStyle = compactStyle,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.CHARGES,
+                            text = "Nb recharges : ${summary.chargeCount}",
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.CHARGED_KWH,
+                            text = "Énergie rechargée : %.1f kWh".format(summary.chargedKwh),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.COST,
+                            text = "Coût : %.2f €".format(summary.electricityCostEur),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.COST,
+                            text = "Coût moyen / recharge : " + (summary.averageChargeCostEur
+                                ?.let { "%.2f €".format(it) } ?: "—"),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.COST,
+                            text = "Coût aux 100 km : " + (summary.costPer100KmEur
+                                ?.let { "%.2f €/100 km".format(it) } ?: "—"),
+                            textStyle = compactStyle,
+                        )
+                    }
                 }
             }
 

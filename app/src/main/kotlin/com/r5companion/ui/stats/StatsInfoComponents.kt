@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
 internal enum class StatsInfoIconKind {
@@ -42,6 +43,7 @@ internal fun StatsInfoRow(
     kind: StatsInfoIconKind,
     text: String,
     modifier: Modifier = Modifier,
+    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -51,7 +53,7 @@ internal fun StatsInfoRow(
         StatsInfoIcon(kind)
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = textStyle,
         )
     }
 }
