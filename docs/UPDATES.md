@@ -1,5 +1,8 @@
 # Mises à jour d’EV Data
 
+> ⚠️ **Projet en phase de développement / debug — non mature.**
+> Ne pas installer l’application pour le moment ; usage réservé aux tests.
+
 ## 1. Construire une release
 
 `version.properties` contient `VERSION_CODE` et `VERSION_NAME`. Le script de release
