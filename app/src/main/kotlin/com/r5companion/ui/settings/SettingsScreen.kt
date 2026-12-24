@@ -100,7 +100,7 @@ fun SettingsScreen(
                 ) {
                     Text("Espace partagé", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "2 conducteurs. Sans compte connecté, " +
+                        text = "Un seul compte pour les deux conducteurs. Sans compte connecté, " +
                             "l'application reste utilisable localement.",
                         style = MaterialTheme.typography.bodySmall,
                     )
