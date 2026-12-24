@@ -24,6 +24,9 @@ interface TripPointDao {
     @Query("SELECT * FROM trip_points WHERE tripId = :tripId ORDER BY sequence ASC")
     fun observeByTripId(tripId: String): Flow<List<TripPointEntity>>
 
+    @Query("SELECT * FROM trip_points ORDER BY tripId ASC, sequence ASC")
+    fun observeAll(): Flow<List<TripPointEntity>>
+
     @Query("DELETE FROM trip_points WHERE tripId = :tripId")
     suspend fun deleteByTripId(tripId: String)
 }

@@ -10,7 +10,7 @@ import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.domain.repository.TripRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import javax.inject.Inject
@@ -21,12 +21,15 @@ class TripRepositoryImpl @Inject constructor(
 ) : TripRepository {
 
     override fun observeTrips(): Flow<List<Trip>> =
-        tripDao.observeAll().map { entities ->
+        combine(tripDao.observeAll(), pointDao.observeAll()) { entities, allPoints ->
+            val pointsByTrip = allPoints.groupBy { it.tripId }
             entities.map { entity ->
                 Trip(
                     summary = entity.toSummary(),
                     metrics = entity.toMetrics(),
-                    points = pointDao.findByTripId(entity.id).map { it.toDomain() },
+                    points = pointsByTrip[entity.id].orEmpty()
+                        .sortedBy { it.sequence }
+                        .map { it.toDomain() },
                 )
             }
         }

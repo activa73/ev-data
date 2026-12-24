@@ -142,40 +142,52 @@ class DashboardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             var addressesTripId: String? = null
-            var resolvedStartId: String? = null
-            var resolvedEndId: String? = null
+            var resolvedStartKey: String? = null
+            var resolvedEndKey: String? = null
             lastTripRaw.collect { trip ->
                 if (trip == null) {
                     addressesTripId = null
-                    resolvedStartId = null
-                    resolvedEndId = null
+                    resolvedStartKey = null
+                    resolvedEndKey = null
                     lastTripAddresses.value = null
                     return@collect
                 }
                 val id = trip.summary.id
                 if (addressesTripId != id) {
                     addressesTripId = id
-                    resolvedStartId = null
-                    resolvedEndId = null
+                    resolvedStartKey = null
+                    resolvedEndKey = null
                     lastTripAddresses.value = null
                 }
+                val points = trip.points
                 if (trip.summary.endTime == null) {
-                    if (trip.points.isNotEmpty() && resolvedStartId != id) {
-                        resolvedStartId = id
-                        launch {
-                            val resolved = tripAddressResolver.resolve(trip)
-                            val latest = lastTripRaw.value
-                            if (latest?.summary?.id == id && latest.summary.endTime == null) {
-                                lastTripAddresses.value = resolved
+                    val first = points.firstOrNull()
+                    if (first != null) {
+                        val startKey = "$id:${first.latitude}:${first.longitude}"
+                        if (resolvedStartKey != startKey) {
+                            resolvedStartKey = startKey
+                            launch {
+                                val resolved = tripAddressResolver.resolve(trip)
+                                val latest = lastTripRaw.value
+                                if (latest?.summary?.id == id && latest.summary.endTime == null) {
+                                    lastTripAddresses.value = resolved
+                                }
                             }
                         }
                     }
-                } else if (resolvedEndId != id) {
-                    resolvedEndId = id
-                    launch {
-                        val resolved = tripAddressResolver.resolve(trip)
-                        if (lastTripRaw.value?.summary?.id == id) {
-                            lastTripAddresses.value = resolved
+                } else if (points.isNotEmpty()) {
+                    val first = points.first()
+                    val last = points.last()
+                    val endKey = "$id:${points.size}:${first.latitude}:${first.longitude}:" +
+                        "${last.latitude}:${last.longitude}"
+                    if (resolvedEndKey != endKey) {
+                        resolvedEndKey = endKey
+                        launch {
+                            val resolved = tripAddressResolver.resolve(trip)
+                            val latest = lastTripRaw.value
+                            if (latest?.summary?.id == id && latest.points.isNotEmpty()) {
+                                lastTripAddresses.value = resolved
+                            }
                         }
                     }
                 }

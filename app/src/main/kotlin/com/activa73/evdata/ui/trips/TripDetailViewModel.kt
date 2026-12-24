@@ -30,8 +30,8 @@ class TripDetailViewModel @Inject constructor(
 
     private val tripId: String = savedStateHandle.get<String>("tripId").orEmpty()
     private val _addresses = MutableStateFlow<TripAddresses?>(null)
-    private var resolvedTripId: String? = null
-    private var resolvedStartTripId: String? = null
+    private var resolvedTripKey: String? = null
+    private var resolvedStartKey: String? = null
     private var addressesTripId: String? = null
 
     val trip: StateFlow<Trip?> = tripRepository.observeTrips()
@@ -97,30 +97,41 @@ class TripDetailViewModel @Inject constructor(
                 val id = currentTrip.summary.id
                 if (addressesTripId != id) {
                     addressesTripId = id
-                    resolvedTripId = null
-                    resolvedStartTripId = null
+                    resolvedTripKey = null
+                    resolvedStartKey = null
                     _addresses.value = null
                 }
+                val points = currentTrip.points
                 if (currentTrip.summary.endTime == null) {
-                    if (currentTrip.points.isNotEmpty() && resolvedStartTripId != id) {
-                        resolvedStartTripId = id
-                        launch {
-                            val resolved = tripAddressResolver.resolve(currentTrip)
-                            val latest = trip.value
-                            if (latest?.summary?.id == id && latest.summary.endTime == null) {
-                                _addresses.value = resolved
+                    val first = points.firstOrNull()
+                    if (first != null) {
+                        val startKey = "$id:${first.latitude}:${first.longitude}"
+                        if (resolvedStartKey != startKey) {
+                            resolvedStartKey = startKey
+                            launch {
+                                val resolved = tripAddressResolver.resolve(currentTrip)
+                                val latest = trip.value
+                                if (latest?.summary?.id == id && latest.summary.endTime == null) {
+                                    _addresses.value = resolved
+                                }
                             }
                         }
                     }
                     return@collect
                 }
-                if (id != resolvedTripId) {
-                    resolvedTripId = id
-                    resolvedStartTripId = null
-                    launch {
-                        val resolved = tripAddressResolver.resolve(currentTrip)
-                        if (id == resolvedTripId) {
-                            _addresses.value = resolved
+                if (points.isNotEmpty()) {
+                    val first = points.first()
+                    val last = points.last()
+                    val tripKey = "$id:${points.size}:${first.latitude}:${first.longitude}:" +
+                        "${last.latitude}:${last.longitude}"
+                    if (tripKey != resolvedTripKey) {
+                        resolvedTripKey = tripKey
+                        launch {
+                            val resolved = tripAddressResolver.resolve(currentTrip)
+                            val latest = trip.value
+                            if (latest?.summary?.id == id && latest.points.isNotEmpty()) {
+                                _addresses.value = resolved
+                            }
                         }
                     }
                 }
