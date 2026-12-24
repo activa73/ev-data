@@ -32,7 +32,7 @@ class AppNavigationTest {
 
     @Test
     fun dashboardShowsMainActionsAndSyncStatus() {
-        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
+        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
         composeRule.onAllNodes(hasText("Synchron", substring = true))
             .onFirst()
             .assertIsDisplayed()
@@ -50,7 +50,7 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Journal des trajets").assertIsDisplayed()
         composeRule.onNodeWithText("Semaine").assertIsDisplayed()
         composeRule.onNodeWithText("Accueil").performClick()
-        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
+        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
     }
 
     @Test
@@ -59,7 +59,7 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Journal des recharges").assertIsDisplayed()
         composeRule.onNodeWithText("Semaine").assertIsDisplayed()
         composeRule.onNodeWithText("Accueil").performClick()
-        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
+        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
     }
 
     @Test
@@ -68,7 +68,7 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Statistiques & bilans").assertIsDisplayed()
         composeRule.onNodeWithText("Comparaison").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Accueil").performClick()
-        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
+        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
     }
 
     @Test

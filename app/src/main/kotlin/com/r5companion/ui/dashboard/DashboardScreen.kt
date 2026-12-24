@@ -150,7 +150,7 @@ fun DashboardScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = "R5 Connect",
+                            text = "EV Data",
                             style = MaterialTheme.typography.titleLarge,
                         )
                         SyncStatusBadge(
