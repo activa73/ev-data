@@ -1,0 +1,410 @@
+package com.activa73.evdata.ui.trips
+
+import android.graphics.Paint
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.activa73.evdata.domain.model.TripPoint
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.max
+
+private val SpeedColor = Color(0xFF1E88E5)
+private val PowerColor = Color(0xFFF57C00)
+private val ElevationColor = Color(0xFF90A4AE)
+private val SelectionColor = Color(0xFFC62828)
+
+private val LeftAxisWidth = 42.dp
+private val RightAxisWidth = 42.dp
+private val TopPadding = 10.dp
+private val BottomPadding = 22.dp
+
+/**
+ * Graphique sur mesure : distance en abscisse, profil d'altitude en fond,
+ * vitesse (échelle gauche, km/h) et puissance (échelle droite, kW).
+ * Le curseur reste synchronisé avec la carte : clic/glissement -> index sélectionné.
+ */
+@Composable
+fun TripChart(
+    points: List<TripPoint>,
+    selectedIndex: Int?,
+    onPointSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (points.isEmpty()) return
+
+    val geometry = remember(points) { computeTripChartGeometry(points) }
+    val speedScale = remember(points) {
+        speedAxisScale(points.maxOfOrNull { it.speedKmh } ?: 0.0)
+    }
+    val powerScale = remember(points) {
+        val powers = points.mapNotNull { it.powerKw }
+        powerAxisScale(
+            minPowerKw = powers.minOrNull() ?: 0.0,
+            maxPowerKw = powers.maxOrNull() ?: 0.0,
+        )
+    }
+    val altitudes = remember(points) { points.mapNotNull { it.altitudeMeters } }
+    val altitudeMin = altitudes.minOrNull()
+    val altitudeMax = altitudes.maxOrNull()
+    val hasElevation = altitudeMin != null && altitudeMax != null && altitudeMax - altitudeMin > 0.5
+
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val gridColor = outlineColor.copy(alpha = 0.45f)
+    val density = LocalDensity.current
+    val leftMarginPx = with(density) { LeftAxisWidth.toPx() }
+    val rightMarginPx = with(density) { RightAxisWidth.toPx() }
+    val topPaddingPx = with(density) { TopPadding.toPx() }
+    val bottomPaddingPx = with(density) { BottomPadding.toPx() }
+    val labelTextSizePx = with(density) { 10.sp.toPx() }
+    val tooltipLineHeightPx = with(density) { 13.sp.toPx() }
+    val curveStrokePx = with(density) { 2.2.dp.toPx() }
+    val cursorStrokePx = with(density) { 2.5.dp.toPx() }
+    val dotRadiusPx = with(density) { 3.5.dp.toPx() }
+    val labelGapPx = with(density) { 5.dp.toPx() }
+    val tooltipPaddingPx = with(density) { 6.dp.toPx() }
+    val tooltipCornerPx = with(density) { 6.dp.toPx() }
+    val tooltipOffsetPx = with(density) { 8.dp.toPx() }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("━ Vitesse (km/h)", color = SpeedColor, style = MaterialTheme.typography.labelSmall)
+            Text("━ Puissance (kW)", color = PowerColor, style = MaterialTheme.typography.labelSmall)
+            if (hasElevation) {
+                Text(
+                    "Profil d'altitude",
+                    color = labelColor,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(230.dp)
+                .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
+                    detectTapGestures { offset ->
+                        onPointSelected(
+                            nearestPointIndex(
+                                x = offset.x,
+                                width = size.width,
+                                leftMarginPx = leftMarginPx,
+                                rightMarginPx = rightMarginPx,
+                                fractions = geometry.xFractions,
+                            ),
+                        )
+                    }
+                }
+                .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
+                    detectDragGestures { change, _ ->
+                        onPointSelected(
+                            nearestPointIndex(
+                                x = change.position.x,
+                                width = size.width,
+                                leftMarginPx = leftMarginPx,
+                                rightMarginPx = rightMarginPx,
+                                fractions = geometry.xFractions,
+                            ),
+                        )
+                    }
+                },
+        ) {
+            val plotLeft = leftMarginPx
+            val plotRight = (size.width - rightMarginPx).coerceAtLeast(plotLeft + 1f)
+            val plotTop = topPaddingPx
+            val plotBottom = (size.height - bottomPaddingPx).coerceAtLeast(plotTop + 1f)
+            val plotWidth = plotRight - plotLeft
+            val plotHeight = plotBottom - plotTop
+
+            fun xAt(index: Int): Float =
+                plotLeft + geometry.xFractions.getOrElse(index) { 0f } * plotWidth
+
+            fun speedY(speedKmh: Double): Float {
+                val ratio = ((speedKmh - speedScale.min) / (speedScale.max - speedScale.min))
+                    .coerceIn(0.0, 1.0)
+                return plotBottom - ratio.toFloat() * plotHeight
+            }
+
+            fun powerY(powerKw: Double): Float {
+                val ratio = ((powerKw - powerScale.min) / (powerScale.max - powerScale.min))
+                    .coerceIn(0.0, 1.0)
+                return plotBottom - ratio.toFloat() * plotHeight
+            }
+
+            val leftPaint = Paint().apply {
+                isAntiAlias = true
+                textSize = labelTextSizePx
+                color = labelColor.toArgb()
+                textAlign = Paint.Align.RIGHT
+            }
+            val rightPaint = Paint().apply {
+                isAntiAlias = true
+                textSize = labelTextSizePx
+                color = labelColor.toArgb()
+                textAlign = Paint.Align.LEFT
+            }
+            val xPaint = Paint().apply {
+                isAntiAlias = true
+                textSize = labelTextSizePx
+                color = labelColor.toArgb()
+                textAlign = Paint.Align.CENTER
+            }
+
+            // Grille horizontale + échelles gauche (vitesse) et droite (puissance)
+            val leftTicks = speedScale.ticks()
+            val rightTicks = powerScale.ticks()
+            rightTicks.forEach { tick ->
+                val y = plotBottom - ((tick - powerScale.min) / (powerScale.max - powerScale.min))
+                    .toFloat().coerceIn(0f, 1f) * plotHeight
+                drawLine(
+                    color = gridColor,
+                    start = Offset(plotLeft, y),
+                    end = Offset(plotRight, y),
+                    strokeWidth = 1f,
+                )
+            }
+            leftTicks.forEach { tick ->
+                val y = speedY(tick)
+                drawContext.canvas.nativeCanvas.drawText(
+                    formatAxisTick(tick, speedScale.step),
+                    plotLeft - labelGapPx,
+                    y + labelTextSizePx * 0.35f,
+                    leftPaint,
+                )
+            }
+            rightTicks.forEach { tick ->
+                val y = powerY(tick)
+                drawContext.canvas.nativeCanvas.drawText(
+                    formatAxisTick(tick, powerScale.step),
+                    plotRight + labelGapPx,
+                    y + labelTextSizePx * 0.35f,
+                    rightPaint,
+                )
+            }
+            drawLine(
+                color = gridColor,
+                start = Offset(plotLeft, plotBottom),
+                end = Offset(plotRight, plotBottom),
+                strokeWidth = 1.5f,
+            )
+
+            // Abscisse : distance
+            listOf(0f, 0.5f, 1f).forEach { fraction ->
+                val x = plotLeft + fraction * plotWidth
+                val label = formatDistanceTick(
+                    km = geometry.totalDistanceKm * fraction,
+                    totalKm = geometry.totalDistanceKm,
+                )
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    x,
+                    plotBottom + labelTextSizePx * 1.55f,
+                    xPaint,
+                )
+            }
+
+            // Profil d'altitude en arrière-plan
+            if (hasElevation && altitudeMin != null && altitudeMax != null && points.size > 1) {
+                val altRange = altitudeMax - altitudeMin
+                val profile = Path()
+                profile.moveTo(xAt(0), plotBottom)
+                points.forEachIndexed { index, point ->
+                    val altitude = point.altitudeMeters ?: return@forEachIndexed
+                    val ratio = ((altitude - altitudeMin) / altRange).coerceIn(0.0, 1.0)
+                    val y = plotBottom - (0.12 + ratio * 0.72).toFloat() * plotHeight
+                    if (index == 0) profile.lineTo(xAt(index), y) else profile.lineTo(xAt(index), y)
+                }
+                profile.lineTo(xAt(points.lastIndex), plotBottom)
+                profile.close()
+                drawPath(profile, color = ElevationColor.copy(alpha = 0.16f))
+            }
+
+            // Courbe puissance (échelle droite)
+            val powerPath = Path()
+            var powerStarted = false
+            points.forEachIndexed { index, point ->
+                val power = point.powerKw
+                if (power == null) {
+                    powerStarted = false
+                    return@forEachIndexed
+                }
+                val x = xAt(index)
+                val y = powerY(power)
+                if (!powerStarted) {
+                    powerPath.moveTo(x, y)
+                    powerStarted = true
+                } else {
+                    powerPath.lineTo(x, y)
+                }
+            }
+            if (points.any { it.powerKw != null }) {
+                drawPath(
+                    path = powerPath,
+                    color = PowerColor,
+                    style = Stroke(
+                        width = curveStrokePx,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+                )
+            }
+
+            // Courbe vitesse (échelle gauche)
+            val speedPath = Path()
+            points.forEachIndexed { index, point ->
+                val x = xAt(index)
+                val y = speedY(point.speedKmh)
+                if (index == 0) speedPath.moveTo(x, y) else speedPath.lineTo(x, y)
+            }
+            drawPath(
+                path = speedPath,
+                color = SpeedColor,
+                style = Stroke(
+                    width = curveStrokePx,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+
+            // Curseur synchronisé avec la carte
+            val index = selectedIndex
+            if (index != null && index in points.indices) {
+                val x = xAt(index)
+                drawLine(
+                    color = SelectionColor,
+                    start = Offset(x, plotTop),
+                    end = Offset(x, plotBottom),
+                    strokeWidth = cursorStrokePx,
+                )
+                drawCircle(
+                    color = SpeedColor,
+                    radius = dotRadiusPx,
+                    center = Offset(x, speedY(points[index].speedKmh)),
+                )
+                points[index].powerKw?.let { power ->
+                    drawCircle(
+                        color = PowerColor,
+                        radius = dotRadiusPx,
+                        center = Offset(x, powerY(power)),
+                    )
+                }
+
+                val selected = points[index]
+                val lines = listOf(
+                    String.format(
+                        Locale.FRENCH,
+                        "Distance : %s",
+                        formatDistanceTick(
+                            geometry.distancesKm.getOrElse(index) { 0.0 },
+                            geometry.totalDistanceKm,
+                        ),
+                    ) to labelColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Vitesse : %.1f km/h",
+                        selected.speedKmh,
+                    ) to SpeedColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Puissance : %s",
+                        selected.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—",
+                    ) to PowerColor,
+                    String.format(
+                        Locale.FRENCH,
+                        "Altitude : %s",
+                        selected.altitudeMeters?.let { "%.0f m".format(Locale.FRENCH, it) } ?: "—",
+                    ) to labelColor,
+                )
+                val tooltipPaint = Paint().apply {
+                    isAntiAlias = true
+                    textSize = labelTextSizePx
+                    textAlign = Paint.Align.LEFT
+                }
+                val textWidth = lines.maxOf { (text, _) ->
+                    tooltipPaint.color = labelColor.toArgb()
+                    tooltipPaint.measureText(text)
+                }
+                val tooltipWidth = textWidth + tooltipPaddingPx * 2f
+                val tooltipHeight = tooltipLineHeightPx * lines.size + tooltipPaddingPx * 2f
+                val preferredX = if (x + tooltipOffsetPx + tooltipWidth <= plotRight) {
+                    x + tooltipOffsetPx
+                } else {
+                    x - tooltipOffsetPx - tooltipWidth
+                }
+                val tooltipX = preferredX.coerceIn(
+                    plotLeft + 2.dp.toPx(),
+                    (plotRight - tooltipWidth - 2.dp.toPx()).coerceAtLeast(plotLeft + 2.dp.toPx()),
+                )
+                val tooltipY = plotTop + 2.dp.toPx()
+                drawRoundRect(
+                    color = surfaceColor.copy(alpha = 0.94f),
+                    topLeft = Offset(tooltipX, tooltipY),
+                    size = Size(tooltipWidth, tooltipHeight),
+                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
+                )
+                drawRoundRect(
+                    color = outlineColor,
+                    topLeft = Offset(tooltipX, tooltipY),
+                    size = Size(tooltipWidth, tooltipHeight),
+                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                lines.forEachIndexed { lineIndex, (text, color) ->
+                    tooltipPaint.color = color.toArgb()
+                    val baseline = tooltipY + tooltipPaddingPx +
+                        tooltipLineHeightPx * lineIndex + labelTextSizePx
+                    drawContext.canvas.nativeCanvas.drawText(
+                        text,
+                        tooltipX + tooltipPaddingPx,
+                        baseline,
+                        tooltipPaint,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun nearestPointIndex(
+    x: Float,
+    width: Int,
+    leftMarginPx: Float,
+    rightMarginPx: Float,
+    fractions: List<Float>,
+): Int {
+    if (fractions.isEmpty()) return 0
+    val plotWidth = (width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
+    val fraction = ((x - leftMarginPx) / plotWidth).coerceIn(0f, 1f)
+    return fractions.indices.minByOrNull { index -> abs(fractions[index] - fraction) } ?: 0
+}

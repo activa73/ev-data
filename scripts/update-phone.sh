@@ -111,5 +111,5 @@ fi
 echo "Installation de $(basename "$APK") sur $serial…"
 "$ADB_BIN" -s "$serial" install -r "$APK"
 echo "Mise à jour terminée (données conservées)."
-"$ADB_BIN" -s "$serial" shell dumpsys package com.r5companion \
+"$ADB_BIN" -s "$serial" shell dumpsys package com.activa73.evdata \
     | grep -E 'versionCode=|versionName=' | head -2 || true

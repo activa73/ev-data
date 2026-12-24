@@ -1,6 +1,0 @@
-package com.r5companion.domain.repository
-
-/** abstraction d'écriture fichier, implémentée côté data avec le Context Android. */
-interface CsvFileWriter {
-    fun write(name: String, content: String): String
-}

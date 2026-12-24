@@ -29,11 +29,11 @@ val hasReleaseKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPa
 }
 
 android {
-    namespace = "com.r5companion"
+    namespace = "com.activa73.evdata"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.r5companion"
+        applicationId = "com.activa73.evdata"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode

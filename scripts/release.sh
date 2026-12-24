@@ -81,7 +81,7 @@ printf '%s  %s\n' "$sha" "$(basename "$VERSIONED_APK")" > "$VERSIONED_APK.sha256
 printf '%s  %s\n' "$sha" "$(basename "$LATEST_APK")" > "$DIST_DIR/ev-data-latest.apk.sha256"
 cat > "$DIST_DIR/latest.json" <<EOF
 {
-  "applicationId": "com.r5companion",
+  "applicationId": "com.activa73.evdata",
   "versionCode": $next_code,
   "versionName": "$next_name",
   "apk": "ev-data-latest.apk",

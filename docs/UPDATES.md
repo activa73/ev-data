@@ -100,8 +100,9 @@ manuellement :
 gh release create v0.2.0 \
   dist/ev-data-0.2.0-2.apk \
   dist/ev-data-0.2.0-2.apk.sha256 \
-  --title "EV Data 0.2.0" \
-  --notes "Mise à jour EV Data"
+  --prerelease \
+  --title "EV Data 0.2.0 (pré-release — NON MATURE)" \
+  --notes "⚠️ PROJET EN PHASE DE DÉVELOPPEMENT / DEBUG — NON MATURE. Ne pas installer pour le moment."
 ```
 
 Dans Obtainium, ajouter l’URL du dépôt GitHub (`https://github.com/<compte>/<repo>`).

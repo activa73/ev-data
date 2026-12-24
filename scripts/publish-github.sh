@@ -119,14 +119,24 @@ else
     "$GH_BIN" repo set-default "$repo" >/dev/null 2>&1 || true
 fi
 
-release_notes="EV Data ${version_name} (versionCode ${version_code})"
+release_notes="⚠️ PROJET EN PHASE DE DÉVELOPPEMENT / DEBUG — NON MATURE.
+
+Cette version ne doit pas être installée pour le moment. Elle est destinée uniquement aux tests et au développement.
+
+- EV Data ${version_name} (versionCode ${version_code})."
+release_title="EV Data ${version_name} (pré-release — NON MATURE)"
 if "$GH_BIN" release view "$tag" --repo "$repo" >/dev/null 2>&1; then
     echo "Release $tag déjà existante : mise à jour des assets…"
     "$GH_BIN" release upload "$tag" "$apk" "$checksum" --repo "$repo" --clobber
+    "$GH_BIN" release edit "$tag" --repo "$repo" \
+        --prerelease \
+        --title "$release_title" \
+        --notes "$release_notes"
 else
     "$GH_BIN" release create "$tag" "$apk" "$checksum" \
         --repo "$repo" \
-        --title "EV Data ${version_name}" \
+        --prerelease \
+        --title "$release_title" \
         --notes "$release_notes"
 fi
 
