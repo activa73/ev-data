@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,14 +43,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.domain.model.CloudAccountState
 import com.activa73.evdata.domain.model.ElectricityTariffType
 import com.activa73.evdata.domain.model.HcTimeRange
 import com.activa73.evdata.domain.model.InterfaceColor
+import com.activa73.evdata.domain.model.RestoreMode
 import com.activa73.evdata.domain.model.UserSettings
 import com.activa73.evdata.ui.theme.interfaceColorSwatch
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,12 +65,25 @@ fun SettingsScreen(
     onOpenAdvanced: () -> Unit,
     onOpenNotice: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
     val cloudMessage by viewModel.cloudMessage.collectAsStateWithLifecycle()
+    val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        uri?.let(backupViewModel::exportToUri)
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let(backupViewModel::prepareImport)
+    }
 
     var renaultEmail by remember(renaultCredentials.email) { mutableStateOf(renaultCredentials.email) }
     var renaultPassword by remember(renaultCredentials.password) { mutableStateOf(renaultCredentials.password) }
@@ -256,6 +275,64 @@ fun SettingsScreen(
                 onSave = viewModel::saveThermalComparison,
             )
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Sauvegarde & restauration", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Inclut trajets, recharges et réglages. Les identifiants Renault " +
+                            "et le compte partagé ne sont pas exportés.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                exportBackupLauncher.launch(
+                                    "evdata-backup-${
+                                        LocalDateTime.now().format(
+                                            DateTimeFormatter.ofPattern("yyyyMMdd-HHmm"),
+                                        )
+                                    }.json",
+                                )
+                            },
+                            enabled = !backupState.busy,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Exporter")
+                        }
+                        Button(
+                            onClick = { importBackupLauncher.launch(arrayOf("*/*")) },
+                            enabled = !backupState.busy,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Importer")
+                        }
+                    }
+                    if (backupState.busy) {
+                        Text(
+                            text = "Traitement en cours…",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    backupState.message?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (backupState.isError) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = onOpenAdvanced,
                 modifier = Modifier.fillMaxWidth(),
@@ -270,5 +347,63 @@ fun SettingsScreen(
                 Text("Notice")
             }
         }
+    }
+
+    backupState.pendingImport?.let { pending ->
+        val overview = pending.overview
+        AlertDialog(
+            onDismissRequest = backupViewModel::cancelImport,
+            title = { Text("Restaurer la sauvegarde") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    pending.fileName?.let { name ->
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        "${overview.tripCount} trajets, ${overview.chargeCount} recharges, " +
+                            "${overview.pointCount} points GPS, ${overview.placeCount} lieux",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "Fusionner : ajoute ou met à jour les éléments les plus récents " +
+                            "sans supprimer le reste.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "Remplacer : efface les trajets, recharges et lieux locaux avant de " +
+                            "restaurer (compte partagé et identifiants Renault conservés).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = { backupViewModel.confirmImport(RestoreMode.MERGE) },
+                        enabled = !backupState.busy,
+                    ) {
+                        Text("Fusionner")
+                    }
+                    TextButton(
+                        onClick = { backupViewModel.confirmImport(RestoreMode.REPLACE) },
+                        enabled = !backupState.busy,
+                    ) {
+                        Text(
+                            text = "Remplacer",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = backupViewModel::cancelImport) {
+                    Text("Annuler")
+                }
+            },
+        )
     }
 }

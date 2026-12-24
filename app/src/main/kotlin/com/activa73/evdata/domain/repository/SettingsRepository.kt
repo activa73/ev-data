@@ -29,4 +29,5 @@ interface SettingsRepository {
         consumptionL100: Double,
         fuelEurPerL: Double,
     )
+    suspend fun setIdleTimeoutMin(minutes: Long)
 }

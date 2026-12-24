@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.activa73.evdata.domain.model.ElectricityTariffType
@@ -47,6 +48,7 @@ class SettingsDataStore(private val context: Context) {
                 ?: listOf(HcTimeRange.DEFAULT_NIGHT),
             thermalConsumptionL100 = prefs[THERMAL_CONSUMPTION] ?: 6.0,
             thermalFuelEurPerL = prefs[THERMAL_FUEL] ?: 1.80,
+            idleTimeoutMin = prefs[IDLE_TIMEOUT_MIN] ?: 10,
             interfaceColor = prefs[INTERFACE_COLOR]
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,
@@ -109,6 +111,12 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setIdleTimeoutMin(minutes: Long) {
+        context.r5SettingsDataStore.edit { prefs ->
+            prefs[IDLE_TIMEOUT_MIN] = minutes.coerceAtLeast(1L)
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
@@ -122,6 +130,7 @@ class SettingsDataStore(private val context: Context) {
         val HC_RANGES = stringPreferencesKey("hc_ranges")
         val THERMAL_CONSUMPTION = doublePreferencesKey("thermal_consumption_l100")
         val THERMAL_FUEL = doublePreferencesKey("thermal_fuel_eur_per_l")
+        val IDLE_TIMEOUT_MIN = longPreferencesKey("idle_timeout_min")
         val DRIVER_NAME = stringPreferencesKey("driver_name")
     }
 }

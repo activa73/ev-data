@@ -16,4 +16,7 @@ interface ChargingPlaceDao {
 
     @Query("UPDATE charging_places SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String?)
+
+    @Query("DELETE FROM charging_places")
+    suspend fun deleteAll()
 }

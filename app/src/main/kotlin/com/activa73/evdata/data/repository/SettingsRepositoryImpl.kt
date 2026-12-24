@@ -59,4 +59,7 @@ class SettingsRepositoryImpl @Inject constructor(
         consumptionL100 = consumptionL100,
         fuelEurPerL = fuelEurPerL,
     )
+
+    override suspend fun setIdleTimeoutMin(minutes: Long) =
+        dataStore.setIdleTimeoutMin(minutes)
 }

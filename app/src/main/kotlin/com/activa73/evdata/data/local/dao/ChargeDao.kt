@@ -44,4 +44,7 @@ interface ChargeDao {
 
     @Query("DELETE FROM charges WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("DELETE FROM charges")
+    suspend fun deleteAll()
 }

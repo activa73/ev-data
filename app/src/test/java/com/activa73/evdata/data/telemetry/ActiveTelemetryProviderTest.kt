@@ -71,6 +71,7 @@ class ActiveTelemetryProviderTest {
             hcRanges: List<HcTimeRange>,
         ) = Unit
         override suspend fun setThermalComparisonSettings(consumptionL100: Double, fuelEurPerL: Double) = Unit
+        override suspend fun setIdleTimeoutMin(minutes: Long) = Unit
     }
 
     private class FakeCredentialsRepository(configured: Boolean) : RenaultCredentialsRepository {

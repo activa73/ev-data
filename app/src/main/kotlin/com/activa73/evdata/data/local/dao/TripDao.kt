@@ -49,6 +49,9 @@ interface TripDao {
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: String)
 
+    @Query("DELETE FROM trips")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM trip_points WHERE tripId = :id")
     suspend fun deletePointsByTripId(id: String)
 

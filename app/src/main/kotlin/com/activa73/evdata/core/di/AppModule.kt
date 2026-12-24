@@ -12,6 +12,7 @@ import com.activa73.evdata.data.local.db.AppDatabase
 import com.activa73.evdata.data.local.db.MIGRATION_1_2
 import com.activa73.evdata.data.local.db.MIGRATION_2_3
 import com.activa73.evdata.data.local.db.MIGRATION_3_4
+import com.activa73.evdata.data.repository.BackupRepositoryImpl
 import com.activa73.evdata.data.repository.ChargeRepositoryImpl
 import com.activa73.evdata.data.repository.ChargingPlaceRepositoryImpl
 import com.activa73.evdata.data.repository.CloudAccountRepositoryImpl
@@ -26,6 +27,7 @@ import com.activa73.evdata.data.telemetry.VehicleInfoProviderImpl
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.trip.TripAutoDetectionManager
 import com.activa73.evdata.data.telemetry.TelemetryProvider
+import com.activa73.evdata.domain.repository.BackupRepository
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.CloudAccountRepository
@@ -102,6 +104,10 @@ abstract class AppModule {
     abstract fun bindCloudAccountRepository(
         impl: CloudAccountRepositoryImpl,
     ): CloudAccountRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
 
     @Binds
     @Singleton
