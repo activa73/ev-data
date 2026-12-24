@@ -49,13 +49,14 @@ fun NoticeScreen(
             NoticeCard(
                 title = "Tableau de bord",
                 body = "Il affiche les informations du véhicule (statut, batterie, autonomie, kilométrage), " +
-                    "la fraîcheur des données, le dernier trajet enregistré et les accès aux journaux. " +
-                    "« Actualiser maintenant » relance une lecture de la télémétrie.",
+                    "la fraîcheur des données et le dernier trajet enregistré. " +
+                    "L’icône Actualiser relance une lecture de la télémétrie, et la carte du véhicule ouvre ses détails. " +
+                    "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; les Réglages et la Notice sont accessibles par l’icône Réglages.",
             )
             NoticeCard(
                 title = "Enregistrer un trajet",
-                body = "Appuyez sur le bouton vert « Démarrer un trajet (test) » pour lancer l’enregistrement GPS, " +
-                    "puis sur le bouton rouge « Arrêter l’enregistrement » à l’arrivée. " +
+                body = "Appuyez sur le bouton vert « Démarrer le trajet » pour lancer l’enregistrement GPS, " +
+                    "puis sur le bouton rouge « Arrêter le trajet » à l’arrivée. " +
                     "Un trajet peut aussi démarrer automatiquement lorsque la télémétrie détecte un déplacement hors charge, " +
                     "et s’arrêter après une immobilisation prolongée (10 minutes par défaut). " +
                     "L’enregistrement nécessite la localisation précise et affiche une notification permanente.",

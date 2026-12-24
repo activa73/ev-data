@@ -42,7 +42,6 @@ import kotlin.math.abs
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun StatsScreen(
-    onBack: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val summary by viewModel.summary.collectAsStateWithLifecycle()
@@ -74,7 +73,6 @@ fun StatsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Statistiques & bilans") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Retour") } },
             )
         },
     ) { padding ->

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -31,47 +32,48 @@ class AppNavigationTest {
 
     @Test
     fun dashboardShowsMainActionsAndSyncStatus() {
-        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
+        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
         composeRule.onAllNodes(hasText("Synchron", substring = true))
             .onFirst()
             .assertIsDisplayed()
-        composeRule.onNodeWithText("Journal des trajets").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Journal des recharges").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Statistiques & bilans").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Réglages").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Notice").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Actualiser").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Réglages").assertIsDisplayed()
+        composeRule.onNodeWithText("Démarrer le trajet").performScrollTo().assertIsDisplayed()
+        listOf("Accueil", "Trajets", "Recharges", "Stats").forEach { label ->
+            composeRule.onNodeWithText(label).assertIsDisplayed()
+        }
     }
 
     @Test
-    fun navigatesToTripJournalAndBack() {
-        composeRule.onNodeWithText("Journal des trajets").performScrollTo().performClick()
-        composeRule.onNodeWithText("Retour").assertIsDisplayed()
+    fun navigatesToTripJournalWithBottomBar() {
+        composeRule.onNodeWithText("Trajets").performClick()
+        composeRule.onNodeWithText("Journal des trajets").assertIsDisplayed()
         composeRule.onNodeWithText("Semaine").assertIsDisplayed()
-        composeRule.onNodeWithText("Retour").performClick()
-        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
+        composeRule.onNodeWithText("Accueil").performClick()
+        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
     }
 
     @Test
-    fun navigatesToChargeJournalAndBack() {
-        composeRule.onNodeWithText("Journal des recharges").performScrollTo().performClick()
-        composeRule.onNodeWithText("Retour").assertIsDisplayed()
+    fun navigatesToChargeJournalWithBottomBar() {
+        composeRule.onNodeWithText("Recharges").performClick()
+        composeRule.onNodeWithText("Journal des recharges").assertIsDisplayed()
         composeRule.onNodeWithText("Semaine").assertIsDisplayed()
-        composeRule.onNodeWithText("Retour").performClick()
-        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
+        composeRule.onNodeWithText("Accueil").performClick()
+        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
     }
 
     @Test
     fun navigatesToStatsAndShowsComparison() {
-        composeRule.onNodeWithText("Statistiques & bilans").performScrollTo().performClick()
-        composeRule.onNodeWithText("Retour").assertIsDisplayed()
+        composeRule.onNodeWithText("Stats").performClick()
+        composeRule.onNodeWithText("Statistiques & bilans").assertIsDisplayed()
         composeRule.onNodeWithText("Comparaison").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Retour").performClick()
-        composeRule.onNodeWithText("EV Data").assertIsDisplayed()
+        composeRule.onNodeWithText("Accueil").performClick()
+        composeRule.onNodeWithText("R5 Connect").assertIsDisplayed()
     }
 
     @Test
     fun navigatesToSettingsShowsTariffsThermalAndAdvanced() {
-        composeRule.onNodeWithText("Réglages").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Réglages").performClick()
         composeRule.onNodeWithText("Compte My Renault").assertIsDisplayed()
         composeRule.onNodeWithText("Tarifs électricité").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Comparaison thermique").performScrollTo().assertIsDisplayed()
@@ -82,7 +84,8 @@ class AppNavigationTest {
     }
 
     @Test
-    fun navigatesToNoticeShowsRenaultDisclaimer() {
+    fun navigatesToNoticeFromSettingsShowsRenaultDisclaimer() {
+        composeRule.onNodeWithContentDescription("Réglages").performClick()
         composeRule.onNodeWithText("Notice").performScrollTo().performClick()
         composeRule.onNodeWithText("Notice d’utilisation").assertIsDisplayed()
         composeRule.onNodeWithText("Avertissement — application indépendante")

@@ -12,4 +12,14 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object SettingsAdvanced : Screen("settings_advanced")
     data object Notice : Screen("notice")
+
+    companion object {
+        val mainTabRoutes: Set<String>
+            get() = setOf(
+                Dashboard.route,
+                Trips.route,
+                Charges.route,
+                Stats.route,
+            )
+    }
 }

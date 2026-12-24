@@ -57,6 +57,7 @@ import java.util.Locale
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAdvanced: () -> Unit,
+    onOpenNotice: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -264,6 +265,13 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Avancé")
+            }
+
+            Button(
+                onClick = onOpenNotice,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Notice")
             }
         }
     }

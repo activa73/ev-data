@@ -42,7 +42,6 @@ import com.r5companion.ui.common.formatFrenchDateTime
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TripsScreen(
-    onBack: () -> Unit,
     onTripClick: (String) -> Unit,
     viewModel: TripsViewModel = hiltViewModel(),
 ) {
@@ -53,7 +52,6 @@ fun TripsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Journal des trajets") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Retour") } },
             )
         },
     ) { padding ->
