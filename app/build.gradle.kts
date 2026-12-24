@@ -16,6 +16,17 @@ fun configValue(key: String): String =
     localProperties.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"")
 val useMockTelemetry = (project.findProperty("useMockTelemetry") as String?)
     ?.toBooleanStrictOrNull() ?: false
+val versionProperties = Properties().apply {
+    rootProject.file("version.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val appVersionCode = versionProperties.getProperty("VERSION_CODE")?.toIntOrNull() ?: 1
+val appVersionName = versionProperties.getProperty("VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "0.1.0"
+val releaseKeystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val hasReleaseKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all {
+    !releaseKeystoreProperties.getProperty(it).isNullOrBlank()
+}
 
 android {
     namespace = "com.r5companion"
@@ -25,8 +36,8 @@ android {
         applicationId = "com.r5companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPABASE_URL", "\"${configValue("supabase.url")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue("supabase.anonKey")}\"")
@@ -39,12 +50,28 @@ android {
         buildConfigField("String", "RENAULT_COUNTRY", "\"${configValue("renault.country")}\"")
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystoreProperties.getProperty("storeFile"))
+                storePassword = releaseKeystoreProperties.getProperty("storePassword")
+                keyAlias = releaseKeystoreProperties.getProperty("keyAlias")
+                keyPassword = releaseKeystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("Boolean", "USE_MOCK_TELEMETRY", useMockTelemetry.toString())
         }
         release {
             isMinifyEnabled = false
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             buildConfigField("Boolean", "USE_MOCK_TELEMETRY", "false")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

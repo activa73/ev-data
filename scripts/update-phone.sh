@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+usage() {
+    cat <<'EOF'
+Usage: scripts/update-phone.sh <pixel|samsung|auto|SERIAL|IP:PORT> [--apk FICHIER] [--debug]
+
+Installe une mise à jour (adb install -r) sans effacer les données.
+Par défaut utilise dist/ev-data-latest.apk, sinon la release Gradle.
+--debug installe app/build/outputs/apk/debug/app-debug.apk.
+Pour le sans-fil : utiliser d'abord scripts/adb-wifi.sh, ou passer IP:PORT.
+EOF
+}
+
+target="${1:-pixel}"
+if [[ "$target" == "-h" || "$target" == "--help" ]]; then
+    usage
+    exit 0
+fi
+if [[ $# -gt 0 ]]; then shift; fi
+
+APK=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --apk)
+            APK="${2:-}"
+            shift 2
+            ;;
+        --debug)
+            APK="$ROOT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Option inconnue : $1" >&2
+            usage
+            exit 1
+            ;;
+    esac
+done
+
+if [[ -z "$APK" ]]; then
+    if [[ -f "$ROOT_DIR/dist/ev-data-latest.apk" ]]; then
+        APK="$ROOT_DIR/dist/ev-data-latest.apk"
+    elif [[ -f "$ROOT_DIR/app/build/outputs/apk/release/app-release.apk" ]]; then
+        APK="$ROOT_DIR/app/build/outputs/apk/release/app-release.apk"
+    else
+        echo "Aucun APK trouvé. Lancer scripts/release.sh (ou --debug après assembleDebug)." >&2
+        exit 1
+    fi
+fi
+if [[ ! -f "$APK" ]]; then
+    echo "APK introuvable : $APK" >&2
+    exit 1
+fi
+
+ADB_BIN="${ADB:-}"
+if [[ -z "$ADB_BIN" ]]; then
+    if command -v adb >/dev/null 2>&1; then
+        ADB_BIN="adb"
+    elif [[ -x "$HOME/Android/Sdk/platform-tools/adb" ]]; then
+        ADB_BIN="$HOME/Android/Sdk/platform-tools/adb"
+    else
+        echo "adb introuvable. Installez platform-tools ou définissez ADB=/chemin/adb." >&2
+        exit 1
+    fi
+fi
+
+case "$target" in
+    pixel)
+        serial="${PIXEL_SERIAL:-56181FDCR008WN}"
+        ;;
+    samsung)
+        serial="${SAMSUNG_SERIAL:-R5CWC2G2NCJ}"
+        ;;
+    auto)
+        mapfile -t devices < <("$ADB_BIN" devices | awk 'NR>1 && $2=="device"{print $1}')
+        if [[ ${#devices[@]} -ne 1 ]]; then
+            echo "Il faut exactement un appareil connecté pour 'auto'." >&2
+            "$ADB_BIN" devices -l
+            exit 1
+        fi
+        serial="${devices[0]}"
+        ;;
+    *)
+        serial="$target"
+        ;;
+esac
+
+if [[ "$serial" == *:* ]]; then
+    state="$("$ADB_BIN" -s "$serial" get-state 2>/dev/null || true)"
+    if [[ "$state" != "device" ]]; then
+        echo "Connexion sans fil à $serial…"
+        "$ADB_BIN" connect "$serial" >/dev/null || true
+    fi
+fi
+
+state="$("$ADB_BIN" -s "$serial" get-state 2>/dev/null || true)"
+if [[ "$state" != "device" ]]; then
+    echo "Appareil $serial indisponible (état: ${state:-absent})." >&2
+    "$ADB_BIN" devices -l
+    exit 1
+fi
+
+echo "Installation de $(basename "$APK") sur $serial…"
+"$ADB_BIN" -s "$serial" install -r "$APK"
+echo "Mise à jour terminée (données conservées)."
+"$ADB_BIN" -s "$serial" shell dumpsys package com.r5companion \
+    | grep -E 'versionCode=|versionName=' | head -2 || true

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+usage() {
+    cat <<'EOF'
+Usage: scripts/release.sh [versionName]
+
+Incrémente VERSION_CODE (et VERSION_NAME, ou utilise versionName fourni),
+lance les tests unitaires, construit l'APK release signé, puis copie les
+artefacts dans dist/.
+
+Exemples :
+  scripts/release.sh            # bump patch (0.1.0 -> 0.1.1)
+  scripts/release.sh 0.2.0      # version explicite
+EOF
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+fi
+
+VERSION_FILE="$ROOT_DIR/version.properties"
+if [[ ! -f "$VERSION_FILE" ]]; then
+    echo "Fichier introuvable : $VERSION_FILE" >&2
+    exit 1
+fi
+
+current_code="$(grep -E '^VERSION_CODE=' "$VERSION_FILE" | cut -d= -f2 | tr -d '[:space:]')"
+current_name="$(grep -E '^VERSION_NAME=' "$VERSION_FILE" | cut -d= -f2- | tr -d '[:space:]')"
+if [[ ! "$current_code" =~ ^[0-9]+$ ]]; then
+    echo "VERSION_CODE invalide dans version.properties" >&2
+    exit 1
+fi
+
+next_code=$((current_code + 1))
+if [[ -n "${1:-}" ]]; then
+    next_name="$1"
+else
+    if [[ "$current_name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+        next_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+    else
+        next_name="$current_name"
+    fi
+fi
+
+backup="$(mktemp)"
+cp "$VERSION_FILE" "$backup"
+restore_version() {
+    cp "$backup" "$VERSION_FILE"
+    rm -f "$backup"
+}
+trap 'restore_version; exit 1' ERR INT TERM
+
+printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$next_code" "$next_name" > "$VERSION_FILE"
+
+echo "Construction EV Data $next_name (versionCode $next_code)…"
+./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+APK_SRC="$ROOT_DIR/app/build/outputs/apk/release/app-release.apk"
+if [[ ! -f "$APK_SRC" ]]; then
+    echo "APK release introuvable : $APK_SRC" >&2
+    exit 1
+fi
+
+rm -f "$backup"
+trap - ERR INT TERM
+
+DIST_DIR="$ROOT_DIR/dist"
+mkdir -p "$DIST_DIR"
+VERSIONED_APK="$DIST_DIR/ev-data-${next_name}-${next_code}.apk"
+LATEST_APK="$DIST_DIR/ev-data-latest.apk"
+cp "$APK_SRC" "$VERSIONED_APK"
+cp "$APK_SRC" "$LATEST_APK"
+
+sha="$(sha256sum "$VERSIONED_APK" | awk '{print $1}')"
+printf '%s  %s\n' "$sha" "$(basename "$VERSIONED_APK")" > "$VERSIONED_APK.sha256"
+printf '%s  %s\n' "$sha" "$(basename "$LATEST_APK")" > "$DIST_DIR/ev-data-latest.apk.sha256"
+cat > "$DIST_DIR/latest.json" <<EOF
+{
+  "applicationId": "com.r5companion",
+  "versionCode": $next_code,
+  "versionName": "$next_name",
+  "apk": "ev-data-latest.apk",
+  "sha256": "$sha"
+}
+EOF
+
+if [[ -f "$ROOT_DIR/keystore.properties" ]]; then
+    echo "Signature : keystore dédiée (keystore.properties)."
+else
+    echo "Signature : clé debug locale (compatible avec les téléphones déjà installés)."
+fi
+echo "APK prêt : $VERSIONED_APK"
+echo "SHA-256  : $sha"
