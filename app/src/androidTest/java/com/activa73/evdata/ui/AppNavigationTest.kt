@@ -44,7 +44,7 @@ class AppNavigationTest {
     fun navigatesToTripJournalWithBottomBar() {
         composeRule.onNodeWithText("Trajets").performClick()
         composeRule.onNodeWithText("Journal des trajets").assertIsDisplayed()
-        composeRule.onNodeWithText("Semaine").assertIsDisplayed()
+        composeRule.onNodeWithText("Aucun trajet enregistré pour le moment.").assertIsDisplayed()
         composeRule.onNodeWithText("Accueil").performClick()
         composeRule.onNodeWithText("EV Data").assertIsDisplayed()
     }
@@ -70,7 +70,7 @@ class AppNavigationTest {
     @Test
     fun navigatesToSettingsShowsTariffsThermalAndAdvanced() {
         composeRule.onNodeWithContentDescription("Réglages").performClick()
-        composeRule.onNodeWithText("Compte My Renault").assertIsDisplayed()
+        composeRule.onNodeWithText("Compte My Renault").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Tarifs électricité").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Comparaison thermique").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Conso (L/100 km)").performScrollTo().assertIsDisplayed()
