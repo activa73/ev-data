@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.r5companion.data.datastore.TripDetectionStore
 import com.r5companion.data.worker.SyncScheduling
 import com.r5companion.domain.model.TelemetrySnapshot
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.TelemetryRepository
 import com.r5companion.domain.repository.TripAutoDetectionController
@@ -36,6 +37,8 @@ class TripAutoDetectionManager @Inject constructor(
     private var lastStartAttemptMs = 0L
 
     override suspend fun evaluate(snapshot: TelemetrySnapshot): TripDetectionDecision {
+        // Mode démo local : aucune détection automatique de trajet.
+        if (snapshot.source == TelemetrySource.MOCK) return TripDetectionDecision.NONE
         val state = detectionStore.load()
         val idleTimeoutMs = settingsRepository.settings.first().idleTimeoutMin * 60_000L
         val activeTrip = tripRepository.findActiveTrip()

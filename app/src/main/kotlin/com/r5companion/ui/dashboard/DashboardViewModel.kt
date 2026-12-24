@@ -75,8 +75,9 @@ class DashboardViewModel @Inject constructor(
     val pendingSyncCount: StateFlow<Int> = combine(
         tripRepository.observeTrips(),
         chargeRepository.observeCharges(),
-    ) { trips: List<Trip>, charges: List<Charge> ->
-        countPendingSync(trips, charges)
+        settingsRepository.settings,
+    ) { trips: List<Trip>, charges: List<Charge>, settings ->
+        countPendingSync(trips, charges, settings.telemetrySource)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

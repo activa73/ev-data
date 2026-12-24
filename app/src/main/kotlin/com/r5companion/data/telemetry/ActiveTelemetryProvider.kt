@@ -1,7 +1,5 @@
 package com.r5companion.data.telemetry
 
-import android.util.Log
-import com.r5companion.BuildConfig
 import com.r5companion.domain.model.TelemetryFetchMode
 import com.r5companion.domain.model.TelemetrySnapshot
 import com.r5companion.domain.model.TelemetrySource
@@ -12,16 +10,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Clock
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
 /**
- * Arbitrage des sources :
- * - UserSettings.telemetrySource pilote le provider actif (MOCK par défaut) ;
- * - si KAMEREON est sélectionné mais non configuré en debug (USE_MOCK_TELEMETRY=true),
- *   repli propre sur Mock pour rester utilisable sans identifiants réels.
+ * Arbitrage explicite des sources :
+ * - KAMEREON par défaut : télémétrie réelle, ou indisponible si les identifiants manquent ;
+ * - MOCK uniquement si sélectionné volontairement (démo locale, sans synchro ni détection auto) ;
+ * - aucun repli silencieux vers Mock.
  */
 @Singleton
 class ActiveTelemetryProvider @Inject constructor(
@@ -45,37 +45,20 @@ class ActiveTelemetryProvider @Inject constructor(
         val renaultConfigured = renaultCredentialsRepository.currentCredentials().isConfigured
         return when {
             source == TelemetrySource.MOCK -> mockProvider.currentTelemetry(mode)
-            source == TelemetrySource.KAMEREON && (renaultConfigured || !fallbackToMockWhenUnconfigured()) ->
+            source == TelemetrySource.KAMEREON && renaultConfigured ->
                 kamereonProvider.currentTelemetry(mode)
-            source == TelemetrySource.KAMEREON -> {
-                Log.d(TAG, "Kamereon non configuré en debug, repli temporaire sur Mock")
-                mockProvider.currentTelemetry(mode).copy(source = TelemetrySource.MOCK)
-            }
-            else -> {
-                Log.w(TAG, "Source $source non implémentée, repli sur Mock")
-                mockProvider.currentTelemetry(mode).copy(source = TelemetrySource.MOCK)
-            }
+            else -> unavailableSnapshot(source)
         }
     }
 
     private fun resolve(source: TelemetrySource, renaultConfigured: Boolean): Flow<TelemetrySnapshot> = when {
         source == TelemetrySource.MOCK -> mockProvider.observeTelemetry()
-        source == TelemetrySource.KAMEREON && (renaultConfigured || !fallbackToMockWhenUnconfigured()) ->
-            kamereonProvider.observeTelemetry()
-        source == TelemetrySource.KAMEREON -> {
-            Log.d(TAG, "Kamereon non configuré en debug, repli temporaire sur Mock")
-            mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
-        }
-        else -> {
-            Log.w(TAG, "Source $source non implémentée, repli sur Mock")
-            mockProvider.observeTelemetry().map { it.copy(source = TelemetrySource.MOCK) }
-        }
+        source == TelemetrySource.KAMEREON && renaultConfigured -> kamereonProvider.observeTelemetry()
+        else -> flowOf(unavailableSnapshot(source))
     }
 
-    private fun fallbackToMockWhenUnconfigured(): Boolean =
-        BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
-
-    private companion object {
-        const val TAG = "ActiveTelemetry"
-    }
+    private fun unavailableSnapshot(source: TelemetrySource): TelemetrySnapshot = TelemetrySnapshot(
+        timestamp = Clock.System.now(),
+        source = source,
+    )
 }

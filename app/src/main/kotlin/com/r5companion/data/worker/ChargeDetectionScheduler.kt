@@ -6,6 +6,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.r5companion.domain.model.ChargingStatus
 import com.r5companion.domain.model.TelemetrySnapshot
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.repository.ChargeRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ class ChargeDetectionScheduler @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun onSnapshot(snapshot: TelemetrySnapshot) {
+        if (snapshot.source == TelemetrySource.MOCK) return
         if (snapshot.chargingStatus == ChargingStatus.UNKNOWN) return
         val charging = snapshot.chargingStatus == ChargingStatus.CHARGING
         scope.launch {

@@ -51,7 +51,6 @@ fun SettingsAdvancedScreen(
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val renaultConfigured = renaultCredentials.isConfigured
-    val forcedMock = BuildConfig.DEBUG && BuildConfig.USE_MOCK_TELEMETRY
     val context = LocalContext.current
     var permissionDenied by remember { mutableStateOf(false) }
 
@@ -104,19 +103,24 @@ fun SettingsAdvancedScreen(
                 ) {
                     Text("Source de télémétrie", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = when {
-                            settings?.telemetrySource == TelemetrySource.KAMEREON && !renaultConfigured ->
+                        text = when (settings?.telemetrySource) {
+                            TelemetrySource.KAMEREON -> if (renaultConfigured) {
+                                "Télémétrie réelle via Renault Kamereon."
+                            } else {
                                 "Renault Kamereon sélectionné mais identifiants non renseignés : " +
-                                    "repli temporaire sur Mock."
-                            forcedMock && !renaultConfigured ->
-                                "Mock par défaut en debug. Renseignez les identifiants My Renault " +
-                                    "dans Réglages puis choisissez Renault Kamereon."
-                            else -> "La source choisie pilote le provider actif."
+                                    "télémétrie indisponible."
+                            }
+                            TelemetrySource.MOCK ->
+                                "Mode démo local : données simulées, sans synchronisation cloud " +
+                                    "ni détection automatique de trajets/recharges."
+                            else -> "Source non implémentée : télémétrie indisponible."
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
 
-                    TelemetrySource.entries.forEach { source ->
+                    TelemetrySource.entries
+                        .filter { source -> source != TelemetrySource.MOCK || BuildConfig.USE_MOCK_TELEMETRY }
+                        .forEach { source ->
                         val selected = settings?.telemetrySource == source
                         Row(
                             modifier = Modifier
@@ -299,7 +303,7 @@ fun SettingsAdvancedScreen(
 }
 
 private fun sourceLabel(source: TelemetrySource) = when (source) {
-    TelemetrySource.MOCK -> "Mock (simulation locale)"
+    TelemetrySource.MOCK -> "Mock (démo locale)"
     TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
     TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
 }

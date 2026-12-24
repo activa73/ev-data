@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UserSettings(
     val activeProfile: VehicleSpecs,
-    val telemetrySource: TelemetrySource = TelemetrySource.MOCK,
+    val telemetrySource: TelemetrySource = TelemetrySource.KAMEREON,
     val bluetoothMacAddress: String? = null,
     val tariffType: ElectricityTariffType = ElectricityTariffType.HP_HC,
     val tariffStandardEurPerKwh: Double = 0.27,

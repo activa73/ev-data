@@ -32,8 +32,8 @@ class SettingsDataStore(private val context: Context) {
         UserSettings(
             activeProfile = profile,
             telemetrySource = runCatching {
-                TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.MOCK.name)
-            }.getOrDefault(TelemetrySource.MOCK),
+                TelemetrySource.valueOf(prefs[TELEMETRY_SOURCE] ?: TelemetrySource.KAMEREON.name)
+            }.getOrDefault(TelemetrySource.KAMEREON),
             bluetoothMacAddress = prefs[BLUETOOTH_MAC],
             tariffType = prefs[TARIFF_TYPE]
                 ?.let { runCatching { ElectricityTariffType.valueOf(it) }.getOrNull() }

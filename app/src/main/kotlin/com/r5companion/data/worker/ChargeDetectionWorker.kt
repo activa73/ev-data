@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.ChargeLocation
 import com.r5companion.domain.model.TelemetryFetchMode
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.isHomeCharge
 import com.r5companion.domain.repository.ChargeRepository
 import com.r5companion.domain.repository.ChargingPlaceRepository
@@ -26,15 +27,20 @@ class ChargeDetectionWorker(
     private val costUseCase: ComputeChargeCostUseCase,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): androidx.work.ListenableWorker.Result = try {
-        val monitorChargeId = inputData.getString(ChargeMonitorScheduling.KEY_MONITOR_CHARGE_ID)
-        val telemetry = telemetryRepository.snapshot(
-            triggerChargeDetection = false,
-            mode = TelemetryFetchMode.BATTERY_ONLY,
-        )
-        val settings = settingsRepository.settings.first()
-        val active = chargeRepository.findActive()
-        val action = decideChargeDetection(telemetry.chargingStatus, active != null)
+    override suspend fun doWork(): androidx.work.ListenableWorker.Result {
+        return try {
+            val monitorChargeId = inputData.getString(ChargeMonitorScheduling.KEY_MONITOR_CHARGE_ID)
+            val telemetry = telemetryRepository.snapshot(
+                triggerChargeDetection = false,
+                mode = TelemetryFetchMode.BATTERY_ONLY,
+            )
+            // Mode démo local : aucune création/finalisation automatique de recharge.
+            if (telemetry.source == TelemetrySource.MOCK) {
+                return androidx.work.ListenableWorker.Result.success()
+            }
+            val settings = settingsRepository.settings.first()
+            val active = chargeRepository.findActive()
+            val action = decideChargeDetection(telemetry.chargingStatus, active != null)
 
         when (action) {
             ChargeDetectionAction.START -> {
@@ -121,6 +127,7 @@ class ChargeDetectionWorker(
         androidx.work.ListenableWorker.Result.success()
     } catch (exception: Exception) {
         androidx.work.ListenableWorker.Result.retry()
+    }
     }
 
     private fun scheduleNextMonitor(chargeId: String, fromChain: Boolean) {

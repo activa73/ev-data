@@ -17,11 +17,14 @@ import com.r5companion.data.remote.supabase.dto.toPointEntities
 import com.r5companion.data.remote.supabase.dto.toRouteDto
 import com.r5companion.data.remote.supabase.dto.toTripDto
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.repository.ChargeRepository
+import com.r5companion.domain.repository.SettingsRepository
 import com.r5companion.domain.repository.SyncRepository
 import com.r5companion.domain.repository.SyncStats
 import com.r5companion.domain.repository.TripRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
@@ -41,12 +44,17 @@ class SyncRepositoryImpl @Inject constructor(
     private val tripDao: TripDao,
     private val tripPointDao: TripPointDao,
     private val chargeDao: ChargeDao,
+    private val settingsRepository: SettingsRepository,
 ) : SyncRepository {
 
     private val syncMutex = Mutex()
 
     override suspend fun syncUnsynced(): Result<SyncStats> = syncMutex.withLock {
         runCatching {
+            if (settingsRepository.settings.first().telemetrySource == TelemetrySource.MOCK) {
+                Log.d(TAG, "Synchronisation ignorée : mode démo local (Mock)")
+                return@runCatching SyncStats(0, 0)
+            }
             val userId = dataSource.currentAccountUserId()
             val now = Clock.System.now()
             if (userId == null) {

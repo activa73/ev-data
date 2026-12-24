@@ -1,6 +1,7 @@
 package com.r5companion.ui.dashboard
 
 import com.r5companion.domain.model.Charge
+import com.r5companion.domain.model.TelemetrySource
 import com.r5companion.domain.model.Trip
 import com.r5companion.domain.model.TripSummary
 import kotlinx.datetime.Instant
@@ -56,6 +57,8 @@ class DashboardSyncFormattingTest {
         )
 
         assertEquals(2, countPendingSync(trips, charges))
+        assertEquals(0, countPendingSync(trips, charges, TelemetrySource.MOCK))
+        assertEquals(2, countPendingSync(trips, charges, TelemetrySource.KAMEREON))
     }
 
     @Test

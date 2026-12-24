@@ -14,6 +14,8 @@ val localProperties = Properties().apply {
 }
 fun configValue(key: String): String =
     localProperties.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"")
+val useMockTelemetry = (project.findProperty("useMockTelemetry") as String?)
+    ?.toBooleanStrictOrNull() ?: false
 
 android {
     namespace = "com.r5companion"
@@ -39,7 +41,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("Boolean", "USE_MOCK_TELEMETRY", "true")
+            buildConfigField("Boolean", "USE_MOCK_TELEMETRY", useMockTelemetry.toString())
         }
         release {
             isMinifyEnabled = false
