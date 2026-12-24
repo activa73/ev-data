@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,19 +60,47 @@ class StatsViewModel @Inject constructor(
     private val _referenceDate = MutableStateFlow(LocalDate.now(zone))
     val referenceDate: StateFlow<LocalDate> = _referenceDate.asStateFlow()
 
+    private val _driverFilter = MutableStateFlow<DriverFilter>(DriverFilter.Tous)
+    val driverFilter: StateFlow<DriverFilter> = _driverFilter.asStateFlow()
+
     private val _exportEvent = MutableSharedFlow<CsvFiles>()
     val exportEvent = _exportEvent.asSharedFlow()
 
+    private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val driverOptions: StateFlow<List<DriverFilterOption>> = combine(trips, charges) { tripList, chargeList ->
+        driverFilterOptions(tripList, chargeList)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = listOf(DriverFilterOption(DriverFilter.Tous, "Tous")),
+    )
+
+    private val filteredData: StateFlow<FilteredStatsData> = combine(
+        trips,
+        charges,
+        _driverFilter,
+    ) { tripList, chargeList, filter ->
+        filterStatsData(tripList, chargeList, filter)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FilteredStatsData(emptyList(), emptyList()),
+    )
+
     val summary = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
+        filteredData,
         settingsRepository.settings,
         _period,
         _referenceDate,
-    ) { trips: List<Trip>, charges: List<Charge>, settings: UserSettings, period: Period, date: LocalDate ->
+    ) { data, settings: UserSettings, period: Period, date: LocalDate ->
         summaryUseCase(
-            trips,
-            charges,
+            data.trips,
+            data.charges,
             period,
             settings,
             now = date.toReferenceInstant(zone),
@@ -100,15 +129,14 @@ class StatsViewModel @Inject constructor(
     )
 
     val comparison: StateFlow<PeriodComparison?> = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
+        filteredData,
         settingsRepository.settings,
         _period,
         _referenceDate,
-    ) { trips: List<Trip>, charges: List<Charge>, settings: UserSettings, period: Period, date: LocalDate ->
+    ) { data, settings: UserSettings, period: Period, date: LocalDate ->
         comparisonUseCase(
-            trips = trips,
-            charges = charges,
+            trips = data.trips,
+            charges = data.charges,
             period = period,
             settings = settings,
             referenceDate = date,
@@ -122,11 +150,10 @@ class StatsViewModel @Inject constructor(
     )
 
     val weeklyStats: StateFlow<WeeklyStats> = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
+        filteredData,
         _referenceDate,
-    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
-        weeklyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
+    ) { data, date: LocalDate ->
+        weeklyStatsUseCase(data.trips, data.charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -139,11 +166,10 @@ class StatsViewModel @Inject constructor(
     )
 
     val monthlyStats: StateFlow<MonthlyStats> = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
+        filteredData,
         _referenceDate,
-    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
-        monthlyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
+    ) { data, date: LocalDate ->
+        monthlyStatsUseCase(data.trips, data.charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -156,11 +182,10 @@ class StatsViewModel @Inject constructor(
     )
 
     val yearlyStats: StateFlow<YearlyStats> = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
+        filteredData,
         _referenceDate,
-    ) { trips: List<Trip>, charges: List<Charge>, date: LocalDate ->
-        yearlyStatsUseCase(trips, charges, date.toReferenceInstant(zone), zone)
+    ) { data, date: LocalDate ->
+        yearlyStatsUseCase(data.trips, data.charges, date.toReferenceInstant(zone), zone)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -172,25 +197,20 @@ class StatsViewModel @Inject constructor(
         ),
     )
 
-    val allTimeStats: StateFlow<AllTimeStats> = combine(
-        tripRepository.observeTrips(),
-        chargeRepository.observeCharges(),
-    ) { trips: List<Trip>, charges: List<Charge> ->
-        allTimeStatsUseCase(trips, charges)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = allTimeStatsUseCase(emptyList(), emptyList()),
-    )
-
-    val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val allTimeStats: StateFlow<AllTimeStats> = filteredData
+        .map { data -> allTimeStatsUseCase(data.trips, data.charges) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = allTimeStatsUseCase(emptyList(), emptyList()),
+        )
 
     fun selectPeriod(period: Period) {
         _period.value = period
+    }
+
+    fun selectDriver(filter: DriverFilter) {
+        _driverFilter.value = filter
     }
 
     fun goToPreviousPeriod() = shiftReferenceDate(-1)
@@ -205,7 +225,8 @@ class StatsViewModel @Inject constructor(
 
     fun exportCsv() {
         viewModelScope.launch {
-            _exportEvent.emit(exportCsvUseCase(trips.value, charges.value))
+            val filtered = filterStatsData(trips.value, charges.value, _driverFilter.value)
+            _exportEvent.emit(exportCsvUseCase(filtered.trips, filtered.charges))
         }
     }
 

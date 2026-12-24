@@ -52,6 +52,8 @@ fun StatsScreen(
     val allTimeStats by viewModel.allTimeStats.collectAsStateWithLifecycle()
     val referenceDate by viewModel.referenceDate.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
+    val selectedDriver by viewModel.driverFilter.collectAsStateWithLifecycle()
+    val driverOptions by viewModel.driverOptions.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -91,6 +93,21 @@ fun StatsScreen(
                         onClick = { viewModel.selectPeriod(period) },
                         label = { Text(period.label()) },
                     )
+                }
+            }
+
+            if (driverOptions.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Conducteur", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        driverOptions.forEach { option ->
+                            FilterChip(
+                                selected = selectedDriver == option.filter,
+                                onClick = { viewModel.selectDriver(option.filter) },
+                                label = { Text(option.label) },
+                            )
+                        }
+                    }
                 }
             }
 
