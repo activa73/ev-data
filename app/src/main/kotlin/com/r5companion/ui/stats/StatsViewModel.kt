@@ -22,6 +22,9 @@ import com.r5companion.domain.usecase.Period
 import com.r5companion.domain.usecase.PeriodComparison
 import com.r5companion.domain.usecase.WeeklyStats
 import com.r5companion.domain.usecase.YearlyStats
+import com.r5companion.ui.charges.ChargeLocationFilter
+import com.r5companion.ui.charges.ChargeLocationOption
+import com.r5companion.ui.charges.chargeLocationOptionsFromCharges
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +66,9 @@ class StatsViewModel @Inject constructor(
     private val _driverFilter = MutableStateFlow<DriverFilter>(DriverFilter.Tous)
     val driverFilter: StateFlow<DriverFilter> = _driverFilter.asStateFlow()
 
+    private val _locationFilter = MutableStateFlow<ChargeLocationFilter>(ChargeLocationFilter.Tous)
+    val locationFilter: StateFlow<ChargeLocationFilter> = _locationFilter.asStateFlow()
+
     private val _exportEvent = MutableSharedFlow<CsvFiles>()
     val exportEvent = _exportEvent.asSharedFlow()
 
@@ -80,12 +86,21 @@ class StatsViewModel @Inject constructor(
         initialValue = listOf(DriverFilterOption(DriverFilter.Tous, "Tous")),
     )
 
+    val locationOptions: StateFlow<List<ChargeLocationOption>> = charges
+        .map { chargeList -> chargeLocationOptionsFromCharges(chargeList) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = listOf(ChargeLocationOption(ChargeLocationFilter.Tous, "Tous")),
+        )
+
     private val filteredData: StateFlow<FilteredStatsData> = combine(
         trips,
         charges,
         _driverFilter,
-    ) { tripList, chargeList, filter ->
-        filterStatsData(tripList, chargeList, filter)
+        _locationFilter,
+    ) { tripList, chargeList, filter, locationFilter ->
+        filterStatsData(tripList, chargeList, filter, locationFilter)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -213,6 +228,10 @@ class StatsViewModel @Inject constructor(
         _driverFilter.value = filter
     }
 
+    fun selectLocation(filter: ChargeLocationFilter) {
+        _locationFilter.value = filter
+    }
+
     fun goToPreviousPeriod() = shiftReferenceDate(-1)
 
     fun goToNextPeriod() = shiftReferenceDate(1)
@@ -225,7 +244,12 @@ class StatsViewModel @Inject constructor(
 
     fun exportCsv() {
         viewModelScope.launch {
-            val filtered = filterStatsData(trips.value, charges.value, _driverFilter.value)
+            val filtered = filterStatsData(
+                trips.value,
+                charges.value,
+                _driverFilter.value,
+                _locationFilter.value,
+            )
             _exportEvent.emit(exportCsvUseCase(filtered.trips, filtered.charges))
         }
     }

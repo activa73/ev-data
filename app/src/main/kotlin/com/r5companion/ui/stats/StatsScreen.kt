@@ -1,7 +1,9 @@
 package com.r5companion.ui.stats
 
 import android.content.Intent
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -10,10 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,12 +29,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -35,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.usecase.ComparisonMetric
 import com.r5companion.domain.usecase.Period
 import com.r5companion.domain.usecase.PeriodComparison
+import com.r5companion.ui.charges.ChargeLocationFilter
 import com.r5companion.ui.common.formatDurationHhMm
 import java.io.File
 import kotlin.math.abs
@@ -54,6 +66,8 @@ fun StatsScreen(
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val selectedDriver by viewModel.driverFilter.collectAsStateWithLifecycle()
     val driverOptions by viewModel.driverOptions.collectAsStateWithLifecycle()
+    val selectedLocation by viewModel.locationFilter.collectAsStateWithLifecycle()
+    val locationOptions by viewModel.locationOptions.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -96,17 +110,34 @@ fun StatsScreen(
                 }
             }
 
-            if (driverOptions.size > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Conducteur", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        driverOptions.forEach { option ->
-                            FilterChip(
-                                selected = selectedDriver == option.filter,
-                                onClick = { viewModel.selectDriver(option.filter) },
-                                label = { Text(option.label) },
-                            )
-                        }
+            val showDriverFilter = driverOptions.size > 1
+            val showLocationFilter = locationOptions.size > 1
+            if (showDriverFilter || showLocationFilter) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showDriverFilter) {
+                        val selectedLabel = driverOptions
+                            .firstOrNull { it.filter == selectedDriver }?.label ?: "Tous"
+                        CompactFilterDropdown(
+                            label = "Conducteur",
+                            selectedLabel = selectedLabel,
+                            active = selectedDriver != DriverFilter.Tous,
+                            options = driverOptions.map { it.label to it.filter },
+                            onSelect = viewModel::selectDriver,
+                        )
+                    }
+                    if (showLocationFilter) {
+                        val selectedLabel = locationOptions
+                            .firstOrNull { it.filter == selectedLocation }?.label ?: "Tous"
+                        CompactFilterDropdown(
+                            label = "Lieu",
+                            selectedLabel = selectedLabel,
+                            active = selectedLocation != ChargeLocationFilter.Tous,
+                            options = locationOptions.map { it.label to it.filter },
+                            onSelect = viewModel::selectLocation,
+                        )
                     }
                 }
             }
@@ -211,6 +242,50 @@ fun StatsScreen(
 
             Button(onClick = { viewModel.exportCsv() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Exporter les CSV (trajets + recharges)")
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> CompactFilterDropdown(
+    label: String,
+    selectedLabel: String,
+    active: Boolean,
+    options: List<Pair<String, T>>,
+    onSelect: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = active,
+            onClick = { expanded = true },
+            label = {
+                Text(
+                    text = "$label : $selectedLabel",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            trailingIcon = {
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = null,
+                )
+            },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { (optionLabel, value) ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel) },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    },
+                )
             }
         }
     }

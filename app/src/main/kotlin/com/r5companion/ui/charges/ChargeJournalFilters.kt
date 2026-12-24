@@ -49,9 +49,12 @@ fun filterChargeItems(
     }
 }
 
-fun chargeLocationOptions(items: List<ChargeItem>): List<ChargeLocationOption> {
-    val names = items
-        .mapNotNull { it.charge.locationFilterLabel() }
+fun chargeLocationOptions(items: List<ChargeItem>): List<ChargeLocationOption> =
+    chargeLocationOptionsFromCharges(items.map { it.charge })
+
+fun chargeLocationOptionsFromCharges(charges: List<Charge>): List<ChargeLocationOption> {
+    val names = charges
+        .mapNotNull { it.locationFilterLabel() }
         .distinctBy { it.lowercase(Locale.FRENCH) }
         .sortedWith(
             compareBy(
@@ -62,7 +65,7 @@ fun chargeLocationOptions(items: List<ChargeItem>): List<ChargeLocationOption> {
     return buildList {
         add(ChargeLocationOption(ChargeLocationFilter.Tous, "Tous"))
         names.forEach { add(ChargeLocationOption(ChargeLocationFilter.Named(it), it)) }
-        if (items.any { it.charge.locationFilterLabel() == null }) {
+        if (charges.any { it.locationFilterLabel() == null }) {
             add(ChargeLocationOption(ChargeLocationFilter.NonCategorisee, "Non catégorisée"))
         }
     }

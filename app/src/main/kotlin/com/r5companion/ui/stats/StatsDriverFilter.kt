@@ -2,6 +2,8 @@ package com.r5companion.ui.stats
 
 import com.r5companion.domain.model.Charge
 import com.r5companion.domain.model.Trip
+import com.r5companion.ui.charges.ChargeLocationFilter
+import com.r5companion.ui.charges.matchesLocationFilter
 import java.util.Locale
 
 sealed interface DriverFilter {
@@ -54,10 +56,18 @@ fun filterStatsData(
     trips: List<Trip>,
     charges: List<Charge>,
     filter: DriverFilter,
+    locationFilter: ChargeLocationFilter = ChargeLocationFilter.Tous,
 ): FilteredStatsData {
-    if (filter == DriverFilter.Tous) return FilteredStatsData(trips, charges)
-    return FilteredStatsData(
-        trips = trips.filter { matchesDriverFilter(it.statsDriverLabel(), filter) },
-        charges = charges.filter { matchesDriverFilter(it.statsDriverLabel(), filter) },
+    val driverFiltered = if (filter == DriverFilter.Tous) {
+        FilteredStatsData(trips, charges)
+    } else {
+        FilteredStatsData(
+            trips = trips.filter { matchesDriverFilter(it.statsDriverLabel(), filter) },
+            charges = charges.filter { matchesDriverFilter(it.statsDriverLabel(), filter) },
+        )
+    }
+    if (locationFilter == ChargeLocationFilter.Tous) return driverFiltered
+    return driverFiltered.copy(
+        charges = driverFiltered.charges.filter { it.matchesLocationFilter(locationFilter) },
     )
 }
