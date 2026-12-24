@@ -54,7 +54,7 @@ import com.activa73.evdata.ui.theme.R5Red
 @Composable
 fun DashboardScreen(
     onOpenTrip: (String) -> Unit,
-    onOpenCharges: () -> Unit,
+    onOpenCharge: (String) -> Unit,
     onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
@@ -266,7 +266,9 @@ fun DashboardScreen(
             )
             LastChargeCard(
                 lastCharge = lastCharge,
-                onClick = onOpenCharges,
+                onClick = lastCharge?.let { item ->
+                    { onOpenCharge(item.charge.id) }
+                },
             )
         }
     }

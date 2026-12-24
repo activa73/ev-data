@@ -25,6 +25,9 @@ interface ChargeDao {
     fun observeAll(): Flow<List<ChargeEntity>>
 
     @Query("SELECT * FROM charges WHERE id = :id LIMIT 1")
+    fun observeById(id: String): Flow<ChargeEntity?>
+
+    @Query("SELECT * FROM charges WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ChargeEntity?
 
     @Query("SELECT * FROM charges WHERE endTime IS NULL AND deletedAt IS NULL AND duplicateOf IS NULL LIMIT 1")

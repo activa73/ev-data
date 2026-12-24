@@ -17,6 +17,9 @@ class ChargeRepositoryImpl @Inject constructor(
     override fun observeCharges(): Flow<List<Charge>> =
         chargeDao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
+    override fun observeCharge(id: String): Flow<Charge?> =
+        chargeDao.observeById(id).map { entity -> entity?.toDomain() }
+
     override suspend fun insertCharge(charge: Charge) {
         val now = Clock.System.now()
         chargeDao.insert(charge.copy(updatedAt = now, isSynced = false).toEntity())

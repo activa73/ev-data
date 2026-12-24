@@ -25,6 +25,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.activa73.evdata.R
+import com.activa73.evdata.ui.charges.ChargeDetailScreen
 import com.activa73.evdata.ui.charges.ChargesScreen
 import com.activa73.evdata.ui.dashboard.DashboardScreen
 import com.activa73.evdata.ui.notice.NoticeScreen
@@ -97,14 +98,8 @@ fun AppNavHost() {
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
                     onOpenTrip = { tripId -> navController.navigate(Screen.TripDetail.createRoute(tripId)) },
-                    onOpenCharges = {
-                        navController.navigate(Screen.Charges.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+                    onOpenCharge = { chargeId ->
+                        navController.navigate(Screen.ChargeDetail.createRoute(chargeId))
                     },
                     onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
@@ -122,7 +117,17 @@ fun AppNavHost() {
                 TripDetailScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Charges.route) {
-                ChargesScreen()
+                ChargesScreen(
+                    onChargeClick = { chargeId ->
+                        navController.navigate(Screen.ChargeDetail.createRoute(chargeId))
+                    },
+                )
+            }
+            composable(
+                route = Screen.ChargeDetail.route,
+                arguments = listOf(navArgument("chargeId") { type = NavType.StringType }),
+            ) {
+                ChargeDetailScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Stats.route) {
                 StatsScreen()

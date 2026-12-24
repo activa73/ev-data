@@ -38,6 +38,7 @@ import com.activa73.evdata.ui.common.filterLabel
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChargesScreen(
+    onChargeClick: (String) -> Unit,
     viewModel: ChargesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.journalState.collectAsStateWithLifecycle()
@@ -105,7 +106,13 @@ fun ChargesScreen(
                         charge = item.charge,
                         address = item.address,
                         showDelete = deleteCandidateId == item.charge.id,
-                        onClick = { deleteCandidateId = null },
+                        onClick = {
+                            if (deleteCandidateId != null) {
+                                deleteCandidateId = null
+                            } else {
+                                onChargeClick(item.charge.id)
+                            }
+                        },
                         onLongClick = { deleteCandidateId = item.charge.id },
                         onDeleteClick = {
                             deleteCandidateId = null
