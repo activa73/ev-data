@@ -70,6 +70,17 @@ Le port de connexion est celui affiché dans « Débogage sans fil » après l�
 
 ## 5. Dépôt de releases et Obtainium
 
+### Installer Obtainium
+
+Sur le Pixel, Obtainium 1.7.6 est déjà installé. Pour un autre téléphone
+(ou après réinitialisation) :
+
+```bash
+./scripts/install-obtainium.sh samsung
+```
+
+Le script télécharge l’APK officiel arm64, vérifie son SHA-256 et l’installe via ADB.
+
 ### GitHub Releases
 
 Quand le dépôt sera poussé sur GitHub, publier les artefacts de `dist/` :
