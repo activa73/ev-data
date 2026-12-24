@@ -108,6 +108,9 @@ Dans Obtainium, ajouter l’URL du dépôt GitHub (`https://github.com/<compte>/
 Obtainium suivra les releases et téléchargera le nouvel APK. Pour un dépôt privé,
 il faudra renseigner un jeton GitHub dans Obtainium ; un dépôt public est plus simple.
 
+Tant que les releases sont marquées « pré-release » (projet non mature), activer
+**Inclure les pré-versions** dans les options d’ajout de l’application.
+
 ### Nextcloud / espace auto-hébergé
 
 Déposer le contenu de `dist/` dans un dossier partagé (par exemple
