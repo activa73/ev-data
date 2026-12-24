@@ -31,6 +31,9 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE isSynced = 0 ORDER BY startTime ASC")
     suspend fun findUnsynced(): List<TripEntity>
 
+    @Query("SELECT * FROM trips WHERE deletedAt IS NULL ORDER BY startTime ASC")
+    suspend fun findAllNotDeleted(): List<TripEntity>
+
     @Query("SELECT * FROM trips WHERE endTime IS NULL AND deletedAt IS NULL AND duplicateOf IS NULL ORDER BY startTime DESC LIMIT 1")
     suspend fun findActive(): TripEntity?
 

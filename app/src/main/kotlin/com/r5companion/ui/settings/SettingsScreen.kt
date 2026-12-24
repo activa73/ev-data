@@ -169,7 +169,7 @@ fun SettingsScreen(
                 ) {
                     Text("Conducteur de ce téléphone", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Prénom utilisé pour étiqueter les trajets et recharges.",
+                        text = "Prénom repris automatiquement sur les nouveaux trajets et recharges de ce téléphone, puis modifiable sur chaque entrée.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(

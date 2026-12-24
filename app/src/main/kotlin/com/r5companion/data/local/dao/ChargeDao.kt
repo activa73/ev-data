@@ -33,6 +33,9 @@ interface ChargeDao {
     @Query("SELECT * FROM charges WHERE isSynced = 0 ORDER BY startTime ASC")
     suspend fun findUnsynced(): List<ChargeEntity>
 
+    @Query("SELECT * FROM charges WHERE deletedAt IS NULL ORDER BY startTime ASC")
+    suspend fun findAllNotDeleted(): List<ChargeEntity>
+
     @Query("UPDATE charges SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
 

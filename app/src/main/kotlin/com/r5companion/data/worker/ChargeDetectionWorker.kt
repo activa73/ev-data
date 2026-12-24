@@ -66,6 +66,7 @@ class ChargeDetectionWorker(
                         longitude = longitude,
                         startBatteryPct = telemetry.batteryPct,
                         isSynced = false,
+                        driverLabel = settings.driverName.trim().takeIf { it.isNotEmpty() },
                     ),
                 )
                 scheduleNextMonitor(chargeId, fromChain = monitorChargeId == chargeId)

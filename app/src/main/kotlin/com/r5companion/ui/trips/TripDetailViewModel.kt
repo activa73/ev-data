@@ -73,6 +73,23 @@ class TripDetailViewModel @Inject constructor(
         }
     }
 
+    fun updateDriverLabel(label: String?) {
+        val current = trip.value ?: return
+        val normalized = label?.trim()?.takeIf { it.isNotEmpty() }
+        if (current.summary.driverLabel == normalized) return
+        viewModelScope.launch {
+            tripRepository.updateTrip(
+                current.copy(
+                    summary = current.summary.copy(
+                        driverLabel = normalized,
+                        isSynced = false,
+                    ),
+                ),
+            )
+            SyncScheduling.requestImmediate(appContext)
+        }
+    }
+
     init {
         viewModelScope.launch {
             trip.collect { currentTrip ->

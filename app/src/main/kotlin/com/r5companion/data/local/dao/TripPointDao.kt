@@ -18,6 +18,9 @@ interface TripPointDao {
     @Query("SELECT * FROM trip_points WHERE tripId = :tripId ORDER BY sequence ASC")
     suspend fun findByTripId(tripId: String): List<TripPointEntity>
 
+    @Query("SELECT COUNT(*) FROM trip_points WHERE tripId = :tripId")
+    suspend fun countByTripId(tripId: String): Int
+
     @Query("SELECT * FROM trip_points WHERE tripId = :tripId ORDER BY sequence ASC")
     fun observeByTripId(tripId: String): Flow<List<TripPointEntity>>
 

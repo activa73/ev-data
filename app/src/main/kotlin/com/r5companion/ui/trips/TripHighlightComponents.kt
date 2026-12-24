@@ -37,6 +37,7 @@ fun TripHighlights(
     showCategory: Boolean = true,
     extended: Boolean = false,
     onCategoryClick: (() -> Unit)? = null,
+    onDriverClick: (() -> Unit)? = null,
 ) {
     val trip = item.trip
     val resolvedEnergy = resolveTripEnergy(trip)
@@ -52,8 +53,12 @@ fun TripHighlights(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MetricIcon(MetricKind.CATEGORY)
+                val driverSuffix = trip.summary.driverLabel
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { " · $it" }
+                    .orEmpty()
                 Text(
-                    text = "${trip.summary.category} · synchronisé : ${trip.summary.isSynced}",
+                    text = "${trip.summary.category}$driverSuffix · synchronisé : ${trip.summary.isSynced}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -179,6 +184,23 @@ fun TripHighlights(
                     null
                 },
             )
+            MetricItem(
+                icon = { MetricIcon(MetricKind.DRIVER) },
+                value = "Conducteur : ${trip.summary.driverLabel ?: "Non renseigné"}",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                onClick = onDriverClick,
+                trailing = if (onDriverClick != null) {
+                    {
+                        Text(
+                            "▾",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
         }
     }
 }
@@ -259,6 +281,7 @@ internal enum class MetricKind {
     ELEVATION,
     BATTERY,
     CATEGORY,
+    DRIVER,
     COST,
     TOTAL,
 }
@@ -328,6 +351,7 @@ internal fun MetricIcon(kind: MetricKind) {
         MetricKind.ELEVATION -> "Dénivelé"
         MetricKind.BATTERY -> "Batterie"
         MetricKind.CATEGORY -> "Catégorie"
+        MetricKind.DRIVER -> "Conducteur"
         MetricKind.COST -> "Coût"
         MetricKind.TOTAL -> "Total"
     }
@@ -481,6 +505,23 @@ internal fun MetricIcon(kind: MetricKind) {
                     style = Stroke(width = stroke, join = StrokeJoin.Round),
                 )
                 drawCircle(color = color, radius = 1.1.dp.toPx(), center = Offset(6.5.dp.toPx(), 8.dp.toPx()))
+            }
+            MetricKind.DRIVER -> {
+                drawCircle(
+                    color = color,
+                    radius = 2.4.dp.toPx(),
+                    center = Offset(8.dp.toPx(), 4.8.dp.toPx()),
+                    style = Stroke(width = stroke),
+                )
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(3.dp.toPx(), 8.dp.toPx()),
+                    size = Size(10.dp.toPx(), 7.dp.toPx()),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
             }
             MetricKind.TOTAL -> {
                 val receipt = Path().apply {

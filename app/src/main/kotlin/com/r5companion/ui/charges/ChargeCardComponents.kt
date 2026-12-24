@@ -55,6 +55,7 @@ internal fun ChargeRow(
     onDeleteClick: () -> Unit,
     onCostClick: () -> Unit,
     onCategoryClick: () -> Unit,
+    onDriverClick: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val costEditable = !charge.isHomeCharge()
@@ -117,6 +118,30 @@ internal fun ChargeRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
                 )
+                val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onDriverClick)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ChargeIcon(ChargeIconKind.CATEGORY, color = muted, description = "Conducteur")
+                    Text(
+                        text = "Conducteur : ${driver ?: "Non renseigné"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (driver == null) muted else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        "▾",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,

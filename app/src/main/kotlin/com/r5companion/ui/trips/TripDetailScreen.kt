@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.r5companion.ui.common.DriverLabelEditDialog
 import com.r5companion.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -45,6 +46,7 @@ fun TripDetailScreen(
     var mode by remember { mutableStateOf(MapMode.VITESSE) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var showCategoryDialog by remember { mutableStateOf(false) }
+    var showDriverDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -85,6 +87,7 @@ fun TripDetailScreen(
                     showCategory = false,
                     extended = true,
                     onCategoryClick = { showCategoryDialog = true },
+                    onDriverClick = { showDriverDialog = true },
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                 )
             }
@@ -136,6 +139,17 @@ fun TripDetailScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showCategoryDialog = false }) { Text("Annuler") }
+                },
+            )
+        }
+
+        if (showDriverDialog) {
+            DriverLabelEditDialog(
+                current = currentTrip.summary.driverLabel,
+                onDismiss = { showDriverDialog = false },
+                onConfirm = { label ->
+                    viewModel.updateDriverLabel(label)
+                    showDriverDialog = false
                 },
             )
         }

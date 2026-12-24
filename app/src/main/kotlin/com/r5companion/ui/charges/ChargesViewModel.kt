@@ -196,6 +196,21 @@ class ChargesViewModel @Inject constructor(
         }
     }
 
+    fun updateChargeDriverLabel(id: String, label: String?) {
+        val realCharge = charges.value.firstOrNull { it.id == id } ?: return
+        val normalized = label?.trim()?.takeIf { it.isNotEmpty() }
+        if (realCharge.driverLabel == normalized) return
+        viewModelScope.launch {
+            chargeRepository.updateCharge(
+                realCharge.copy(
+                    driverLabel = normalized,
+                    isSynced = false,
+                ),
+            )
+            SyncScheduling.requestImmediate(appContext)
+        }
+    }
+
     fun selectPeriod(period: Period) {
         _period.value = period
     }

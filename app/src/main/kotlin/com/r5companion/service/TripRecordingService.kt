@@ -216,6 +216,7 @@ class TripRecordingService : Service() {
                 startBatteryPct = startBattery,
                 category = "PERSO",
                 isSynced = false,
+                driverLabel = settings.driverName.trim().takeIf { it.isNotEmpty() },
             )
 
             tripCostPricing = runCatching {

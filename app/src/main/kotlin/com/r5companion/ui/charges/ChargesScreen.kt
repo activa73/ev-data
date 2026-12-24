@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.r5companion.domain.usecase.Period
+import com.r5companion.ui.common.DriverLabelEditDialog
 import com.r5companion.ui.common.filterLabel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -45,6 +46,7 @@ fun ChargesScreen(
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
     var costEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
     var categoryEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
+    var driverEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
 
     Scaffold(
         topBar = {
@@ -114,6 +116,7 @@ fun ChargesScreen(
                         },
                         onCostClick = { costEditTarget = item },
                         onCategoryClick = { categoryEditTarget = item },
+                        onDriverClick = { driverEditTarget = item },
                     )
                 }
             }
@@ -140,6 +143,17 @@ fun ChargesScreen(
             onConfirm = { category ->
                 viewModel.updateChargeCategory(item.charge.id, category)
                 categoryEditTarget = null
+            },
+        )
+    }
+
+    driverEditTarget?.let { item ->
+        DriverLabelEditDialog(
+            current = item.charge.driverLabel,
+            onDismiss = { driverEditTarget = null },
+            onConfirm = { label ->
+                viewModel.updateChargeDriverLabel(item.charge.id, label)
+                driverEditTarget = null
             },
         )
     }

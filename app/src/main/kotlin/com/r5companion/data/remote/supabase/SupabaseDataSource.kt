@@ -28,7 +28,11 @@ class SupabaseDataSource @Inject constructor() {
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_ANON_KEY,
     ) {
-        install(Auth)
+        install(Auth) {
+            // Le reset de session au passage en arrière-plan ferait retomber les
+            // requêtes des workers (sync) sur la clé publique au lieu du jeton utilisateur.
+            enableLifecycleCallbacks = false
+        }
         install(Postgrest)
     }
 
