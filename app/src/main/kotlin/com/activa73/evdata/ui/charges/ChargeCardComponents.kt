@@ -44,6 +44,8 @@ import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.isHomeCharge
 import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatFrenchDateTime
+import com.activa73.evdata.ui.common.socTransitionText
+import androidx.compose.ui.text.AnnotatedString
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -115,22 +117,6 @@ internal fun ChargeRow(
                         color = muted,
                     )
                 }
-                if (charge.endTime == null && targetSocPct != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        ChargeIcon(
-                            ChargeIconKind.BATTERY,
-                            color = muted,
-                            description = "SOC max prévu",
-                        )
-                        Text(
-                            text = "SOC max prévu : $targetSocPct %",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
                 val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
                 Row(
                     modifier = Modifier
@@ -164,20 +150,28 @@ internal fun ChargeRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val provisionalTarget = if (charge.endTime == null) targetSocPct else null
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.BATTERY, muted, "Batterie") },
-                        value = "${charge.startBatteryPct ?: "—"} % → " +
-                            "${charge.endBatteryPct ?: "—"} %",
+                        value = socTransitionText(
+                            startPct = charge.startBatteryPct,
+                            endPct = charge.endBatteryPct,
+                            provisionalEndPct = provisionalTarget,
+                        ),
                         modifier = Modifier.weight(1.45f),
                     )
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.ENERGY, muted, "Énergie") },
-                        value = charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                        value = AnnotatedString(
+                            charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—",
+                        ),
                         modifier = Modifier.weight(1f),
                     )
                     ChargeMetricItem(
                         icon = { ChargeIcon(ChargeIconKind.POWER, muted, "Puissance moyenne") },
-                        value = charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
+                        value = AnnotatedString(
+                            charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
+                        ),
                         modifier = Modifier.weight(0.85f),
                     )
                     Row(
@@ -366,7 +360,7 @@ internal fun CategoryEditDialog(
 @Composable
 private fun ChargeMetricItem(
     icon: @Composable () -> Unit,
-    value: String,
+    value: AnnotatedString,
     modifier: Modifier = Modifier,
 ) {
     Row(

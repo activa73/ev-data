@@ -34,6 +34,7 @@ import com.activa73.evdata.ui.common.DriverLabelEditDialog
 import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatDurationHhMm
 import com.activa73.evdata.ui.common.formatFrenchDateTime
+import com.activa73.evdata.ui.common.socTransitionText
 import com.activa73.evdata.ui.dashboard.BatteryChargeBar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,24 +215,21 @@ private fun ChargeDetailContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Batterie", style = MaterialTheme.typography.titleMedium)
+                val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
                 Text(
-                    text = "${charge.startBatteryPct ?: "—"} % → ${charge.endBatteryPct ?: "—"} %",
+                    text = socTransitionText(
+                        startPct = charge.startBatteryPct,
+                        endPct = charge.endBatteryPct,
+                        provisionalEndPct = activeTargetSocPct,
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
                 BatteryChargeBar(
                     progress = (charge.endBatteryPct ?: charge.startBatteryPct ?: 0) / 100f,
                     charging = charge.endTime == null,
                     targetSocPct = activeTargetSocPct,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (activeTargetSocPct != null) {
-                    ChargeDetailMetric(
-                        iconKind = ChargeIconKind.BATTERY,
-                        label = "SOC max prévu",
-                        value = "$activeTargetSocPct %",
-                    )
-                }
                 ChargeDetailMetric(
                     iconKind = ChargeIconKind.ENERGY,
                     label = "Énergie ajoutée",
