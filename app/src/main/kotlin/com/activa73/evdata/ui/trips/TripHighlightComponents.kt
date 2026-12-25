@@ -206,7 +206,6 @@ fun TripHighlights(
                     color = if (driver == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
                 if (onDriverClick != null) {
                     Text(
