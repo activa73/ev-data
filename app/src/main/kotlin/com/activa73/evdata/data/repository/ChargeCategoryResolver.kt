@@ -7,7 +7,10 @@ import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.ChargeLocation
 import com.activa73.evdata.domain.model.ChargingPlace
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
+import com.activa73.evdata.domain.repository.SettingsRepository
+import com.activa73.evdata.domain.usecase.ComputeChargeCostUseCase
 import com.activa73.evdata.domain.util.Geo
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,6 +42,18 @@ internal object ChargeCategoryPolicy {
             else -> null
         }
     }
+
+    fun needsHomeCost(
+        locationType: ChargeLocation,
+        locationName: String?,
+        endTime: Instant?,
+        energyAddedKwh: Double?,
+        costEur: Double?,
+    ): Boolean =
+        endTime != null &&
+            energyAddedKwh != null &&
+            costEur == null &&
+            categoryOf(locationType, locationName)?.locationType == ChargeLocation.DOMICILE
 
     fun resolve(
         latitude: Double,
@@ -94,6 +109,8 @@ internal object ChargeCategoryPolicy {
 class ChargeCategoryResolver @Inject constructor(
     private val chargeDao: ChargeDao,
     private val chargingPlaceDao: ChargingPlaceDao,
+    private val settingsRepository: SettingsRepository,
+    private val computeChargeCostUseCase: ComputeChargeCostUseCase,
 ) {
     suspend fun resolve(latitude: Double, longitude: Double): ChargeCategory? =
         ChargeCategoryPolicy.resolve(
@@ -119,23 +136,50 @@ class ChargeCategoryResolver @Inject constructor(
             return false
         }
         var changed = false
+        val settings = settingsRepository.settings.first()
         entities.forEach { entity ->
             if (entity.duplicateOf != null) return@forEach
-            if (ChargeCategoryPolicy.categoryOf(entity.locationType, entity.locationName) != null) {
-                return@forEach
+            val wasCategorized =
+                ChargeCategoryPolicy.categoryOf(entity.locationType, entity.locationName) != null
+            val category = if (wasCategorized) {
+                null
+            } else {
+                val latitude = entity.latitude ?: return@forEach
+                val longitude = entity.longitude ?: return@forEach
+                ChargeCategoryPolicy.resolve(
+                    latitude = latitude,
+                    longitude = longitude,
+                    charges = categorized,
+                    places = places,
+                )
             }
-            val latitude = entity.latitude ?: return@forEach
-            val longitude = entity.longitude ?: return@forEach
-            val category = ChargeCategoryPolicy.resolve(
-                latitude = latitude,
-                longitude = longitude,
-                charges = categorized,
-                places = places,
-            ) ?: return@forEach
+            if (!wasCategorized && category == null) return@forEach
+            val updatedType = category?.locationType ?: entity.locationType
+            val updatedName = category?.locationName ?: entity.locationName
+            val updatedCost = if (
+                ChargeCategoryPolicy.needsHomeCost(
+                    locationType = updatedType,
+                    locationName = updatedName,
+                    endTime = entity.endTime,
+                    energyAddedKwh = entity.energyAddedKwh,
+                    costEur = entity.costEur,
+                )
+            ) {
+                computeChargeCostUseCase(
+                    energyKwh = entity.energyAddedKwh ?: return@forEach,
+                    start = entity.startTime,
+                    end = entity.endTime,
+                    settings = settings,
+                )
+            } else {
+                entity.costEur
+            }
+            if (category == null && updatedCost == entity.costEur) return@forEach
             chargeDao.upsert(
                 entity.copy(
-                    locationType = category.locationType,
-                    locationName = category.locationName,
+                    locationType = updatedType,
+                    locationName = updatedName,
+                    costEur = updatedCost,
                     updatedAt = now,
                     isSynced = false,
                 ),

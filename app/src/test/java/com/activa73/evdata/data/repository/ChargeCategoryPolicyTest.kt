@@ -5,7 +5,9 @@ import com.activa73.evdata.domain.model.ChargeLocation
 import com.activa73.evdata.domain.model.ChargingPlace
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChargeCategoryPolicyTest {
@@ -107,6 +109,56 @@ class ChargeCategoryPolicyTest {
             places = listOf(place),
         )
         assertEquals(ChargeCategory(ChargeLocation.TRAVAIL, "TRAVAIL"), resolved)
+    }
+
+    @Test
+    fun `recalcule le cout uniquement pour une recharge domicile terminee sans cout`() {
+        val end = Instant.parse("2026-12-23T21:30:00Z")
+        assertTrue(
+            ChargeCategoryPolicy.needsHomeCost(
+                locationType = ChargeLocation.DOMICILE,
+                locationName = "DOMICILE",
+                endTime = end,
+                energyAddedKwh = 10.0,
+                costEur = null,
+            ),
+        )
+        assertTrue(
+            ChargeCategoryPolicy.needsHomeCost(
+                locationType = ChargeLocation.EXTERIEUR,
+                locationName = "domicile",
+                endTime = end,
+                energyAddedKwh = 10.0,
+                costEur = null,
+            ),
+        )
+        assertFalse(
+            ChargeCategoryPolicy.needsHomeCost(
+                locationType = ChargeLocation.TRAVAIL,
+                locationName = "TRAVAIL",
+                endTime = end,
+                energyAddedKwh = 10.0,
+                costEur = null,
+            ),
+        )
+        assertFalse(
+            ChargeCategoryPolicy.needsHomeCost(
+                locationType = ChargeLocation.DOMICILE,
+                locationName = "DOMICILE",
+                endTime = null,
+                energyAddedKwh = 10.0,
+                costEur = null,
+            ),
+        )
+        assertFalse(
+            ChargeCategoryPolicy.needsHomeCost(
+                locationType = ChargeLocation.DOMICILE,
+                locationName = "DOMICILE",
+                endTime = end,
+                energyAddedKwh = 10.0,
+                costEur = 2.0,
+            ),
+        )
     }
 
     @Test
