@@ -184,6 +184,7 @@ fun TripHighlights(
                     null
                 },
             )
+            val driver = trip.summary.driverLabel?.takeIf { it.isNotBlank() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -196,8 +197,24 @@ fun TripHighlights(
                     )
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 MetricIcon(MetricKind.DRIVER)
+                Text(
+                    text = driver ?: "—",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (driver == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onDriverClick != null) {
+                    Text(
+                        "▾",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

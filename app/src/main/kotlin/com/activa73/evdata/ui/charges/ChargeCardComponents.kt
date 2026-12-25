@@ -138,11 +138,25 @@ internal fun ChargeRow(
                         .clickable(onClick = onDriverClick)
                         .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     ChargeIcon(
                         ChargeIconKind.DRIVER,
                         color = if (driver == null) muted else MaterialTheme.colorScheme.onSurface,
                         description = "Conducteur",
+                    )
+                    Text(
+                        text = driver ?: "—",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (driver == null) muted else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Text(
+                        "▾",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
                     )
                 }
                 Row(
