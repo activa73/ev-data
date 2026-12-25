@@ -176,31 +176,16 @@ private fun ChargeDetailContent(
                     onClick = onCategoryClick,
                 )
                 val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onDriverClick)
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ChargeIcon(ChargeIconKind.DRIVER, color = muted, description = "Conducteur")
-                    Text(
-                        text = driver ?: "—",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (driver == null) muted else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "▾",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                    )
-                }
+                ChargeDetailRow(
+                    iconKind = ChargeIconKind.DRIVER,
+                    label = "Conducteur",
+                    value = driver ?: "—",
+                    valueMuted = driver == null,
+                    onClick = onDriverClick,
+                )
                 val costEditable = !charge.isHomeCharge()
                 ChargeDetailRow(
-                    iconKind = ChargeIconKind.TOTAL,
+                    iconKind = ChargeIconKind.COST,
                     label = "Coût",
                     value = charge.costEur?.let { "%.2f €".format(it) } ?: "—",
                     onClick = if (costEditable) onCostClick else null,

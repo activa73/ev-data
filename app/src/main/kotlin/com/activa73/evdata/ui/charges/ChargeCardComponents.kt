@@ -387,10 +387,26 @@ internal enum class ChargeIconKind {
     TOTAL,
     DURATION,
     DRIVER,
+    COST,
 }
 
 @Composable
 internal fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String) {
+    if (kind == ChargeIconKind.COST) {
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "€",
+                style = MaterialTheme.typography.labelMedium,
+                color = color,
+            )
+        }
+        return
+    }
     Canvas(
         modifier = Modifier
             .size(16.dp)
@@ -512,6 +528,7 @@ internal fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String)
                     cap = StrokeCap.Round,
                 )
             }
+            ChargeIconKind.COST -> Unit
             ChargeIconKind.POWER -> {
                 drawLine(
                     color = color,
