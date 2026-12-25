@@ -77,6 +77,7 @@ fun ChargeDetailScreen(
             is ChargeDetailUiState.Loaded -> {
                 ChargeDetailContent(
                     item = current.item,
+                    targetSocPct = current.targetSocPct,
                     paddingModifier = Modifier.padding(padding),
                     onCategoryClick = { showCategoryDialog = true },
                     onDriverClick = { showDriverDialog = true },
@@ -126,6 +127,7 @@ fun ChargeDetailScreen(
 @Composable
 private fun ChargeDetailContent(
     item: ChargeItem,
+    targetSocPct: Int?,
     paddingModifier: Modifier,
     onCategoryClick: () -> Unit,
     onDriverClick: () -> Unit,
@@ -200,11 +202,20 @@ private fun ChargeDetailContent(
                     text = "${charge.startBatteryPct ?: "—"} % → ${charge.endBatteryPct ?: "—"} %",
                     style = MaterialTheme.typography.titleLarge,
                 )
+                val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
                 BatteryChargeBar(
                     progress = (charge.endBatteryPct ?: charge.startBatteryPct ?: 0) / 100f,
                     charging = charge.endTime == null,
+                    targetSocPct = activeTargetSocPct,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (activeTargetSocPct != null) {
+                    ChargeDetailMetric(
+                        iconKind = ChargeIconKind.BATTERY,
+                        label = "Charge max prévue",
+                        value = "$activeTargetSocPct %",
+                    )
+                }
                 ChargeDetailMetric(
                     iconKind = ChargeIconKind.ENERGY,
                     label = "Énergie ajoutée",

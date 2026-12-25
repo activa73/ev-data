@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.geocoding.ChargeAddressResolver
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.TelemetryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -19,7 +22,10 @@ import javax.inject.Inject
 sealed interface ChargeDetailUiState {
     data object Loading : ChargeDetailUiState
     data object NotFound : ChargeDetailUiState
-    data class Loaded(val item: ChargeItem) : ChargeDetailUiState
+    data class Loaded(
+        val item: ChargeItem,
+        val targetSocPct: Int? = null,
+    ) : ChargeDetailUiState
 }
 
 @HiltViewModel
@@ -27,6 +33,7 @@ class ChargeDetailViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val chargeAddressResolver: ChargeAddressResolver,
     private val chargeEditManager: ChargeEditManager,
+    telemetryRepository: TelemetryRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -39,15 +46,24 @@ class ChargeDetailViewModel @Inject constructor(
         chargeRepository.observeCharge(chargeId)
     }
 
-    val uiState: StateFlow<ChargeDetailUiState> = combine(chargeFlow, address) { charge, resolvedAddress ->
+    private val targetSocFlow = telemetryRepository.observeSnapshot()
+        .map { snapshot -> snapshot.details?.evSettings?.socTargetPct }
+        .distinctUntilChanged()
+
+    val uiState: StateFlow<ChargeDetailUiState> = combine(
+        chargeFlow,
+        address,
+        targetSocFlow,
+    ) { charge, resolvedAddress, targetSocPct ->
         if (charge == null) {
             ChargeDetailUiState.NotFound
         } else {
             ChargeDetailUiState.Loaded(
-                ChargeItem(
+                item = ChargeItem(
                     charge = charge,
                     address = resolvedAddress ?: chargeAddressResolver.fallback(charge),
                 ),
+                targetSocPct = targetSocPct,
             )
         }
     }.stateIn(
