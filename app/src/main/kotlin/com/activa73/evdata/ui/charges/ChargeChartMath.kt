@@ -2,6 +2,8 @@ package com.activa73.evdata.ui.charges
 
 import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.ui.common.formatDurationHhMm
+import com.activa73.evdata.ui.trips.AxisScale
+import com.activa73.evdata.ui.trips.powerAxisScale
 import kotlinx.datetime.Instant
 import kotlin.math.abs
 
@@ -98,3 +100,15 @@ internal fun nearestChargePointIndex(
 
 internal fun formatChargeElapsed(elapsedMs: Long): String =
     formatDurationHhMm(elapsedMs.coerceAtLeast(0L) / 1_000L)
+
+internal fun cumulativeEnergyKwh(
+    startBatteryPct: Int?,
+    batteryPct: Int?,
+    batteryCapacityKwh: Double,
+): Double? {
+    if (startBatteryPct == null || batteryPct == null || batteryCapacityKwh <= 0.0) return null
+    return ((batteryPct - startBatteryPct).coerceAtLeast(0) / 100.0) * batteryCapacityKwh
+}
+
+internal fun chargeEnergyAxisScale(maxEnergyKwh: Double): AxisScale =
+    powerAxisScale(0.0, maxEnergyKwh.coerceAtLeast(1.0))

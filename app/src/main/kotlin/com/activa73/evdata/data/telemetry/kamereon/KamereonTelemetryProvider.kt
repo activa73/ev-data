@@ -5,6 +5,7 @@ import android.util.Log
 import com.activa73.evdata.data.telemetry.SecureTokenStore
 import com.activa73.evdata.data.telemetry.TelemetryProvider
 import com.activa73.evdata.domain.model.ChargingStatus
+import com.activa73.evdata.domain.model.EvSettingsTelemetry
 import com.activa73.evdata.domain.model.HvacStatus
 import com.activa73.evdata.domain.model.RenaultCredentials
 import com.activa73.evdata.domain.model.TelemetryFetchMode
@@ -65,6 +66,36 @@ class KamereonTelemetryProvider @Inject constructor(
 
     @Volatile
     private var lastSnapshot: TelemetrySnapshot? = null
+
+    @Volatile
+    private var lastSocLevelsFetchAttemptMs: Long = 0L
+
+    private fun cachePrefs() = appContext.getSharedPreferences("kamereon_cache", Context.MODE_PRIVATE)
+
+    private fun persistedSocTargetPct(): Int? =
+        cachePrefs().getInt(KEY_SOC_TARGET_PCT, -1).takeIf { it in 0..100 }
+
+    private fun persistSocTargetPct(value: Int?) {
+        if (value != null && value in 0..100) {
+            cachePrefs().edit().putInt(KEY_SOC_TARGET_PCT, value).apply()
+        }
+    }
+
+    private fun persistedDetails(): VehicleTelemetryDetails? =
+        persistedSocTargetPct()?.let { target ->
+            VehicleTelemetryDetails(evSettings = EvSettingsTelemetry(socTargetPct = target))
+        }
+
+    private fun detailsWithTargetFallback(details: VehicleTelemetryDetails?): VehicleTelemetryDetails? {
+        val target = persistedSocTargetPct() ?: return details
+        if (details == null) {
+            return VehicleTelemetryDetails(evSettings = EvSettingsTelemetry(socTargetPct = target))
+        }
+        if (details.evSettings?.socTargetPct != null) return details
+        return details.copy(
+            evSettings = (details.evSettings ?: EvSettingsTelemetry()).copy(socTargetPct = target),
+        )
+    }
 
     override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
         var previousSnapshot: TelemetrySnapshot? = null
@@ -142,14 +173,16 @@ class KamereonTelemetryProvider @Inject constructor(
 
     private fun rateLimitedSnapshot(): TelemetrySnapshot {
         val now = Clock.System.now()
-        return (lastSnapshot ?: TelemetrySnapshot(
+        val base = lastSnapshot ?: TelemetrySnapshot(
             timestamp = now,
             source = TelemetrySource.KAMEREON,
-            details = cachedDetails,
-        )).copy(
+            details = detailsWithTargetFallback(cachedDetails ?: persistedDetails()),
+        )
+        return base.copy(
             timestamp = now,
             chargingStatus = ChargingStatus.UNKNOWN,
             source = TelemetrySource.KAMEREON,
+            details = detailsWithTargetFallback(base.details),
         )
     }
 
@@ -219,10 +252,20 @@ class KamereonTelemetryProvider @Inject constructor(
                     getKamereon<EvSettingsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/settings", jwt, credentials)
                 }.getOrNull()
             }
-            // En charge, la cible SOC est utile à l'UI : on la rafraîchit même en mode batterie seule.
-            val socLevels = if (lightweight && !batteryOnly) {
+            // En charge, la cible SOC est utile à l'UI : on la rafraîchit en mode batterie seule,
+            // mais de façon espacée pour ne pas déclencher le rate limit Kamereon.
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            val knownSocTarget = cached?.evSettings?.socTargetPct ?: persistedSocTargetPct()
+            val shouldFetchSocLevels = !lightweight || (
+                batteryOnly && (
+                    knownSocTarget == null ||
+                        nowMs - lastSocLevelsFetchAttemptMs >= SOC_LEVELS_REFRESH_INTERVAL_MS
+                    )
+                )
+            val socLevels = if (!shouldFetchSocLevels) {
                 null
             } else {
+                if (batteryOnly) lastSocLevelsFetchAttemptMs = nowMs
                 runCatching {
                     getKamereon<EvSocLevelsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/soc-levels", jwt, credentials)
                 }.getOrNull()
@@ -230,16 +273,31 @@ class KamereonTelemetryProvider @Inject constructor(
 
             val batteryTelemetry = battery?.toBatteryTelemetry()
             val freshEvTelemetry = mapEvSettingsTelemetry(evSettings, socLevels)
+            val persistedTarget = freshEvTelemetry?.socTargetPct?.also { persistSocTargetPct(it) }
+                ?: persistedSocTargetPct()
             val cachedEvTelemetry = cached?.evSettings
             val evTelemetry = when {
-                freshEvTelemetry == null -> cachedEvTelemetry
+                freshEvTelemetry == null -> {
+                    val fallback = cachedEvTelemetry?.let { cachedEv ->
+                        if (cachedEv.socTargetPct != null) {
+                            cachedEv
+                        } else {
+                            cachedEv.copy(socTargetPct = persistedTarget)
+                        }
+                    }
+                    fallback ?: persistedTarget?.let { EvSettingsTelemetry(socTargetPct = it) }
+                }
                 lightweight && cachedEvTelemetry != null -> cachedEvTelemetry.copy(
                     socMinPct = freshEvTelemetry.socMinPct ?: cachedEvTelemetry.socMinPct,
-                    socTargetPct = freshEvTelemetry.socTargetPct ?: cachedEvTelemetry.socTargetPct,
+                    socTargetPct = freshEvTelemetry.socTargetPct
+                        ?: cachedEvTelemetry.socTargetPct
+                        ?: persistedTarget,
                     socLevelsUpdatedAt = freshEvTelemetry.socLevelsUpdatedAt
                         ?: cachedEvTelemetry.socLevelsUpdatedAt,
                 )
-                else -> freshEvTelemetry
+                else -> freshEvTelemetry.copy(
+                    socTargetPct = freshEvTelemetry.socTargetPct ?: persistedTarget,
+                )
             }
             val climateTelemetry = hvac?.toClimateTelemetry()
             val locationTelemetry = location?.toLocationTelemetry()
@@ -289,7 +347,7 @@ class KamereonTelemetryProvider @Inject constructor(
             result
         } catch (exception: Exception) {
             Log.w(TAG, "Kamereon indisponible : ${exception.message}")
-            snapshot.copy(details = cachedDetails)
+            snapshot.copy(details = detailsWithTargetFallback(cachedDetails ?: persistedDetails()))
         }
     }
 
@@ -515,6 +573,8 @@ class KamereonTelemetryProvider @Inject constructor(
 
     private companion object {
         const val TAG = "KamereonTelemetry"
+        const val KEY_SOC_TARGET_PCT = "soc_target_pct"
+        const val SOC_LEVELS_REFRESH_INTERVAL_MS = 15 * 60_000L
         const val ACTIVE_POLL_INTERVAL_MS = 30_000L
         const val TRIP_WAKE_CHECK_INTERVAL_MS = 15_000L
         const val MAX_CADENCE_LOG_BYTES = 100_000L

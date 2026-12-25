@@ -35,14 +35,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.activa73.evdata.domain.model.ChargeSample
+import com.activa73.evdata.ui.trips.AxisScale
 import com.activa73.evdata.ui.trips.formatAxisTick
-import com.activa73.evdata.ui.trips.powerAxisScale
 import kotlinx.datetime.Instant
 import java.util.Locale
-import kotlin.math.ceil
 
 private val SocColor = Color(0xFF34A853)
-private val PowerColor = Color(0xFFF57C00)
+private val EnergyColor = Color(0xFFF57C00)
 private val SelectionColor = Color(0xFFC62828)
 
 private val LeftAxisWidth = 42.dp
@@ -54,7 +53,7 @@ private val TimeFractions = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
 
 /**
  * Graphique de charge : temps écoulé en abscisse, niveau de charge (%) en axe gauche,
- * puissance (kW) en axe droit optionnel. Même rendu et curseur que le graphique des trajets.
+ * énergie ajoutée cumulée (kWh) en axe droit. Même rendu/curseur que le graphique des trajets.
  */
 @Composable
 fun ChargeChart(
@@ -64,6 +63,7 @@ fun ChargeChart(
     startBatteryPct: Int?,
     endBatteryPct: Int?,
     targetSocPct: Int?,
+    batteryCapacityKwh: Double,
     modifier: Modifier = Modifier,
 ) {
     val geometry = remember(samples, startTime, endTime, startBatteryPct, endBatteryPct) {
@@ -90,14 +90,24 @@ fun ChargeChart(
     }
 
     val points = geometry.points
-    val powerValues = remember(points) { points.mapNotNull { it.powerKw } }
-    val hasPower = powerValues.any { it > 0.0 }
-    val powerScale = remember(powerValues, hasPower) {
-        if (hasPower) {
-            val top = ceil((powerValues.maxOrNull() ?: 1.0) * 1.1).coerceAtLeast(1.0)
-            powerAxisScale(0.0, top)
-        } else {
+    val energyValues = remember(points, startBatteryPct, batteryCapacityKwh) {
+        points.mapNotNull { point ->
+            cumulativeEnergyKwh(startBatteryPct, point.batteryPct, batteryCapacityKwh)
+        }
+    }
+    val targetEnergyKwh = remember(startBatteryPct, targetSocPct, batteryCapacityKwh) {
+        cumulativeEnergyKwh(startBatteryPct, targetSocPct, batteryCapacityKwh)
+    }
+    val hasEnergy = energyValues.isNotEmpty() && batteryCapacityKwh > 0.0
+    val energyScale = remember(energyValues, targetEnergyKwh, hasEnergy) {
+        if (!hasEnergy) {
             null
+        } else {
+            val maxEnergy = maxOf(
+                energyValues.maxOrNull() ?: 0.0,
+                targetEnergyKwh ?: 0.0,
+            )
+            chargeEnergyAxisScale(maxEnergy)
         }
     }
     var selectedIndex by remember(points.size) { mutableStateOf<Int?>(null) }
@@ -107,7 +117,7 @@ fun ChargeChart(
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val gridColor = outlineColor.copy(alpha = 0.45f)
     val density = LocalDensity.current
-    val rightMarginDp = if (hasPower) RightAxisWidth else 12.dp
+    val rightMarginDp = if (hasEnergy) RightAxisWidth else 12.dp
     val rightMarginPx = with(density) { rightMarginDp.toPx() }
     val leftMarginPx = with(density) { LeftAxisWidth.toPx() }
     val topPaddingPx = with(density) { TopPadding.toPx() }
@@ -129,8 +139,8 @@ fun ChargeChart(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("━ Niveau de charge (%)", color = SocColor, style = MaterialTheme.typography.labelSmall)
-            if (hasPower) {
-                Text("━ Puissance (kW)", color = PowerColor, style = MaterialTheme.typography.labelSmall)
+            if (hasEnergy) {
+                Text("━ Énergie ajoutée (kWh)", color = EnergyColor, style = MaterialTheme.typography.labelSmall)
             }
             if (targetSocPct != null) {
                 Text(
@@ -180,8 +190,8 @@ fun ChargeChart(
             fun socY(pct: Int): Float =
                 plotBottom - (pct.coerceIn(0, 100) / 100f) * plotHeight
 
-            fun powerY(kw: Double, scale: com.activa73.evdata.ui.trips.AxisScale): Float {
-                val ratio = ((kw - scale.min) / (scale.max - scale.min)).coerceIn(0.0, 1.0)
+            fun energyY(kwh: Double, scale: AxisScale): Float {
+                val ratio = ((kwh - scale.min) / (scale.max - scale.min)).coerceIn(0.0, 1.0)
                 return plotBottom - ratio.toFloat() * plotHeight
             }
 
@@ -204,7 +214,7 @@ fun ChargeChart(
                 textAlign = Paint.Align.CENTER
             }
 
-            // Grille horizontale + graduations SOC à gauche et puissance à droite
+            // Grille horizontale + graduations SOC à gauche et énergie à droite
             SocTicks.forEach { tick ->
                 val y = socY(tick)
                 drawLine(
@@ -220,9 +230,9 @@ fun ChargeChart(
                     leftPaint,
                 )
             }
-            powerScale?.let { scale ->
+            energyScale?.let { scale ->
                 scale.ticks().forEach { tick ->
-                    val y = powerY(tick, scale)
+                    val y = energyY(tick, scale)
                     drawContext.canvas.nativeCanvas.drawText(
                         formatAxisTick(tick, scale.step),
                         plotRight + labelGapPx,
@@ -273,28 +283,28 @@ fun ChargeChart(
                 )
             }
 
-            // Courbe puissance (axe droit)
-            if (hasPower && powerScale != null) {
-                val powerPath = Path()
+            // Courbe énergie ajoutée (axe droit, kWh)
+            if (hasEnergy && energyScale != null) {
+                val energyPath = Path()
                 var started = false
                 points.forEachIndexed { index, point ->
-                    val power = point.powerKw
-                    if (power == null) {
+                    val energy = cumulativeEnergyKwh(startBatteryPct, point.batteryPct, batteryCapacityKwh)
+                    if (energy == null) {
                         started = false
                         return@forEachIndexed
                     }
                     val x = xAt(index)
-                    val y = powerY(power, powerScale)
+                    val y = energyY(energy, energyScale)
                     if (!started) {
-                        powerPath.moveTo(x, y)
+                        energyPath.moveTo(x, y)
                         started = true
                     } else {
-                        powerPath.lineTo(x, y)
+                        energyPath.lineTo(x, y)
                     }
                 }
                 drawPath(
-                    path = powerPath,
-                    color = PowerColor,
+                    path = energyPath,
+                    color = EnergyColor,
                     style = Stroke(
                         width = curveStrokePx,
                         cap = StrokeCap.Round,
@@ -349,27 +359,22 @@ fun ChargeChart(
                         center = Offset(x, socY(pct)),
                     )
                 }
-                if (hasPower && powerScale != null) {
-                    point.powerKw?.let { power ->
-                        drawCircle(
-                            color = PowerColor,
-                            radius = dotRadiusPx,
-                            center = Offset(x, powerY(power, powerScale)),
-                        )
-                    }
+                val pointEnergy = cumulativeEnergyKwh(startBatteryPct, point.batteryPct, batteryCapacityKwh)
+                if (hasEnergy && energyScale != null && pointEnergy != null) {
+                    drawCircle(
+                        color = EnergyColor,
+                        radius = dotRadiusPx,
+                        center = Offset(x, energyY(pointEnergy, energyScale)),
+                    )
                 }
 
                 val lines = buildList {
+                    add("Temps : ${formatChargeElapsed(point.elapsedMs)}" to labelColor)
+                    add("Niveau : ${point.batteryPct?.let { "$it %" } ?: "—"}" to SocColor)
                     add(
-                        "Temps : ${formatChargeElapsed(point.elapsedMs)}" to labelColor,
-                    )
-                    add(
-                        "Niveau : ${point.batteryPct?.let { "$it %" } ?: "—"}" to SocColor,
-                    )
-                    add(
-                        "Puissance : ${
-                            point.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—"
-                        }" to PowerColor,
+                        "Énergie : ${
+                            pointEnergy?.let { "%.1f kWh".format(Locale.FRENCH, it) } ?: "—"
+                        }" to EnergyColor,
                     )
                     if (targetSocPct != null) {
                         add("Cible : $targetSocPct %" to labelColor)
