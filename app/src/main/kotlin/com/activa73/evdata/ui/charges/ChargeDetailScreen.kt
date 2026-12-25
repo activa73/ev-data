@@ -80,6 +80,7 @@ fun ChargeDetailScreen(
                 ChargeDetailContent(
                     item = current.item,
                     targetSocPct = current.targetSocPct,
+                    currentBatteryPct = current.currentBatteryPct,
                     samples = current.samples,
                     paddingModifier = Modifier.padding(padding),
                     onCategoryClick = { showCategoryDialog = true },
@@ -131,6 +132,7 @@ fun ChargeDetailScreen(
 private fun ChargeDetailContent(
     item: ChargeItem,
     targetSocPct: Int?,
+    currentBatteryPct: Int?,
     samples: List<ChargeSample>,
     paddingModifier: Modifier,
     onCategoryClick: () -> Unit,
@@ -139,6 +141,13 @@ private fun ChargeDetailContent(
 ) {
     val charge = item.charge
     val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
+    val gaugeSocPct = if (charge.endTime == null) {
+        currentBatteryPct
+            ?: samples.lastOrNull { it.batteryPct != null }?.batteryPct
+            ?: charge.startBatteryPct
+    } else {
+        charge.endBatteryPct ?: charge.startBatteryPct
+    }
     Column(
         modifier = paddingModifier
             .fillMaxSize()
@@ -211,7 +220,7 @@ private fun ChargeDetailContent(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 BatteryChargeBar(
-                    progress = (charge.endBatteryPct ?: charge.startBatteryPct ?: 0) / 100f,
+                    progress = (gaugeSocPct ?: 0) / 100f,
                     charging = charge.endTime == null,
                     targetSocPct = activeTargetSocPct,
                     modifier = Modifier.fillMaxWidth(),

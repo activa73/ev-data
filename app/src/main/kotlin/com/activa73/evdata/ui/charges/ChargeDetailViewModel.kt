@@ -27,9 +27,15 @@ sealed interface ChargeDetailUiState {
     data class Loaded(
         val item: ChargeItem,
         val targetSocPct: Int? = null,
+        val currentBatteryPct: Int? = null,
         val samples: List<ChargeSample> = emptyList(),
     ) : ChargeDetailUiState
 }
+
+private data class ChargeTelemetryInfo(
+    val targetSocPct: Int? = null,
+    val batteryPct: Int? = null,
+)
 
 @HiltViewModel
 class ChargeDetailViewModel @Inject constructor(
@@ -50,8 +56,13 @@ class ChargeDetailViewModel @Inject constructor(
         chargeRepository.observeCharge(chargeId)
     }
 
-    private val targetSocFlow = telemetryRepository.observeSnapshot()
-        .map { snapshot -> snapshot.details?.evSettings?.socTargetPct }
+    private val telemetryFlow = telemetryRepository.observeSnapshot()
+        .map { snapshot ->
+            ChargeTelemetryInfo(
+                targetSocPct = snapshot.details?.evSettings?.socTargetPct,
+                batteryPct = snapshot.batteryPct,
+            )
+        }
         .distinctUntilChanged()
 
     private val samplesFlow = if (chargeId.isBlank()) {
@@ -63,9 +74,9 @@ class ChargeDetailViewModel @Inject constructor(
     val uiState: StateFlow<ChargeDetailUiState> = combine(
         chargeFlow,
         address,
-        targetSocFlow,
+        telemetryFlow,
         samplesFlow,
-    ) { charge, resolvedAddress, targetSocPct, samples ->
+    ) { charge, resolvedAddress, telemetryInfo, samples ->
         if (charge == null) {
             ChargeDetailUiState.NotFound
         } else {
@@ -74,7 +85,8 @@ class ChargeDetailViewModel @Inject constructor(
                     charge = charge,
                     address = resolvedAddress ?: chargeAddressResolver.fallback(charge),
                 ),
-                targetSocPct = targetSocPct,
+                targetSocPct = telemetryInfo.targetSocPct,
+                currentBatteryPct = telemetryInfo.batteryPct,
                 samples = samples,
             )
         }
