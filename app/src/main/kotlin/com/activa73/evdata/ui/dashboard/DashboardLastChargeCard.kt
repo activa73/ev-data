@@ -104,9 +104,9 @@ private fun LastChargeContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ChargeIcon(ChargeIconKind.BATTERY, color = muted, description = "Charge max prévue")
+                ChargeIcon(ChargeIconKind.BATTERY, color = muted, description = "SOC max prévu")
                 Text(
-                    text = "Charge max prévue : $targetSocPct %",
+                    text = "SOC max prévu : $targetSocPct %",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

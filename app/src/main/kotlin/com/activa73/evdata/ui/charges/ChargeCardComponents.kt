@@ -123,10 +123,10 @@ internal fun ChargeRow(
                         ChargeIcon(
                             ChargeIconKind.BATTERY,
                             color = muted,
-                            description = "Charge max prévue",
+                            description = "SOC max prévu",
                         )
                         Text(
-                            text = "Charge max prévue : $targetSocPct %",
+                            text = "SOC max prévu : $targetSocPct %",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -387,6 +387,7 @@ internal enum class ChargeIconKind {
     ENERGY,
     POWER,
     TOTAL,
+    DURATION,
 }
 
 @Composable
@@ -538,6 +539,29 @@ internal fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String)
                     color = color,
                     start = Offset(8.dp.toPx(), 10.dp.toPx()),
                     end = Offset(8.dp.toPx(), 15.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            ChargeIconKind.DURATION -> {
+                val center = Offset(8.dp.toPx(), 8.dp.toPx())
+                drawCircle(
+                    color = color,
+                    radius = 6.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = stroke),
+                )
+                drawLine(
+                    color = color,
+                    start = center,
+                    end = Offset(8.dp.toPx(), 4.5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = center,
+                    end = Offset(11.dp.toPx(), 8.5.dp.toPx()),
                     strokeWidth = stroke,
                     cap = StrokeCap.Round,
                 )

@@ -134,7 +134,6 @@ private fun ChargeDetailContent(
     onCostClick: () -> Unit,
 ) {
     val charge = item.charge
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = paddingModifier
             .fillMaxSize()
@@ -212,7 +211,7 @@ private fun ChargeDetailContent(
                 if (activeTargetSocPct != null) {
                     ChargeDetailMetric(
                         iconKind = ChargeIconKind.BATTERY,
-                        label = "Charge max prévue",
+                        label = "SOC max prévu",
                         value = "$activeTargetSocPct %",
                     )
                 }
@@ -231,18 +230,13 @@ private fun ChargeDetailContent(
                         .coerceAtLeast(0L)
                 }
                 ChargeDetailMetric(
-                    iconKind = null,
+                    iconKind = ChargeIconKind.DURATION,
                     label = "Durée",
                     value = when {
                         durationSec != null -> formatDurationHhMm(durationSec)
                         charge.endTime == null -> "En cours"
                         else -> "—"
                     },
-                )
-                Text(
-                    text = "Profil : ${charge.vehicleProfileName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
                 )
             }
         }
