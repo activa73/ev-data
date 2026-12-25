@@ -138,21 +138,11 @@ internal fun ChargeRow(
                         .clickable(onClick = onDriverClick)
                         .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ChargeIcon(ChargeIconKind.CATEGORY, color = muted, description = "Conducteur")
-                    Text(
-                        text = "Conducteur : ${driver ?: "Non renseigné"}",
-                        style = MaterialTheme.typography.bodySmall,
+                    ChargeIcon(
+                        ChargeIconKind.DRIVER,
                         color = if (driver == null) muted else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        "▾",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
+                        description = "Conducteur",
                     )
                 }
                 Row(
@@ -388,6 +378,7 @@ internal enum class ChargeIconKind {
     POWER,
     TOTAL,
     DURATION,
+    DRIVER,
 }
 
 @Composable
@@ -563,6 +554,45 @@ internal fun ChargeIcon(kind: ChargeIconKind, color: Color, description: String)
                     start = center,
                     end = Offset(11.dp.toPx(), 8.5.dp.toPx()),
                     strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            ChargeIconKind.DRIVER -> {
+                val personStroke = 1.4.dp.toPx()
+                drawCircle(
+                    color = color,
+                    radius = 2.1.dp.toPx(),
+                    center = Offset(6.3.dp.toPx(), 4.2.dp.toPx()),
+                    style = Stroke(width = personStroke),
+                )
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(2.4.dp.toPx(), 7.1.dp.toPx()),
+                    size = Size(8.dp.toPx(), 5.4.dp.toPx()),
+                    style = Stroke(width = personStroke, cap = StrokeCap.Round),
+                )
+                val wheelCenter = Offset(11.4.dp.toPx(), 11.2.dp.toPx())
+                drawCircle(
+                    color = color,
+                    radius = 3.dp.toPx(),
+                    center = wheelCenter,
+                    style = Stroke(width = personStroke),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(wheelCenter.x - 2.2.dp.toPx(), wheelCenter.y),
+                    end = Offset(wheelCenter.x + 2.2.dp.toPx(), wheelCenter.y),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = wheelCenter,
+                    end = Offset(wheelCenter.x, wheelCenter.y + 2.3.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }

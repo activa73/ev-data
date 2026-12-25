@@ -184,23 +184,21 @@ fun TripHighlights(
                     null
                 },
             )
-            MetricItem(
-                icon = { MetricIcon(MetricKind.DRIVER) },
-                value = "Conducteur : ${trip.summary.driverLabel ?: "Non renseigné"}",
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                onClick = onDriverClick,
-                trailing = if (onDriverClick != null) {
-                    {
-                        Text(
-                            "▾",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    null
-                },
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (onDriverClick != null) {
+                            Modifier.clickable(onClick = onDriverClick)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MetricIcon(MetricKind.DRIVER)
+            }
         }
     }
 }
@@ -507,20 +505,42 @@ internal fun MetricIcon(kind: MetricKind) {
                 drawCircle(color = color, radius = 1.1.dp.toPx(), center = Offset(6.5.dp.toPx(), 8.dp.toPx()))
             }
             MetricKind.DRIVER -> {
+                val personStroke = 1.4.dp.toPx()
                 drawCircle(
                     color = color,
-                    radius = 2.4.dp.toPx(),
-                    center = Offset(8.dp.toPx(), 4.8.dp.toPx()),
-                    style = Stroke(width = stroke),
+                    radius = 2.1.dp.toPx(),
+                    center = Offset(6.3.dp.toPx(), 4.2.dp.toPx()),
+                    style = Stroke(width = personStroke),
                 )
                 drawArc(
                     color = color,
                     startAngle = 180f,
                     sweepAngle = 180f,
                     useCenter = false,
-                    topLeft = Offset(3.dp.toPx(), 8.dp.toPx()),
-                    size = Size(10.dp.toPx(), 7.dp.toPx()),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                    topLeft = Offset(2.4.dp.toPx(), 7.1.dp.toPx()),
+                    size = Size(8.dp.toPx(), 5.4.dp.toPx()),
+                    style = Stroke(width = personStroke, cap = StrokeCap.Round),
+                )
+                val wheelCenter = Offset(11.4.dp.toPx(), 11.2.dp.toPx())
+                drawCircle(
+                    color = color,
+                    radius = 3.dp.toPx(),
+                    center = wheelCenter,
+                    style = Stroke(width = personStroke),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(wheelCenter.x - 2.2.dp.toPx(), wheelCenter.y),
+                    end = Offset(wheelCenter.x + 2.2.dp.toPx(), wheelCenter.y),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = wheelCenter,
+                    end = Offset(wheelCenter.x, wheelCenter.y + 2.3.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
                 )
             }
             MetricKind.TOTAL -> {

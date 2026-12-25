@@ -134,6 +134,7 @@ private fun ChargeDetailContent(
     onCostClick: () -> Unit,
 ) {
     val charge = item.charge
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = paddingModifier
             .fillMaxSize()
@@ -173,14 +174,15 @@ private fun ChargeDetailContent(
                     valueMuted = category == null,
                     onClick = onCategoryClick,
                 )
-                val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
-                ChargeDetailRow(
-                    iconKind = ChargeIconKind.CATEGORY,
-                    label = "Conducteur",
-                    value = driver ?: "Non renseigné",
-                    valueMuted = driver == null,
-                    onClick = onDriverClick,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onDriverClick)
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChargeIcon(ChargeIconKind.DRIVER, color = muted, description = "Conducteur")
+                }
                 val costEditable = !charge.isHomeCharge()
                 ChargeDetailRow(
                     iconKind = ChargeIconKind.TOTAL,
