@@ -30,6 +30,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -43,6 +44,8 @@ import kotlin.math.cos
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val SOURCE_ID = "r5-route-source"
 private const val LAYER_ID = "r5-route-layer"
+private const val SELECTED_SOURCE_ID = "r5-selected-point-source"
+private const val SELECTED_LAYER_ID = "r5-selected-point-layer"
 
 @Composable
 fun RouteMap(
@@ -60,6 +63,7 @@ fun RouteMap(
     var fitted by remember { mutableStateOf(false) }
     val currentOnSelected by rememberUpdatedState(onPointSelected)
     val currentPoints by rememberUpdatedState(points)
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -91,6 +95,12 @@ fun RouteMap(
     LaunchedEffect(points, mode, loadedStyle) {
         val style = loadedStyle ?: return@LaunchedEffect
         renderRoute(style, points, mode)
+        updateSelectedPoint(style, points, currentSelectedIndex)
+    }
+
+    LaunchedEffect(selectedIndex, loadedStyle, points) {
+        val style = loadedStyle ?: return@LaunchedEffect
+        updateSelectedPoint(style, points, selectedIndex)
     }
 
     LaunchedEffect(points, mode, mapInstance) {
@@ -157,7 +167,10 @@ fun RouteMap(
 private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
     style.getLayer(LAYER_ID)?.let { style.removeLayer(it) }
     style.getSource(SOURCE_ID)?.let { style.removeSource(it) }
-    if (points.size < 2) return
+    if (points.size < 2) {
+        ensureSelectedPointLayer(style)
+        return
+    }
 
     val altitudes = points.mapNotNull { it.altitudeMeters }
     val minAlt = altitudes.minOrNull() ?: 0.0
@@ -183,6 +196,45 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
     style.addLayer(layer)
+    ensureSelectedPointLayer(style)
+}
+
+private fun ensureSelectedPointLayer(style: Style) {
+    style.getLayer(SELECTED_LAYER_ID)?.let { style.removeLayer(it) }
+    if (style.getSource(SELECTED_SOURCE_ID) == null) {
+        style.addSource(
+            GeoJsonSource(
+                SELECTED_SOURCE_ID,
+                FeatureCollection.fromFeatures(emptyList<Feature>()),
+            ),
+        )
+    }
+    val layer = CircleLayer(SELECTED_LAYER_ID, SELECTED_SOURCE_ID).withProperties(
+        PropertyFactory.circleColor("#C62828"),
+        PropertyFactory.circleRadius(7f),
+        PropertyFactory.circleStrokeColor("#FFFFFF"),
+        PropertyFactory.circleStrokeWidth(2f),
+    )
+    style.addLayer(layer)
+}
+
+private fun updateSelectedPoint(
+    style: Style,
+    points: List<TripPoint>,
+    selectedIndex: Int?,
+) {
+    val source = style.getSource(SELECTED_SOURCE_ID) as? GeoJsonSource ?: return
+    val features = if (selectedIndex != null && selectedIndex in points.indices) {
+        val point = points[selectedIndex]
+        listOf(
+            Feature.fromGeometry(
+                Point.fromLngLat(point.longitude, point.latitude),
+            ),
+        )
+    } else {
+        emptyList()
+    }
+    source.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 private fun nearestPointIndex(points: List<TripPoint>, latLng: LatLng): Int {
