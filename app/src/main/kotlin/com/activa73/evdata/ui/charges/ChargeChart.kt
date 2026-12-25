@@ -97,7 +97,7 @@ fun ChargeChart(
             val top = ceil((powerValues.maxOrNull() ?: 1.0) * 1.1).coerceAtLeast(1.0)
             powerAxisScale(0.0, top)
         } else {
-            null
+            powerAxisScale(0.0, 10.0)
         }
     }
     var selectedIndex by remember(points.size) { mutableStateOf<Int?>(null) }
@@ -107,7 +107,7 @@ fun ChargeChart(
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val gridColor = outlineColor.copy(alpha = 0.45f)
     val density = LocalDensity.current
-    val rightMarginDp = if (hasPower) RightAxisWidth else 12.dp
+    val rightMarginDp = RightAxisWidth
     val rightMarginPx = with(density) { rightMarginDp.toPx() }
     val leftMarginPx = with(density) { LeftAxisWidth.toPx() }
     val topPaddingPx = with(density) { TopPadding.toPx() }
@@ -129,9 +129,7 @@ fun ChargeChart(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("━ Niveau de charge (%)", color = SocColor, style = MaterialTheme.typography.labelSmall)
-            if (hasPower) {
-                Text("━ Puissance (kW)", color = PowerColor, style = MaterialTheme.typography.labelSmall)
-            }
+            Text("━ Puissance (kW)", color = PowerColor, style = MaterialTheme.typography.labelSmall)
             if (targetSocPct != null) {
                 Text(
                     "Cible $targetSocPct %",
@@ -220,16 +218,14 @@ fun ChargeChart(
                     leftPaint,
                 )
             }
-            powerScale?.let { scale ->
-                scale.ticks().forEach { tick ->
-                    val y = powerY(tick, scale)
-                    drawContext.canvas.nativeCanvas.drawText(
-                        formatAxisTick(tick, scale.step),
-                        plotRight + labelGapPx,
-                        y + labelTextSizePx * 0.35f,
-                        rightPaint,
-                    )
-                }
+            powerScale.ticks().forEach { tick ->
+                val y = powerY(tick, powerScale)
+                drawContext.canvas.nativeCanvas.drawText(
+                    formatAxisTick(tick, powerScale.step),
+                    plotRight + labelGapPx,
+                    y + labelTextSizePx * 0.35f,
+                    rightPaint,
+                )
             }
             drawLine(
                 color = gridColor,
@@ -274,7 +270,7 @@ fun ChargeChart(
             }
 
             // Courbe puissance (axe droit)
-            if (hasPower && powerScale != null) {
+            if (hasPower) {
                 val powerPath = Path()
                 var started = false
                 points.forEachIndexed { index, point ->
@@ -349,7 +345,7 @@ fun ChargeChart(
                         center = Offset(x, socY(pct)),
                     )
                 }
-                if (hasPower && powerScale != null) {
+                if (hasPower) {
                     point.powerKw?.let { power ->
                         drawCircle(
                             color = PowerColor,
