@@ -28,6 +28,7 @@ class R5WorkerFactory @Inject constructor(
     private val tripRepository: TripRepository,
     private val calibrationUseCase: CalibrateTripEnergyUseCase,
     private val computeTripCostUseCase: ComputeTripCostUseCase,
+    private val chargeDetectionLock: ChargeDetectionLock,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -47,6 +48,7 @@ class R5WorkerFactory @Inject constructor(
                 chargeRepository,
                 chargingPlaceRepository,
                 costUseCase,
+                chargeDetectionLock,
             )
 
         TripAutoDetectionWorker::class.java.name ->

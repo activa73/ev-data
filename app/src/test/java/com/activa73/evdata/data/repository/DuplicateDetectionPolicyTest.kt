@@ -139,8 +139,46 @@ class DuplicateDetectionPolicyTest {
         )
         assertFalse(
             DuplicateDetectionPolicy.areDuplicateCharges(
-                at(0), null,
+                at(0), at(0),
                 at(0), at(60),
+            ),
+        )
+    }
+
+    @Test
+    fun `deux recharges en cours demarrees dans la tolerance sont des doublons`() {
+        assertTrue(
+            DuplicateDetectionPolicy.areDuplicateCharges(
+                at(0), null,
+                at(5), null,
+            ),
+        )
+        assertFalse(
+            DuplicateDetectionPolicy.areDuplicateCharges(
+                at(0), null,
+                at(31), null,
+            ),
+        )
+    }
+
+    @Test
+    fun `une recharge en cours chevauchant une recharge terminee est un doublon`() {
+        assertTrue(
+            DuplicateDetectionPolicy.areDuplicateCharges(
+                at(0), null,
+                at(5), at(60),
+            ),
+        )
+        assertTrue(
+            DuplicateDetectionPolicy.areDuplicateCharges(
+                at(0), at(60),
+                at(5), null,
+            ),
+        )
+        assertFalse(
+            DuplicateDetectionPolicy.areDuplicateCharges(
+                at(0), at(10),
+                at(20), null,
             ),
         )
     }
@@ -200,6 +238,16 @@ class DuplicateDetectionPolicyTest {
         assertEquals(
             "complete",
             DuplicateDetectionPolicy.chooseChargeWinner(complete, partial).id,
+        )
+    }
+
+    @Test
+    fun `la recharge avec conducteur renseigne est preferee a completude egale`() {
+        val noDriver = charge("a", 0, null)
+        val withDriver = charge("b", 0, null).copy(driverLabel = "Cyprien")
+        assertEquals(
+            "b",
+            DuplicateDetectionPolicy.chooseChargeWinner(noDriver, withDriver).id,
         )
     }
 }

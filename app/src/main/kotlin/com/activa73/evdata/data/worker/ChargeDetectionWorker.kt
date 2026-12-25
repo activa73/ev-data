@@ -14,6 +14,7 @@ import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.usecase.ComputeChargeCostUseCase
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 /** Détecte passage en charge / fin de charge et enregistre localement (isSynced = false). */
@@ -25,9 +26,15 @@ class ChargeDetectionWorker(
     private val chargeRepository: ChargeRepository,
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val costUseCase: ComputeChargeCostUseCase,
+    private val detectionLock: ChargeDetectionLock,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): androidx.work.ListenableWorker.Result {
+    override suspend fun doWork(): androidx.work.ListenableWorker.Result =
+        detectionLock.mutex.withLock {
+            detectionWork()
+        }
+
+    private suspend fun detectionWork(): androidx.work.ListenableWorker.Result {
         return try {
             val monitorChargeId = inputData.getString(ChargeMonitorScheduling.KEY_MONITOR_CHARGE_ID)
             val telemetry = telemetryRepository.snapshot(
@@ -76,6 +83,7 @@ class ChargeDetectionWorker(
                     ),
                 )
                 scheduleNextMonitor(chargeId, fromChain = monitorChargeId == chargeId)
+                SyncScheduling.requestImmediate(applicationContext)
             }
 
             ChargeDetectionAction.FINALIZE -> {

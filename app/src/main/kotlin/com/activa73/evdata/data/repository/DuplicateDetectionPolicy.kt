@@ -61,7 +61,21 @@ internal object DuplicateDetectionPolicy {
         aEnd: Instant?,
         bStart: Instant,
         bEnd: Instant?,
-    ): Boolean = intervalsMatch(aStart, aEnd, bStart, bEnd, CHARGE_START_TOLERANCE_MS)
+    ): Boolean {
+        val aStartMs = aStart.toEpochMilliseconds()
+        val bStartMs = bStart.toEpochMilliseconds()
+        if (abs(aStartMs - bStartMs) > CHARGE_START_TOLERANCE_MS) return false
+        val aEndMs = aEnd?.toEpochMilliseconds()
+        val bEndMs = bEnd?.toEpochMilliseconds()
+        if (aEndMs != null && aEndMs <= aStartMs) return false
+        if (bEndMs != null && bEndMs <= bStartMs) return false
+        // Une seule recharge active possible par véhicule : deux sessions ouvertes
+        // démarrées dans la tolérance proviennent du même événement (autre téléphone).
+        if (aEndMs == null && bEndMs == null) return true
+        if (aEndMs == null) return bEndMs!! > aStartMs
+        if (bEndMs == null) return aEndMs > bStartMs
+        return overlapRatio(aStartMs, aEndMs, bStartMs, bEndMs) >= MIN_OVERLAP_RATIO
+    }
 
     /** Retourne le trajet à conserver : trace la plus complète, puis complétude et ordre déterministe. */
     fun chooseTripWinner(
@@ -104,35 +118,20 @@ internal object DuplicateDetectionPolicy {
     }
 
     private fun chargeCompleteness(charge: Charge): Int = listOf(
-        charge.endTime,
-        charge.endBatteryPct,
-        charge.energyAddedKwh,
-        charge.avgPowerKw,
-        charge.costEur,
-        charge.locationName,
-        charge.latitude,
-        charge.longitude,
-    ).count { it != null }
+        charge.endTime != null,
+        charge.endBatteryPct != null,
+        charge.energyAddedKwh != null,
+        charge.avgPowerKw != null,
+        charge.costEur != null,
+        !charge.locationName.isNullOrBlank(),
+        charge.latitude != null,
+        charge.longitude != null,
+        !charge.driverLabel.isNullOrBlank(),
+    ).count { it }
 
     private fun chargeDurationMs(charge: Charge): Long {
         val end = charge.endTime ?: return 0L
         return (end.toEpochMilliseconds() - charge.startTime.toEpochMilliseconds()).coerceAtLeast(0L)
-    }
-
-    private fun intervalsMatch(
-        aStart: Instant,
-        aEnd: Instant?,
-        bStart: Instant,
-        bEnd: Instant?,
-        startToleranceMs: Long,
-    ): Boolean {
-        val aEndMs = aEnd?.toEpochMilliseconds() ?: return false
-        val bEndMs = bEnd?.toEpochMilliseconds() ?: return false
-        val aStartMs = aStart.toEpochMilliseconds()
-        val bStartMs = bStart.toEpochMilliseconds()
-        if (aEndMs <= aStartMs || bEndMs <= bStartMs) return false
-        if (abs(aStartMs - bStartMs) > startToleranceMs) return false
-        return overlapRatio(aStartMs, aEndMs, bStartMs, bEndMs) >= MIN_OVERLAP_RATIO
     }
 
     private fun overlapRatio(
