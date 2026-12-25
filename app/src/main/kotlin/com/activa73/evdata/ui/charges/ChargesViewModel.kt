@@ -7,6 +7,7 @@ import com.activa73.evdata.data.geocoding.ChargeAddressResolver
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,6 +36,7 @@ data class ChargesJournalUiState(
         ChargeLocationOption(ChargeLocationFilter.Tous, "Tous"),
     ),
     val hasAnyCharges: Boolean = false,
+    val activeChargeTargetSocPct: Int? = null,
 )
 
 @HiltViewModel
@@ -40,6 +44,7 @@ class ChargesViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val chargeEditManager: ChargeEditManager,
     private val chargeAddressResolver: ChargeAddressResolver,
+    private val telemetryRepository: TelemetryRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -69,11 +74,21 @@ class ChargesViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
+    private val activeChargeTargetSoc: StateFlow<Int?> = telemetryRepository.observeSnapshot()
+        .map { snapshot -> snapshot.details?.evSettings?.socTargetPct }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
     val journalState: StateFlow<ChargesJournalUiState> = combine(
         realChargeItems,
         _period,
         _location,
-    ) { real, period, location ->
+        activeChargeTargetSoc,
+    ) { real, period, location, targetSoc ->
         val filteredReal = filterChargeItems(real, period, location)
         ChargesJournalUiState(
             charges = filteredReal,
@@ -82,6 +97,7 @@ class ChargesViewModel @Inject constructor(
             location = location,
             locationOptions = chargeLocationOptions(real),
             hasAnyCharges = real.isNotEmpty(),
+            activeChargeTargetSocPct = targetSoc,
         )
     }.stateIn(
         scope = viewModelScope,

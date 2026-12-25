@@ -25,6 +25,7 @@ import com.activa73.evdata.ui.common.formatShortDateTime
 @Composable
 internal fun LastChargeCard(
     lastCharge: ChargeItem?,
+    targetSocPct: Int? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -44,7 +45,11 @@ internal fun LastChargeCard(
                 )
             } else {
                 val charge = lastCharge.charge
-                LastChargeContent(charge = charge, address = lastCharge.address)
+                LastChargeContent(
+                    charge = charge,
+                    address = lastCharge.address,
+                    targetSocPct = targetSocPct,
+                )
             }
         }
     }
@@ -54,6 +59,7 @@ internal fun LastChargeCard(
 private fun LastChargeContent(
     charge: Charge,
     address: String,
+    targetSocPct: Int?,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -92,6 +98,19 @@ private fun LastChargeContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (charge.endTime == null && targetSocPct != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ChargeIcon(ChargeIconKind.BATTERY, color = muted, description = "Charge max prévue")
+                Text(
+                    text = "Charge max prévue : $targetSocPct %",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),

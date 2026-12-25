@@ -296,6 +296,7 @@ fun DashboardScreen(
             )
             LastChargeCard(
                 lastCharge = lastCharge,
+                targetSocPct = state.telemetry?.details?.evSettings?.socTargetPct,
                 onClick = lastCharge?.let { item ->
                     { onOpenCharge(item.charge.id) }
                 },

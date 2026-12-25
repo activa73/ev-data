@@ -105,6 +105,7 @@ fun ChargesScreen(
                     ChargeRow(
                         charge = item.charge,
                         address = item.address,
+                        targetSocPct = state.activeChargeTargetSocPct,
                         showDelete = deleteCandidateId == item.charge.id,
                         onClick = {
                             if (deleteCandidateId != null) {

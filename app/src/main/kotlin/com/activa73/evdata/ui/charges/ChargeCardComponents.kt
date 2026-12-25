@@ -50,6 +50,7 @@ import com.activa73.evdata.ui.common.formatFrenchDateTime
 internal fun ChargeRow(
     charge: Charge,
     address: String,
+    targetSocPct: Int? = null,
     showDelete: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -113,6 +114,22 @@ internal fun ChargeRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )
+                }
+                if (charge.endTime == null && targetSocPct != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ChargeIcon(
+                            ChargeIconKind.BATTERY,
+                            color = muted,
+                            description = "Charge max prévue",
+                        )
+                        Text(
+                            text = "Charge max prévue : $targetSocPct %",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
                 val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
                 Row(
