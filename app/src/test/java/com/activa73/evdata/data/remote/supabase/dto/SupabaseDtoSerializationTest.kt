@@ -76,4 +76,20 @@ class SupabaseDtoSerializationTest {
         assertTrue(json.contains("\"location_type\":\"DOMICILE\""))
         assertTrue(json.contains("\"deleted_at\":null"))
     }
+
+    @Test
+    fun `ChargeSampleDto utilise les noms de colonnes Supabase`() {
+        val dto = ChargeSampleDto(
+            chargeId = "charge-1",
+            userId = "user-1",
+            sampledAt = "2026-12-25T20:05:00Z",
+            batteryPct = 35,
+            powerKw = 7.4,
+        )
+        val json = Json.encodeToString(dto)
+        assertTrue(json.contains("\"charge_id\":\"charge-1\""))
+        assertTrue(json.contains("\"sampled_at\":\"2026-12-25T20:05:00Z\""))
+        assertTrue(json.contains("\"battery_pct\":35"))
+        assertTrue(json.contains("\"power_kw\":7.4"))
+    }
 }

@@ -2,6 +2,7 @@ package com.activa73.evdata.data.repository
 
 import android.util.Log
 import com.activa73.evdata.data.local.dao.ChargeDao
+import com.activa73.evdata.data.local.dao.ChargeSampleDao
 import com.activa73.evdata.data.local.dao.TripDao
 import com.activa73.evdata.data.local.dao.TripPointDao
 import com.activa73.evdata.data.local.entity.ChargeEntity
@@ -12,6 +13,7 @@ import com.activa73.evdata.data.mapper.toSummary
 import com.activa73.evdata.data.remote.supabase.SupabaseDataSource
 import com.activa73.evdata.data.remote.supabase.dto.parseRemoteInstant
 import com.activa73.evdata.data.remote.supabase.dto.toChargeDto
+import com.activa73.evdata.data.remote.supabase.dto.toChargeSampleDto
 import com.activa73.evdata.data.remote.supabase.dto.toEntity
 import com.activa73.evdata.data.remote.supabase.dto.toPointEntities
 import com.activa73.evdata.data.remote.supabase.dto.toRouteDto
@@ -44,6 +46,7 @@ class SyncRepositoryImpl @Inject constructor(
     private val tripDao: TripDao,
     private val tripPointDao: TripPointDao,
     private val chargeDao: ChargeDao,
+    private val chargeSampleDao: ChargeSampleDao,
     private val settingsRepository: SettingsRepository,
     private val chargeCategoryResolver: ChargeCategoryResolver,
 ) : SyncRepository {
@@ -68,6 +71,9 @@ class SyncRepositoryImpl @Inject constructor(
             pullRemote(userId)
             deduplicateLocal(now)
             chargeCategoryResolver.classifyExisting(now)
+            runCatching { pullRemoteChargeSamples(userId) }.onFailure { error ->
+                Log.w(TAG, "Points de charge non récupérés : ${error::class.simpleName}: ${error.message}")
+            }
 
             val trips = tripRepository.unsyncedTrips()
             val charges = chargeRepository.unsyncedCharges()
@@ -80,6 +86,20 @@ class SyncRepositoryImpl @Inject constructor(
             if (charges.isNotEmpty()) {
                 dataSource.upsertCharges(charges.map { it.toChargeDto(userId) })
                 charges.forEach { chargeRepository.markSynced(it.id) }
+            }
+
+            val samples = chargeSampleDao.findUnsynced()
+            if (samples.isNotEmpty()) {
+                runCatching {
+                    dataSource.upsertChargeSamples(
+                        samples.map { it.toDomain().toChargeSampleDto(userId) },
+                    )
+                    samples.forEach { sample ->
+                        chargeSampleDao.markSynced(sample.chargeId, sample.timestamp)
+                    }
+                }.onFailure { error ->
+                    Log.w(TAG, "Points de charge non envoyés : ${error::class.simpleName}: ${error.message}")
+                }
             }
 
             SyncStats(trips.size, charges.size)
@@ -118,6 +138,16 @@ class SyncRepositoryImpl @Inject constructor(
             }
             val entity = dto.toEntity(local) ?: return@forEach
             chargeDao.upsert(entity)
+        }
+    }
+
+    private suspend fun pullRemoteChargeSamples(userId: String) {
+        val knownChargeIds = chargeDao.findAllNotDeleted().map { it.id }.toSet()
+        val remoteSamples = dataSource.fetchChargeSamples(userId)
+            .mapNotNull { it.toEntity() }
+            .filter { it.chargeId in knownChargeIds }
+        if (remoteSamples.isNotEmpty()) {
+            chargeSampleDao.insertIfAbsent(remoteSamples)
         }
     }
 

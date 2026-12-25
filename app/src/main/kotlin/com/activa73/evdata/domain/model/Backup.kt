@@ -9,6 +9,7 @@ data class BackupOverview(
     val chargeCount: Int,
     val pointCount: Int,
     val placeCount: Int,
+    val chargeSampleCount: Int = 0,
 )
 
 data class BackupExport(
@@ -25,5 +26,6 @@ data class RestoreResult(
     val chargesSkipped: Int,
     val placesRestored: Int,
     val pointsRestored: Int,
+    val chargeSamplesRestored: Int = 0,
     val settingsRestored: Boolean,
 )

@@ -11,6 +11,7 @@ import com.activa73.evdata.domain.model.isHomeCharge
 import com.activa73.evdata.data.repository.ChargeCategoryPolicy
 import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
@@ -30,6 +31,7 @@ class ChargeDetectionWorker(
     private val costUseCase: ComputeChargeCostUseCase,
     private val detectionLock: ChargeDetectionLock,
     private val categoryResolver: ChargeCategoryResolver,
+    private val sampleRepository: ChargeSampleRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): androidx.work.ListenableWorker.Result =
@@ -108,6 +110,22 @@ class ChargeDetectionWorker(
                         driverLabel = settings.driverName.trim().takeIf { it.isNotEmpty() },
                     ),
                 )
+                sampleRepository.recordPoint(
+                    chargeId = chargeId,
+                    timestamp = startTime,
+                    batteryPct = telemetry.batteryPct,
+                    powerKw = telemetry.chargingPowerKw,
+                )
+                if (telemetry.timestamp.toEpochMilliseconds() -
+                    startTime.toEpochMilliseconds() >= 60_000L
+                ) {
+                    sampleRepository.recordPoint(
+                        chargeId = chargeId,
+                        timestamp = telemetry.timestamp,
+                        batteryPct = telemetry.batteryPct,
+                        powerKw = telemetry.chargingPowerKw,
+                    )
+                }
                 scheduleNextMonitor(chargeId, fromChain = monitorChargeId == chargeId)
                 SyncScheduling.requestImmediate(applicationContext)
             }
@@ -144,6 +162,12 @@ class ChargeDetectionWorker(
                             costEur = cost,
                         ),
                     )
+                    sampleRepository.recordPoint(
+                        chargeId = active.id,
+                        timestamp = endTime,
+                        batteryPct = telemetry.batteryPct,
+                        powerKw = telemetry.chargingPowerKw,
+                    )
                     SyncScheduling.requestImmediate(applicationContext)
                 }
             }
@@ -152,6 +176,13 @@ class ChargeDetectionWorker(
             ChargeDetectionAction.RETRY,
             -> {
                 if (active != null) {
+                    sampleRepository.recordPoint(
+                        chargeId = active.id,
+                        timestamp = telemetry.timestamp,
+                        batteryPct = telemetry.batteryPct,
+                        powerKw = telemetry.chargingPowerKw,
+                        minIntervalMillis = SAMPLE_MIN_INTERVAL_MS,
+                    )
                     scheduleNextMonitor(active.id, fromChain = monitorChargeId == active.id)
                 }
             }
@@ -172,5 +203,9 @@ class ChargeDetectionWorker(
                 ChargeMonitorScheduling.ensureScheduled(applicationContext, chargeId)
             }
         }
+    }
+
+    private companion object {
+        const val SAMPLE_MIN_INTERVAL_MS = 45_000L
     }
 }

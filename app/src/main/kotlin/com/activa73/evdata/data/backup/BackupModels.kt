@@ -13,6 +13,7 @@ data class BackupEnvelope(
     val appVersion: String,
     val trips: List<BackupTrip> = emptyList(),
     val charges: List<BackupCharge> = emptyList(),
+    val chargeSamples: List<BackupChargeSample> = emptyList(),
     val chargingPlaces: List<BackupChargingPlace> = emptyList(),
     val settings: BackupSettings? = null,
 )
@@ -80,6 +81,14 @@ data class BackupCharge(
     val updatedAt: String,
     val deletedAt: String?,
     val duplicateOf: String?,
+)
+
+@Serializable
+data class BackupChargeSample(
+    val chargeId: String,
+    val timestamp: String,
+    val batteryPct: Int?,
+    val powerKw: Double?,
 )
 
 @Serializable

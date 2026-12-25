@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.activa73.evdata.data.datastore.SettingsDataStore
 import com.activa73.evdata.data.export.AndroidCsvFileWriter
 import com.activa73.evdata.data.local.dao.ChargeDao
+import com.activa73.evdata.data.local.dao.ChargeSampleDao
 import com.activa73.evdata.data.local.dao.ChargingPlaceDao
 import com.activa73.evdata.data.local.dao.TripDao
 import com.activa73.evdata.data.local.dao.TripPointDao
@@ -12,8 +13,10 @@ import com.activa73.evdata.data.local.db.AppDatabase
 import com.activa73.evdata.data.local.db.MIGRATION_1_2
 import com.activa73.evdata.data.local.db.MIGRATION_2_3
 import com.activa73.evdata.data.local.db.MIGRATION_3_4
+import com.activa73.evdata.data.local.db.MIGRATION_4_5
 import com.activa73.evdata.data.repository.BackupRepositoryImpl
 import com.activa73.evdata.data.repository.ChargeRepositoryImpl
+import com.activa73.evdata.data.repository.ChargeSampleRepositoryImpl
 import com.activa73.evdata.data.repository.ChargingPlaceRepositoryImpl
 import com.activa73.evdata.data.repository.CloudAccountRepositoryImpl
 import com.activa73.evdata.data.repository.RenaultCredentialsRepositoryImpl
@@ -29,6 +32,7 @@ import com.activa73.evdata.data.trip.TripAutoDetectionManager
 import com.activa73.evdata.data.telemetry.TelemetryProvider
 import com.activa73.evdata.domain.repository.BackupRepository
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.CloudAccountRepository
 import com.activa73.evdata.domain.repository.CsvFileWriter
@@ -91,6 +95,12 @@ abstract class AppModule {
 
     @Binds
     @Singleton
+    abstract fun bindChargeSampleRepository(
+        impl: ChargeSampleRepositoryImpl,
+    ): ChargeSampleRepository
+
+    @Binds
+    @Singleton
     abstract fun bindChargingPlaceRepository(
         impl: ChargingPlaceRepositoryImpl,
     ): ChargingPlaceRepository
@@ -133,7 +143,7 @@ abstract class AppModule {
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         @Provides
@@ -152,5 +162,10 @@ abstract class AppModule {
         @Singleton
         fun provideChargingPlaceDao(database: AppDatabase): ChargingPlaceDao =
             database.chargingPlaceDao()
+
+        @Provides
+        @Singleton
+        fun provideChargeSampleDao(database: AppDatabase): ChargeSampleDao =
+            database.chargeSampleDao()
     }
 }

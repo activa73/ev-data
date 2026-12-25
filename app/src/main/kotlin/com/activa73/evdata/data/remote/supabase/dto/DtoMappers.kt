@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.remote.supabase.dto
 
 import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.model.Trip
 
 fun Trip.toTripDto(userId: String) = TripDto(
@@ -60,4 +61,12 @@ fun Charge.toChargeDto(userId: String) = ChargeDto(
     updatedAt = updatedAt.toString(),
     deletedAt = deletedAt?.toString(),
     duplicateOf = duplicateOf,
+)
+
+fun ChargeSample.toChargeSampleDto(userId: String) = ChargeSampleDto(
+    chargeId = chargeId,
+    userId = userId,
+    sampledAt = timestamp.toString(),
+    batteryPct = batteryPct,
+    powerKw = powerKw,
 )

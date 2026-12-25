@@ -2,6 +2,7 @@ package com.activa73.evdata.data.remote.supabase
 
 import com.activa73.evdata.BuildConfig
 import com.activa73.evdata.data.remote.supabase.dto.ChargeDto
+import com.activa73.evdata.data.remote.supabase.dto.ChargeSampleDto
 import com.activa73.evdata.data.remote.supabase.dto.TripDto
 import com.activa73.evdata.data.remote.supabase.dto.TripRouteDto
 import io.github.jan.supabase.auth.Auth
@@ -100,6 +101,10 @@ class SupabaseDataSource @Inject constructor() {
         if (dtos.isNotEmpty()) client.from("charges").upsert(dtos)
     }
 
+    suspend fun upsertChargeSamples(dtos: List<ChargeSampleDto>) {
+        if (dtos.isNotEmpty()) client.from("charge_samples").upsert(dtos)
+    }
+
     suspend fun fetchTrips(userId: String): List<TripDto> =
         client.from("trips")
             .select { filter { eq("user_id", userId) } }
@@ -112,6 +117,11 @@ class SupabaseDataSource @Inject constructor() {
 
     suspend fun fetchCharges(userId: String): List<ChargeDto> =
         client.from("charges")
+            .select { filter { eq("user_id", userId) } }
+            .decodeList()
+
+    suspend fun fetchChargeSamples(userId: String): List<ChargeSampleDto> =
+        client.from("charge_samples")
             .select { filter { eq("user_id", userId) } }
             .decodeList()
 }

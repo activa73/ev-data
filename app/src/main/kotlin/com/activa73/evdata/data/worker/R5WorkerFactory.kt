@@ -6,6 +6,7 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.SyncRepository
@@ -31,6 +32,7 @@ class R5WorkerFactory @Inject constructor(
     private val computeTripCostUseCase: ComputeTripCostUseCase,
     private val chargeDetectionLock: ChargeDetectionLock,
     private val chargeCategoryResolver: ChargeCategoryResolver,
+    private val chargeSampleRepository: ChargeSampleRepository,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -52,6 +54,7 @@ class R5WorkerFactory @Inject constructor(
                 costUseCase,
                 chargeDetectionLock,
                 chargeCategoryResolver,
+                chargeSampleRepository,
             )
 
         TripAutoDetectionWorker::class.java.name ->

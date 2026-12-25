@@ -1,10 +1,12 @@
 package com.activa73.evdata.data.mapper
 
 import com.activa73.evdata.data.local.entity.ChargeEntity
+import com.activa73.evdata.data.local.entity.ChargeSampleEntity
 import com.activa73.evdata.data.local.entity.ChargingPlaceEntity
 import com.activa73.evdata.data.local.entity.TripEntity
 import com.activa73.evdata.data.local.entity.TripPointEntity
 import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.model.ChargingPlace
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.TripMetrics
@@ -160,4 +162,11 @@ fun ChargingPlace.toEntity() = ChargingPlaceEntity(
     longitude = longitude,
     locationType = locationType,
     createdAt = createdAt,
+)
+
+fun ChargeSampleEntity.toDomain() = ChargeSample(
+    chargeId = chargeId,
+    timestamp = timestamp,
+    batteryPct = batteryPct,
+    powerKw = powerKw,
 )

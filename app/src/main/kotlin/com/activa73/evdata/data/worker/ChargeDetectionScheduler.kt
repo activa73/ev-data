@@ -8,6 +8,7 @@ import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 class ChargeDetectionScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val chargeRepository: ChargeRepository,
+    private val chargeSampleRepository: ChargeSampleRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -43,6 +45,15 @@ class ChargeDetectionScheduler @Inject constructor(
                 }
             } else if (charging && activeCharge != null) {
                 runCatching {
+                    chargeSampleRepository.recordPoint(
+                        chargeId = activeCharge.id,
+                        timestamp = snapshot.timestamp,
+                        batteryPct = snapshot.batteryPct,
+                        powerKw = snapshot.chargingPowerKw,
+                        minIntervalMillis = SAMPLE_MIN_INTERVAL_MS,
+                    )
+                }
+                runCatching {
                     ChargeMonitorScheduling.ensureScheduled(context, activeCharge.id)
                 }
             }
@@ -51,5 +62,6 @@ class ChargeDetectionScheduler @Inject constructor(
 
     private companion object {
         const val UNIQUE_WORK_NAME = "charge_detection_immediate"
+        const val SAMPLE_MIN_INTERVAL_MS = 45_000L
     }
 }

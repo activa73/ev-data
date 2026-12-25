@@ -39,3 +39,21 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         }
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `charge_samples` (" +
+                "`chargeId` TEXT NOT NULL, " +
+                "`timestamp` INTEGER NOT NULL, " +
+                "`batteryPct` INTEGER, " +
+                "`powerKw` REAL, " +
+                "`isSynced` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`chargeId`, `timestamp`))",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_charge_samples_chargeId` " +
+                "ON `charge_samples` (`chargeId`)",
+        )
+    }
+}

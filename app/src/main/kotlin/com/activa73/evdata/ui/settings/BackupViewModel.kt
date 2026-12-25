@@ -190,13 +190,17 @@ class BackupViewModel @Inject constructor(
                 add("${result.chargesAdded} recharges restaurées")
             }
             add("${result.pointsRestored} points GPS")
+            if (result.chargeSamplesRestored > 0) {
+                add("${result.chargeSamplesRestored} points de charge")
+            }
             if (result.settingsRestored) add("réglages restaurés")
         }
         return "Sauvegarde restaurée ($modeLabel) : ${parts.joinToString(", ")}."
     }
 
     private fun BackupOverview.countsSummary(): String =
-        "$tripCount trajets, $chargeCount recharges, $pointCount points GPS"
+        "$tripCount trajets, $chargeCount recharges, $pointCount points GPS, " +
+            "$chargeSampleCount points de charge"
 
     private fun Throwable.userMessage(): String =
         message?.takeIf { it.isNotBlank() } ?: "erreur inconnue"

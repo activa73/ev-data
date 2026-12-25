@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.remote.supabase.dto
 
 import com.activa73.evdata.data.local.entity.ChargeEntity
+import com.activa73.evdata.data.local.entity.ChargeSampleEntity
 import com.activa73.evdata.data.local.entity.TripEntity
 import com.activa73.evdata.data.local.entity.TripPointEntity
 import com.activa73.evdata.domain.model.ChargeLocation
@@ -102,3 +103,14 @@ internal fun TripRouteDto.toPointEntities(): List<TripPointEntity> =
             timestamp = Instant.fromEpochMilliseconds((point[5] * 1_000.0).toLong()),
         )
     }
+
+internal fun ChargeSampleDto.toEntity(): ChargeSampleEntity? {
+    val sampled = parseRemoteInstant(sampledAt) ?: return null
+    return ChargeSampleEntity(
+        chargeId = chargeId,
+        timestamp = sampled,
+        batteryPct = batteryPct,
+        powerKw = powerKw,
+        isSynced = true,
+    )
+}

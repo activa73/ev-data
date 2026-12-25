@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.backup
 
 import com.activa73.evdata.data.local.entity.ChargeEntity
+import com.activa73.evdata.data.local.entity.ChargeSampleEntity
 import com.activa73.evdata.data.local.entity.ChargingPlaceEntity
 import com.activa73.evdata.data.local.entity.TripEntity
 import com.activa73.evdata.data.local.entity.TripPointEntity
@@ -138,6 +139,21 @@ internal fun BackupCharge.toEntity(): ChargeEntity = ChargeEntity(
     updatedAt = requireInstant(updatedAt, "updatedAt recharge"),
     deletedAt = optionalInstant(deletedAt, "deletedAt recharge"),
     duplicateOf = duplicateOf,
+)
+
+internal fun ChargeSampleEntity.toBackup(): BackupChargeSample = BackupChargeSample(
+    chargeId = chargeId,
+    timestamp = timestamp.toString(),
+    batteryPct = batteryPct,
+    powerKw = powerKw,
+)
+
+internal fun BackupChargeSample.toEntity(): ChargeSampleEntity = ChargeSampleEntity(
+    chargeId = requireText(chargeId, "chargeId point de charge"),
+    timestamp = requireInstant(timestamp, "timestamp point de charge"),
+    batteryPct = batteryPct,
+    powerKw = powerKw,
+    isSynced = false,
 )
 
 internal fun ChargingPlaceEntity.toBackup(): BackupChargingPlace = BackupChargingPlace(

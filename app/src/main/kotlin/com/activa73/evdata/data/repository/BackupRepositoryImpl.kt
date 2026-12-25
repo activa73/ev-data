@@ -9,6 +9,7 @@ import com.activa73.evdata.data.backup.toEntity
 import com.activa73.evdata.data.backup.toPointEntities
 import com.activa73.evdata.data.backup.toUserSettings
 import com.activa73.evdata.data.local.dao.ChargeDao
+import com.activa73.evdata.data.local.dao.ChargeSampleDao
 import com.activa73.evdata.data.local.dao.ChargingPlaceDao
 import com.activa73.evdata.data.local.dao.TripDao
 import com.activa73.evdata.data.local.dao.TripPointDao
@@ -28,6 +29,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val tripDao: TripDao,
     private val tripPointDao: TripPointDao,
     private val chargeDao: ChargeDao,
+    private val chargeSampleDao: ChargeSampleDao,
     private val chargingPlaceDao: ChargingPlaceDao,
     private val settingsRepository: SettingsRepository,
 ) : BackupRepository {
@@ -41,6 +43,10 @@ class BackupRepositoryImpl @Inject constructor(
         val charges = chargeDao.findAllNotDeleted()
             .filter { it.duplicateOf == null }
             .map { it.toBackup() }
+        val exportedChargeIds = charges.map { it.id }.toSet()
+        val samples = chargeSampleDao.findAll()
+            .filter { it.chargeId in exportedChargeIds }
+            .map { it.toBackup() }
         val places = chargingPlaceDao.findAll().map { it.toBackup() }
         val settings = settingsRepository.settings.first().toBackup()
         val envelope = BackupEnvelope(
@@ -49,6 +55,7 @@ class BackupRepositoryImpl @Inject constructor(
             appVersion = BuildConfig.VERSION_NAME,
             trips = trips,
             charges = charges,
+            chargeSamples = samples,
             chargingPlaces = places,
             settings = settings,
         )
@@ -66,6 +73,7 @@ class BackupRepositoryImpl @Inject constructor(
             trip.toEntity() to trip.toPointEntities()
         }
         val backupCharges = envelope.charges.map { it.toEntity() }
+        val backupSamples = envelope.chargeSamples.map { it.toEntity() }
         val backupPlaces = envelope.chargingPlaces.map { it.toEntity() }
 
         var tripsAdded = 0
@@ -81,6 +89,7 @@ class BackupRepositoryImpl @Inject constructor(
             if (mode == RestoreMode.REPLACE) {
                 tripPointDao.deleteAll()
                 tripDao.deleteAll()
+                chargeSampleDao.deleteAll()
                 chargeDao.deleteAll()
                 chargingPlaceDao.deleteAll()
             }
@@ -116,6 +125,10 @@ class BackupRepositoryImpl @Inject constructor(
                 chargingPlaceDao.upsert(place)
                 placesRestored++
             }
+
+            backupSamples.forEach { sample ->
+                chargeSampleDao.upsert(sample)
+            }
         }
 
         var settingsRestored = false
@@ -149,6 +162,7 @@ class BackupRepositoryImpl @Inject constructor(
             chargesSkipped = chargesSkipped,
             placesRestored = placesRestored,
             pointsRestored = pointsRestored,
+            chargeSamplesRestored = backupSamples.size,
             settingsRestored = settingsRestored,
         )
     }
@@ -160,5 +174,6 @@ class BackupRepositoryImpl @Inject constructor(
         chargeCount = charges.size,
         pointCount = trips.sumOf { it.points.size },
         placeCount = chargingPlaces.size,
+        chargeSampleCount = chargeSamples.size,
     )
 }

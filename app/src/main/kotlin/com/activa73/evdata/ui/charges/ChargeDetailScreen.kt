@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.model.isHomeCharge
 import com.activa73.evdata.ui.common.DriverLabelEditDialog
 import com.activa73.evdata.ui.common.SyncStatusDot
@@ -79,6 +80,7 @@ fun ChargeDetailScreen(
                 ChargeDetailContent(
                     item = current.item,
                     targetSocPct = current.targetSocPct,
+                    samples = current.samples,
                     paddingModifier = Modifier.padding(padding),
                     onCategoryClick = { showCategoryDialog = true },
                     onDriverClick = { showDriverDialog = true },
@@ -129,12 +131,14 @@ fun ChargeDetailScreen(
 private fun ChargeDetailContent(
     item: ChargeItem,
     targetSocPct: Int?,
+    samples: List<ChargeSample>,
     paddingModifier: Modifier,
     onCategoryClick: () -> Unit,
     onDriverClick: () -> Unit,
     onCostClick: () -> Unit,
 ) {
     val charge = item.charge
+    val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
     Column(
         modifier = paddingModifier
             .fillMaxSize()
@@ -198,7 +202,6 @@ private fun ChargeDetailContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Batterie", style = MaterialTheme.typography.titleMedium)
-                val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
                 Text(
                     text = socTransitionText(
                         startPct = charge.startBatteryPct,
@@ -242,6 +245,24 @@ private fun ChargeDetailContent(
                         charge.endTime == null -> "En cours"
                         else -> "—"
                     },
+                )
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Courbe de charge", style = MaterialTheme.typography.titleMedium)
+                ChargeChart(
+                    samples = samples,
+                    startTime = charge.startTime,
+                    endTime = charge.endTime,
+                    startBatteryPct = charge.startBatteryPct,
+                    endBatteryPct = charge.endBatteryPct,
+                    targetSocPct = activeTargetSocPct,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

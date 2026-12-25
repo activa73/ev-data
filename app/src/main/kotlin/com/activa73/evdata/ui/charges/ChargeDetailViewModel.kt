@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.geocoding.ChargeAddressResolver
 import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ sealed interface ChargeDetailUiState {
     data class Loaded(
         val item: ChargeItem,
         val targetSocPct: Int? = null,
+        val samples: List<ChargeSample> = emptyList(),
     ) : ChargeDetailUiState
 }
 
@@ -33,6 +36,7 @@ class ChargeDetailViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val chargeAddressResolver: ChargeAddressResolver,
     private val chargeEditManager: ChargeEditManager,
+    private val chargeSampleRepository: ChargeSampleRepository,
     telemetryRepository: TelemetryRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -50,11 +54,18 @@ class ChargeDetailViewModel @Inject constructor(
         .map { snapshot -> snapshot.details?.evSettings?.socTargetPct }
         .distinctUntilChanged()
 
+    private val samplesFlow = if (chargeId.isBlank()) {
+        flowOf(emptyList<ChargeSample>())
+    } else {
+        chargeSampleRepository.observeSamples(chargeId)
+    }
+
     val uiState: StateFlow<ChargeDetailUiState> = combine(
         chargeFlow,
         address,
         targetSocFlow,
-    ) { charge, resolvedAddress, targetSocPct ->
+        samplesFlow,
+    ) { charge, resolvedAddress, targetSocPct, samples ->
         if (charge == null) {
             ChargeDetailUiState.NotFound
         } else {
@@ -64,6 +75,7 @@ class ChargeDetailViewModel @Inject constructor(
                     address = resolvedAddress ?: chargeAddressResolver.fallback(charge),
                 ),
                 targetSocPct = targetSocPct,
+                samples = samples,
             )
         }
     }.stateIn(

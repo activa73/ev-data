@@ -365,7 +365,8 @@ fun SettingsScreen(
                     }
                     Text(
                         "${overview.tripCount} trajets, ${overview.chargeCount} recharges, " +
-                            "${overview.pointCount} points GPS, ${overview.placeCount} lieux",
+                            "${overview.pointCount} points GPS, ${overview.placeCount} lieux, " +
+                            "${overview.chargeSampleCount} points de charge",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
