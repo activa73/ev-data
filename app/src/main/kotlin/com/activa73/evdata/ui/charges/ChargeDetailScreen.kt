@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.isHomeCharge
 import com.activa73.evdata.ui.common.DriverLabelEditDialog
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatDurationHhMm
 import com.activa73.evdata.ui.common.formatFrenchDateTime
 import com.activa73.evdata.ui.dashboard.BatteryChargeBar
@@ -139,11 +140,19 @@ private fun ChargeDetailContent(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = formatFrenchDateTime(charge.startTime) +
-                if (charge.endTime == null) " · en cours" else "",
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = formatFrenchDateTime(charge.startTime) +
+                    if (charge.endTime == null) " · en cours" else "",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            SyncStatusDot(isSynced = charge.isSynced)
+        }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -177,12 +186,6 @@ private fun ChargeDetailContent(
                     label = "Coût",
                     value = charge.costEur?.let { "%.2f €".format(it) } ?: "—",
                     onClick = if (costEditable) onCostClick else null,
-                )
-                ChargeDetailRow(
-                    iconKind = null,
-                    label = "Synchronisation",
-                    value = if (charge.isSynced) "Synchronisé" else "En attente de synchro",
-                    valueMuted = !charge.isSynced,
                 )
             }
         }

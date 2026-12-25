@@ -36,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.domain.usecase.Period
 import com.activa73.evdata.ui.common.filterLabel
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatDurationHhMm
 import com.activa73.evdata.ui.common.formatFrenchDateTime
 
@@ -227,6 +228,15 @@ private fun TripRow(
                 )
                 TripHighlights(item = item)
             }
+            SyncStatusDot(
+                isSynced = trip.summary.isSynced,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        top = 14.dp,
+                        end = if (showDelete) 40.dp else 14.dp,
+                    ),
+            )
             if (showDelete) {
                 TextButton(
                     onClick = onDeleteClick,

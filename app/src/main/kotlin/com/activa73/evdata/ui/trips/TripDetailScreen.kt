@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.ui.common.DriverLabelEditDialog
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -76,10 +77,18 @@ fun TripDetailScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = formatFrenchDateTime(currentTrip.summary.startTime),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = formatFrenchDateTime(currentTrip.summary.startTime),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                SyncStatusDot(isSynced = currentTrip.summary.isSynced)
+            }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 TripHighlights(

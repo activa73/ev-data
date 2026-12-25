@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.isHomeCharge
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatFrenchDateTime
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -113,11 +114,6 @@ internal fun ChargeRow(
                         color = muted,
                     )
                 }
-                Text(
-                    text = "Synchronisé : ${charge.isSynced}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
                 val driver = charge.driverLabel?.takeIf { it.isNotBlank() }
                 Row(
                     modifier = Modifier
@@ -204,6 +200,15 @@ internal fun ChargeRow(
                     }
                 }
             }
+            SyncStatusDot(
+                isSynced = charge.isSynced,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        top = 14.dp,
+                        end = if (showDelete) 40.dp else 14.dp,
+                    ),
+            )
             if (showDelete) {
                 TextButton(
                     onClick = onDeleteClick,

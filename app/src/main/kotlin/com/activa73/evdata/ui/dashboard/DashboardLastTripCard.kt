@@ -2,6 +2,7 @@ package com.activa73.evdata.ui.dashboard
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,8 +10,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatShortDateTime
 import com.activa73.evdata.ui.trips.TripHighlights
 import com.activa73.evdata.ui.trips.TripItem
@@ -37,16 +40,24 @@ internal fun LastTripCard(
                 )
             } else {
                 val summary = lastTrip.trip.summary
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = formatShortDateTime(summary.startTime) +
-                            if (summary.endTime == null) " · en cours" else "",
-                        style = MaterialTheme.typography.titleMedium,
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = formatShortDateTime(summary.startTime) +
+                                if (summary.endTime == null) " · en cours" else "",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TripHighlights(item = lastTrip)
+                    }
+                    SyncStatusDot(
+                        isSynced = summary.isSynced,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(14.dp),
                     )
-                    TripHighlights(item = lastTrip)
                 }
             }
         }

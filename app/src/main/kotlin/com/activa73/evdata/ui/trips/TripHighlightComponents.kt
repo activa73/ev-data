@@ -58,7 +58,7 @@ fun TripHighlights(
                     ?.let { " · $it" }
                     .orEmpty()
                 Text(
-                    text = "${trip.summary.category}$driverSuffix · synchronisé : ${trip.summary.isSynced}",
+                    text = "${trip.summary.category}$driverSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

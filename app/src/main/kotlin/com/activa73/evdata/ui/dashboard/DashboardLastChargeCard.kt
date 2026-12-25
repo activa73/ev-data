@@ -2,6 +2,7 @@ package com.activa73.evdata.ui.dashboard
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.ui.charges.ChargeIcon
 import com.activa73.evdata.ui.charges.ChargeIconKind
 import com.activa73.evdata.ui.charges.ChargeItem
+import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatShortDateTime
 
 @Composable
@@ -54,15 +56,16 @@ private fun LastChargeContent(
     address: String,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = formatShortDateTime(charge.startTime) +
-                if (charge.endTime == null) " · en cours" else "",
-            style = MaterialTheme.typography.titleMedium,
-        )
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = formatShortDateTime(charge.startTime) +
+                    if (charge.endTime == null) " · en cours" else "",
+                style = MaterialTheme.typography.titleMedium,
+            )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -127,7 +130,14 @@ private fun LastChargeContent(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            }
         }
+        SyncStatusDot(
+            isSynced = charge.isSynced,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(14.dp),
+        )
     }
 }
 
