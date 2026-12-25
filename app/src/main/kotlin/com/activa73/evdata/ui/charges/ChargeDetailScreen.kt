@@ -262,7 +262,6 @@ private fun ChargeDetailContent(
                     startBatteryPct = charge.startBatteryPct,
                     endBatteryPct = charge.endBatteryPct,
                     targetSocPct = activeTargetSocPct,
-                    batteryCapacityKwh = charge.batteryCapacityKwh,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

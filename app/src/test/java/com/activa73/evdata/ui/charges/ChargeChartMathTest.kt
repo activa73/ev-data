@@ -108,26 +108,4 @@ class ChargeChartMathTest {
         assertEquals("00:00", formatChargeElapsed(0L))
         assertEquals("01:30", formatChargeElapsed(90 * 60_000L))
     }
-
-    @Test
-    fun `calcule l energie ajoutee cumulee depuis le SOC de depart`() {
-        assertEquals(
-            13.0,
-            cumulativeEnergyKwh(startBatteryPct = 31, batteryPct = 56, batteryCapacityKwh = 52.0)!!,
-            1e-9,
-        )
-        assertEquals(
-            0.0,
-            cumulativeEnergyKwh(startBatteryPct = 50, batteryPct = 40, batteryCapacityKwh = 52.0)!!,
-            1e-9,
-        )
-        assertEquals(null, cumulativeEnergyKwh(startBatteryPct = null, batteryPct = 56, batteryCapacityKwh = 52.0))
-    }
-
-    @Test
-    fun `echelle energie couvre la cible avec des graduations propres`() {
-        val scale = chargeEnergyAxisScale(25.5)
-        assertTrue(scale.max >= 25.5)
-        assertEquals(0.0, scale.min, 1e-9)
-    }
 }
