@@ -19,6 +19,21 @@ Supabase dans un espace partagé.
   entre versions n’est fournie à ce stade.
 - **Ne pas installer sur un téléphone utilisé au quotidien pour le moment.**
 
+## Démarrage automatique des trajets
+
+Pour démarrer un trajet sans ouvrir l’application, EV Data doit disposer de :
+
+- la localisation précise et **« à tout moment »** (Autorisations > Localisation >
+  Tout autoriser) ;
+- l’**optimisation batterie désactivée** (Batterie > Sans restriction / Autoriser
+  en arrière-plan) ;
+- les **notifications autorisées** ;
+- la **MAC Bluetooth du véhicule** renseignée dans Réglages avancés.
+
+Un bandeau sur l’accueil et le statut dans Réglages avancés signalent les éléments
+manquants. Sur Samsung, vérifier aussi que l’application n’est pas mise en veille
+(Batterie > Limites d’utilisation en arrière-plan).
+
 ## Documentation
 
 - `docs/UPDATES.md` : construction des releases, signature, mise à jour ADB/Wi-Fi,

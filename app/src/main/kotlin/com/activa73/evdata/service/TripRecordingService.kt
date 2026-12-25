@@ -6,16 +6,20 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.IBinder
 import android.os.SystemClock
+import android.util.Log
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.data.worker.TripPostStopRefreshWorker
 import com.activa73.evdata.domain.model.Trip
+import com.activa73.evdata.domain.model.TripAutoStartFailureReason
 import com.activa73.evdata.domain.model.TripMetrics
 import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.domain.model.TripSummary
@@ -38,6 +42,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -171,24 +176,40 @@ class TripRecordingService : Service() {
 
     private fun startRecording(intent: Intent?) {
         if (summary != null) return
+        val isAutoStart = intent?.getBooleanExtra(EXTRA_AUTO_STARTED, false) == true
         if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.ACCESS_FINE_LOCATION,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            if (isAutoStart) reportAutoStartFailure(TripAutoStartFailureReason.LOCATION_PERMISSION)
             stopSelf()
             return
         }
         createTripNotificationChannel(this)
-        val foregroundStarted = runCatching {
-            startForeground(NOTIFICATION_ID, buildTripNotification(this, "Enregistrement du trajet en cours"))
-        }.isSuccess
-        if (!foregroundStarted) {
+        val foregroundResult = runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildTripNotification(this, "Enregistrement du trajet en cours"),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            )
+        }
+        if (foregroundResult.isFailure) {
+            Log.e(
+                TAG,
+                "Impossible de démarrer le service de trajet au premier plan",
+                foregroundResult.exceptionOrNull(),
+            )
+            if (isAutoStart) {
+                reportAutoStartFailure(TripAutoStartFailureReason.SERVICE_FOREGROUND_REFUSED)
+            }
             stopSelf()
             return
         }
-
-        autoStarted = intent?.getBooleanExtra(EXTRA_AUTO_STARTED, false) == true
+        clearTripAutoStartFailureNotification(this)
+        scope.launch { detectionStore.clearAutoStartFailure() }
+        autoStarted = isAutoStart
         stopRequested = false
         lastFixLatitude = null
         lastFixLongitude = null
@@ -429,6 +450,15 @@ class TripRecordingService : Service() {
         }
     }
 
+    private fun reportAutoStartFailure(reason: TripAutoStartFailureReason) {
+        runBlocking(Dispatchers.IO) {
+            runCatching {
+                detectionStore.saveAutoStartFailure(reason, System.currentTimeMillis())
+            }
+        }
+        postTripAutoStartFailureNotification(this, tripAutoStartFailureMessage(reason))
+    }
+
     private fun currentMetrics(
         now: Instant = Clock.System.now(),
         startTime: Instant? = summary?.startTime,
@@ -524,6 +554,7 @@ class TripRecordingService : Service() {
     }
 
     companion object {
+        private const val TAG = "TripRecordingService"
         const val ACTION_START = "com.activa73.evdata.action.START_TRIP"
         const val ACTION_STOP = "com.activa73.evdata.action.STOP_TRIP"
         const val EXTRA_AUTO_STARTED = "com.activa73.evdata.extra.AUTO_STARTED"

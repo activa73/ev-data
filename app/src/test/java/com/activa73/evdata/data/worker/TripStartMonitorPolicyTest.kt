@@ -22,8 +22,8 @@ class TripStartMonitorPolicyTest {
     }
 
     @Test
-    fun `stops when a trip starts or is already active`() {
-        assertFalse(
+    fun `retries after a start decision while no trip is active`() {
+        assertTrue(
             shouldContinueTripStartMonitoring(
                 startedAtMs = startedAt,
                 nowMs = startedAt + 60_000L,
@@ -31,11 +31,23 @@ class TripStartMonitorPolicyTest {
                 hasActiveTrip = false,
             ),
         )
+    }
+
+    @Test
+    fun `stops as soon as a trip is active`() {
         assertFalse(
             shouldContinueTripStartMonitoring(
                 startedAtMs = startedAt,
                 nowMs = startedAt + 60_000L,
                 decision = TripDetectionDecision.NONE,
+                hasActiveTrip = true,
+            ),
+        )
+        assertFalse(
+            shouldContinueTripStartMonitoring(
+                startedAtMs = startedAt,
+                nowMs = startedAt + 60_000L,
+                decision = TripDetectionDecision.START,
                 hasActiveTrip = true,
             ),
         )

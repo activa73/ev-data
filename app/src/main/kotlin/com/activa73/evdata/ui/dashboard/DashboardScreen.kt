@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,8 +45,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.R
+import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.service.TripRecordingService
 import com.activa73.evdata.ui.theme.R5Green
 import com.activa73.evdata.ui.theme.R5Red
@@ -57,15 +60,21 @@ fun DashboardScreen(
     onOpenCharge: (String) -> Unit,
     onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAutoDetectionSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val autoStartReady by viewModel.autoStartReady.collectAsStateWithLifecycle()
     val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
     val lastCharge by viewModel.lastCharge.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val syncFailed by viewModel.syncFailed.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAutoStartStatus()
+        onPauseOrDispose { }
+    }
     val startRecordingNow: () -> Unit = {
         val intent = Intent(context, TripRecordingService::class.java).apply {
             action = TripRecordingService.ACTION_START
@@ -205,6 +214,27 @@ fun DashboardScreen(
                 telemetry = state.telemetry,
                 onClick = onOpenVehicleDetails,
             )
+            if (!autoStartReady && state.telemetry?.source != TelemetrySource.MOCK) {
+                Card(
+                    onClick = onOpenAutoDetectionSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "Démarrage automatique des trajets incomplet",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "Touchez pour autoriser la localisation « à tout moment » " +
+                                "et l'arrière-plan.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
             if (state.refreshFailed) {
                 Text(
                     text = "Actualisation impossible, dernière donnée conservée.",

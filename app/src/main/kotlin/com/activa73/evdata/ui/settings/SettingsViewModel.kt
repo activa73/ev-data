@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.bluetooth.BluetoothDeviceCandidate
 import com.activa73.evdata.data.bluetooth.BluetoothMacScanner
+import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -15,16 +16,20 @@ import com.activa73.evdata.domain.model.HcTimeRange
 import com.activa73.evdata.domain.model.InterfaceColor
 import com.activa73.evdata.domain.model.RenaultCredentials
 import com.activa73.evdata.domain.model.TelemetrySource
+import com.activa73.evdata.domain.model.TripAutoStartFailure
 import com.activa73.evdata.domain.model.UserSettings
 import com.activa73.evdata.domain.repository.CloudAccountRepository
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
+import com.activa73.evdata.service.TripAutoStartPermissionState
+import com.activa73.evdata.service.TripAutoStartRequirements
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,6 +41,11 @@ data class BluetoothScanUiState(
     val error: String? = null,
 )
 
+data class AutoStartUiState(
+    val permissions: TripAutoStartPermissionState = TripAutoStartPermissionState(),
+    val lastFailure: TripAutoStartFailure? = null,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
@@ -43,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
     private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
+    private val detectionStore: TripDetectionStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -70,6 +81,25 @@ class SettingsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )
+
+    private val autoStartPermissions = MutableStateFlow(
+        TripAutoStartRequirements.check(appContext),
+    )
+
+    val autoStartState: StateFlow<AutoStartUiState> = combine(
+        autoStartPermissions,
+        detectionStore.autoStartFailure,
+    ) { permissions, failure ->
+        AutoStartUiState(permissions = permissions, lastFailure = failure)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AutoStartUiState(permissions = autoStartPermissions.value),
+    )
+
+    fun refreshAutoStartStatus() {
+        autoStartPermissions.value = TripAutoStartRequirements.check(appContext)
+    }
 
     fun selectSource(source: TelemetrySource) {
         viewModelScope.launch { settingsRepository.setTelemetrySource(source) }

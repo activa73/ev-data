@@ -1,5 +1,6 @@
 package com.activa73.evdata.ui.dashboard
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.bluetooth.BluetoothMacScanner
@@ -18,9 +19,11 @@ import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.repository.TripAutoDetectionController
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.DetectVehicleProfileUseCase
+import com.activa73.evdata.service.TripAutoStartRequirements
 import com.activa73.evdata.ui.charges.ChargeItem
 import com.activa73.evdata.ui.trips.TripItem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,9 +55,25 @@ class DashboardViewModel @Inject constructor(
     private val bluetoothMacScanner: BluetoothMacScanner,
     tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private var bluetoothMacDetectionAttempted = false
+
+    private val autoStartPermissionState = MutableStateFlow(
+        TripAutoStartRequirements.check(appContext),
+    )
+    val autoStartReady: StateFlow<Boolean> = autoStartPermissionState
+        .map { it.isReady }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = autoStartPermissionState.value.isReady,
+        )
+
+    fun refreshAutoStartStatus() {
+        autoStartPermissionState.value = TripAutoStartRequirements.check(appContext)
+    }
 
     private val _isRefreshing = MutableStateFlow(false)
     private val _refreshFailed = MutableStateFlow(false)

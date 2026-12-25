@@ -103,6 +103,9 @@ fun AppNavHost() {
                     },
                     onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                    onOpenAutoDetectionSettings = {
+                        navController.navigate(Screen.SettingsAdvanced.route)
+                    },
                 )
             }
             composable(Screen.Trips.route) {

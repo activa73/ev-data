@@ -10,7 +10,6 @@ import com.activa73.evdata.data.worker.TripStartMonitorScheduling
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.TripAutoDetectionController
 import com.activa73.evdata.domain.usecase.DetectVehicleProfileUseCase
-import com.activa73.evdata.domain.usecase.TripDetectionDecision
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,11 +71,9 @@ class BluetoothConnectionReceiver : BroadcastReceiver() {
                 } else {
                     runCatching { TripStartMonitorScheduling.stop(context) }
                 }
-                val decision = runCatching { tripAutoDetectionController.evaluateCurrent() }
-                    .getOrDefault(TripDetectionDecision.NONE)
-                if (action == BluetoothDevice.ACTION_ACL_CONNECTED &&
-                    decision != TripDetectionDecision.START
-                ) {
+                runCatching { tripAutoDetectionController.evaluateCurrent() }
+                if (action == BluetoothDevice.ACTION_ACL_CONNECTED) {
+                    // La surveillance s'arrête d'elle-même si un trajet est déjà actif.
                     runCatching { TripStartMonitorScheduling.start(context) }
                 }
             } finally {

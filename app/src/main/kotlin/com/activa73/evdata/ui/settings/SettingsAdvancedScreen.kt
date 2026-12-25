@@ -1,7 +1,11 @@
 package com.activa73.evdata.ui.settings
 
+import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -35,10 +39,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.BuildConfig
 import com.activa73.evdata.data.bluetooth.isLikelyVehicleName
 import com.activa73.evdata.domain.model.TelemetrySource
+import com.activa73.evdata.service.tripAutoStartFailureMessage
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +62,20 @@ fun SettingsAdvancedScreen(
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val renaultConfigured = renaultCredentials.isConfigured
     val context = LocalContext.current
+    val autoStartState by viewModel.autoStartState.collectAsStateWithLifecycle()
     var permissionDenied by remember { mutableStateOf(false) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAutoStartStatus()
+        onPauseOrDispose { }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { viewModel.refreshAutoStartStatus() }
+    val autoStartPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { viewModel.refreshAutoStartStatus() }
 
     var gigyaApiKey by remember(renaultCredentials.gigyaApiKey) { mutableStateOf(renaultCredentials.gigyaApiKey) }
     var kamereonApiKey by remember(renaultCredentials.kamereonApiKey) { mutableStateOf(renaultCredentials.kamereonApiKey) }
@@ -96,6 +119,69 @@ fun SettingsAdvancedScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            AutoStartCard(
+                state = autoStartState,
+                onRequestFineLocation = {
+                    if (!autoStartState.permissions.locationEnabled) {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        }
+                    } else {
+                        val permissions = buildList {
+                            add(Manifest.permission.ACCESS_FINE_LOCATION)
+                            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                add(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                add(Manifest.permission.BLUETOOTH_SCAN)
+                                add(Manifest.permission.BLUETOOTH_CONNECT)
+                            }
+                        }.toTypedArray()
+                        autoStartPermissionLauncher.launch(permissions)
+                    }
+                },
+                onOpenAppSettings = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ),
+                        )
+                    }
+                },
+                onRequestBatteryExemption = {
+                    val request = Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${context.packageName}"),
+                    )
+                    runCatching {
+                        context.startActivity(request)
+                    }.onFailure {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                            )
+                        }
+                    }
+                },
+                onRequestNotifications = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermissionLauncher.launch(
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        )
+                    } else {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                            )
+                        }
+                    }
+                },
+            )
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -301,6 +387,107 @@ fun SettingsAdvancedScreen(
         }
     }
 }
+
+@Composable
+private fun AutoStartCard(
+    state: AutoStartUiState,
+    onRequestFineLocation: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onRequestBatteryExemption: () -> Unit,
+    onRequestNotifications: () -> Unit,
+) {
+    val permissions = state.permissions
+    val locationReady = permissions.fineLocationGranted && permissions.locationEnabled
+    val backgroundReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        permissions.backgroundLocationGranted
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("Démarrage automatique des trajets", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Pour démarrer un trajet sans ouvrir l'app, Android exige la localisation " +
+                    "« à tout moment » et l'optimisation batterie désactivée.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            AutoStartStatusRow("Localisation précise activée", locationReady)
+            if (!locationReady) {
+                TextButton(onClick = onRequestFineLocation) {
+                    Text(
+                        if (!permissions.locationEnabled) {
+                            "Activer la localisation"
+                        } else {
+                            "Autoriser la localisation"
+                        },
+                    )
+                }
+            }
+            AutoStartStatusRow("Localisation « à tout moment »", backgroundReady)
+            if (!backgroundReady) {
+                Text(
+                    "Dans la page de l'app : Autorisations > Localisation > Tout autoriser.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onOpenAppSettings) {
+                    Text("Ouvrir les autorisations")
+                }
+            }
+            AutoStartStatusRow(
+                "Optimisation batterie désactivée",
+                permissions.ignoringBatteryOptimizations,
+            )
+            if (!permissions.ignoringBatteryOptimizations) {
+                TextButton(onClick = onRequestBatteryExemption) {
+                    Text("Autoriser en arrière-plan")
+                }
+            }
+            AutoStartStatusRow("Notifications autorisées", permissions.notificationsEnabled)
+            if (!permissions.notificationsEnabled) {
+                TextButton(onClick = onRequestNotifications) {
+                    Text("Autoriser les notifications")
+                }
+            }
+            state.lastFailure?.let { failure ->
+                Text(
+                    text = "Dernier échec (${formatAutoStartFailureTime(failure.timestampMs)}) : " +
+                        tripAutoStartFailureMessage(failure.reason),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Text(
+                "Sur Samsung, vérifiez aussi que l'app n'est pas mise en veille " +
+                    "(Batterie > Limites d'utilisation en arrière-plan).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoStartStatusRow(label: String, ok: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = if (ok) "OK" else "À faire",
+            color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+private fun formatAutoStartFailureTime(timestampMs: Long): String =
+    DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.getDefault())
+        .format(Instant.ofEpochMilli(timestampMs).atZone(ZoneId.systemDefault()))
 
 private fun sourceLabel(source: TelemetrySource) = when (source) {
     TelemetrySource.MOCK -> "Mock (démo locale)"

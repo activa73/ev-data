@@ -13,7 +13,7 @@ internal fun shouldContinueTripStartMonitoring(
     hasActiveTrip: Boolean,
 ): Boolean = when {
     hasActiveTrip -> false
-    decision != TripDetectionDecision.NONE -> false
+    decision == TripDetectionDecision.STOP -> false
     nowMs - startedAtMs >= TRIP_START_MONITOR_MAX_DURATION_MS -> false
     else -> true
 }
