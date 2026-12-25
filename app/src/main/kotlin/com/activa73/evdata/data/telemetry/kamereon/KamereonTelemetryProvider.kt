@@ -219,7 +219,8 @@ class KamereonTelemetryProvider @Inject constructor(
                     getKamereon<EvSettingsResponse>("$kcm/v1/vehicles/$vehicleVin/ev/settings", jwt, credentials)
                 }.getOrNull()
             }
-            val socLevels = if (lightweight) {
+            // En charge, la cible SOC est utile à l'UI : on la rafraîchit même en mode batterie seule.
+            val socLevels = if (lightweight && !batteryOnly) {
                 null
             } else {
                 runCatching {
@@ -228,7 +229,18 @@ class KamereonTelemetryProvider @Inject constructor(
             }
 
             val batteryTelemetry = battery?.toBatteryTelemetry()
-            val evTelemetry = mapEvSettingsTelemetry(evSettings, socLevels)
+            val freshEvTelemetry = mapEvSettingsTelemetry(evSettings, socLevels)
+            val cachedEvTelemetry = cached?.evSettings
+            val evTelemetry = when {
+                freshEvTelemetry == null -> cachedEvTelemetry
+                lightweight && cachedEvTelemetry != null -> cachedEvTelemetry.copy(
+                    socMinPct = freshEvTelemetry.socMinPct ?: cachedEvTelemetry.socMinPct,
+                    socTargetPct = freshEvTelemetry.socTargetPct ?: cachedEvTelemetry.socTargetPct,
+                    socLevelsUpdatedAt = freshEvTelemetry.socLevelsUpdatedAt
+                        ?: cachedEvTelemetry.socLevelsUpdatedAt,
+                )
+                else -> freshEvTelemetry
+            }
             val climateTelemetry = hvac?.toClimateTelemetry()
             val locationTelemetry = location?.toLocationTelemetry()
             val identityTelemetry = vehicleDetails?.toIdentityTelemetry()
