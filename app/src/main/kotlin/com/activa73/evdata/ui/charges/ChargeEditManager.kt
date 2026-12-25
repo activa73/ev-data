@@ -94,9 +94,13 @@ class ChargeEditManager @Inject constructor(
             val place = chargingPlaceRepository.findOrCreate(
                 latitude = latitude,
                 longitude = longitude,
-                defaultType = realCharge.locationType,
+                defaultType = updatedLocationType,
             )
-            chargingPlaceRepository.rename(place.id, value)
+            chargingPlaceRepository.updateCategory(
+                id = place.id,
+                name = value,
+                locationType = updatedLocationType,
+            )
         }
         return changed
     }

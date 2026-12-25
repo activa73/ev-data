@@ -11,7 +11,7 @@ interface ChargingPlaceRepository {
         defaultType: ChargeLocation,
     ): ChargingPlace
 
-    suspend fun rename(id: String, name: String?)
+    suspend fun updateCategory(id: String, name: String?, locationType: ChargeLocation)
 
     companion object {
         /** Marge GPS pour reconnaître un même lieu de recharge. */

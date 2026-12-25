@@ -45,6 +45,7 @@ class SyncRepositoryImpl @Inject constructor(
     private val tripPointDao: TripPointDao,
     private val chargeDao: ChargeDao,
     private val settingsRepository: SettingsRepository,
+    private val chargeCategoryResolver: ChargeCategoryResolver,
 ) : SyncRepository {
 
     private val syncMutex = Mutex()
@@ -60,11 +61,13 @@ class SyncRepositoryImpl @Inject constructor(
             if (userId == null) {
                 // Sans compte partagé connecté, l'app reste locale (offline-first).
                 deduplicateLocal(now)
+                chargeCategoryResolver.classifyExisting(now)
                 return@runCatching SyncStats(0, 0)
             }
 
             pullRemote(userId)
             deduplicateLocal(now)
+            chargeCategoryResolver.classifyExisting(now)
 
             val trips = tripRepository.unsyncedTrips()
             val charges = chargeRepository.unsyncedCharges()

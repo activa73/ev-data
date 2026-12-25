@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
@@ -29,6 +30,7 @@ class R5WorkerFactory @Inject constructor(
     private val calibrationUseCase: CalibrateTripEnergyUseCase,
     private val computeTripCostUseCase: ComputeTripCostUseCase,
     private val chargeDetectionLock: ChargeDetectionLock,
+    private val chargeCategoryResolver: ChargeCategoryResolver,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -49,6 +51,7 @@ class R5WorkerFactory @Inject constructor(
                 chargingPlaceRepository,
                 costUseCase,
                 chargeDetectionLock,
+                chargeCategoryResolver,
             )
 
         TripAutoDetectionWorker::class.java.name ->

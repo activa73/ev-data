@@ -8,6 +8,8 @@ import com.activa73.evdata.domain.model.ChargeLocation
 import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.isHomeCharge
+import com.activa73.evdata.data.repository.ChargeCategoryPolicy
+import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
@@ -27,6 +29,7 @@ class ChargeDetectionWorker(
     private val chargingPlaceRepository: ChargingPlaceRepository,
     private val costUseCase: ComputeChargeCostUseCase,
     private val detectionLock: ChargeDetectionLock,
+    private val categoryResolver: ChargeCategoryResolver,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): androidx.work.ListenableWorker.Result =
@@ -54,12 +57,32 @@ class ChargeDetectionWorker(
                 val specs = settings.activeProfile
                 val latitude = telemetry.latitude
                 val longitude = telemetry.longitude
+                val resolvedCategory = if (latitude != null && longitude != null) {
+                    categoryResolver.resolve(latitude, longitude)
+                } else {
+                    null
+                }
                 val place = if (latitude != null && longitude != null) {
                     chargingPlaceRepository.findOrCreate(
                         latitude = latitude,
                         longitude = longitude,
-                        defaultType = ChargeLocation.EXTERIEUR,
-                    )
+                        defaultType = resolvedCategory?.locationType ?: ChargeLocation.EXTERIEUR,
+                    ).let { existing ->
+                        val targetType = resolvedCategory?.locationType
+                        val targetName = resolvedCategory?.locationName
+                        if (targetType != null &&
+                            (existing.locationType != targetType || existing.name != targetName)
+                        ) {
+                            chargingPlaceRepository.updateCategory(
+                                id = existing.id,
+                                name = targetName,
+                                locationType = targetType,
+                            )
+                            existing.copy(locationType = targetType, name = targetName)
+                        } else {
+                            existing
+                        }
+                    }
                 } else {
                     null
                 }
@@ -73,8 +96,11 @@ class ChargeDetectionWorker(
                         vehicleProfileName = specs.name,
                         batteryCapacityKwh = specs.batteryCapacityKwh,
                         startTime = startTime,
-                        locationType = place?.locationType ?: ChargeLocation.EXTERIEUR,
-                        locationName = place?.name,
+                        locationType = resolvedCategory?.locationType
+                            ?: place?.locationType
+                            ?: ChargeLocation.EXTERIEUR,
+                        locationName = resolvedCategory?.locationName
+                            ?: ChargeCategoryPolicy.meaningfulName(place?.name),
                         latitude = latitude,
                         longitude = longitude,
                         startBatteryPct = telemetry.batteryPct,
