@@ -135,7 +135,6 @@ private fun ChargeDetailContent(
     onCostClick: () -> Unit,
 ) {
     val charge = item.charge
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = paddingModifier
             .fillMaxSize()
@@ -214,6 +213,13 @@ private fun ChargeDetailContent(
                     targetSocPct = activeTargetSocPct,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (activeTargetSocPct != null) {
+                    ChargeDetailMetric(
+                        iconKind = ChargeIconKind.BATTERY,
+                        label = "SOC max prévu",
+                        value = "$activeTargetSocPct %",
+                    )
+                }
                 ChargeDetailMetric(
                     iconKind = ChargeIconKind.ENERGY,
                     label = "Énergie ajoutée",
