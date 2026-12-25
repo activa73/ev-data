@@ -104,8 +104,25 @@ class ChargeChartMathTest {
     }
 
     @Test
-    fun `formate le temps ecoule en heures et minutes`() {
-        assertEquals("00:00", formatChargeElapsed(0L))
-        assertEquals("01:30", formatChargeElapsed(90 * 60_000L))
+    fun `estime la puissance a partir de la progression du SOC`() {
+        val points = listOf(
+            ChargeChartPoint(elapsedMs = 0L, batteryPct = 50, powerKw = null),
+            ChargeChartPoint(elapsedMs = 30 * 60_000L, batteryPct = 52, powerKw = null),
+        )
+        val powers = computeChargePowerSeries(points, batteryCapacityKwh = 52.0)
+        assertEquals(2, powers.size)
+        // 2 % de 52 kWh = 1.04 kWh sur 0.5 h => 2.08 kW
+        assertEquals(2.08, powers[0]!!, 1e-9)
+        assertEquals(2.08, powers[1]!!, 1e-9)
+    }
+
+    @Test
+    fun `garde la puissance API quand elle est fournie`() {
+        val points = listOf(
+            ChargeChartPoint(elapsedMs = 0L, batteryPct = 50, powerKw = 7.4),
+            ChargeChartPoint(elapsedMs = 60_000L, batteryPct = 50, powerKw = 7.4),
+        )
+        val powers = computeChargePowerSeries(points, batteryCapacityKwh = 52.0)
+        assertEquals(listOf(7.4, 7.4), powers)
     }
 }

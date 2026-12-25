@@ -98,3 +98,55 @@ internal fun nearestChargePointIndex(
 
 internal fun formatChargeElapsed(elapsedMs: Long): String =
     formatDurationHhMm(elapsedMs.coerceAtLeast(0L) / 1_000L)
+
+/**
+ * Série de puissance pour le graphique : utilise la puissance API quand elle est positive,
+ * sinon l'estime à partir de la progression du SOC sur une fenêtre glissante.
+ */
+internal fun computeChargePowerSeries(
+    points: List<ChargeChartPoint>,
+    batteryCapacityKwh: Double,
+    windowMs: Long = DEFAULT_POWER_WINDOW_MS,
+): List<Double?> {
+    if (points.isEmpty()) return emptyList()
+    if (batteryCapacityKwh <= 0.0) return points.map { it.powerKw }
+    return points.indices.map { index ->
+        val apiPower = points[index].powerKw
+        if (apiPower != null && apiPower > 0.0) {
+            apiPower
+        } else {
+            derivedPowerAt(points, index, batteryCapacityKwh, windowMs)
+        }
+    }
+}
+
+private fun derivedPowerAt(
+    points: List<ChargeChartPoint>,
+    index: Int,
+    batteryCapacityKwh: Double,
+    windowMs: Long,
+): Double? {
+    val centerMs = points[index].elapsedMs
+    var from = points.indexOfFirst { it.elapsedMs >= centerMs - windowMs }
+        .coerceAtLeast(0)
+    var to = points.indexOfLast { it.elapsedMs <= centerMs + windowMs }
+        .coerceAtLeast(index)
+    if (from == to) {
+        if (index > 0) {
+            from = index - 1
+        } else if (index < points.lastIndex) {
+            to = index + 1
+        }
+    }
+    val range = points.subList(from, to + 1)
+    val first = range.firstOrNull { it.batteryPct != null } ?: return null
+    val last = range.lastOrNull { it.batteryPct != null } ?: return null
+    val durationMs = last.elapsedMs - first.elapsedMs
+    if (durationMs <= 0L) return null
+    val deltaEnergyKwh = ((last.batteryPct!! - first.batteryPct!!).coerceAtLeast(0) / 100.0) *
+        batteryCapacityKwh
+    if (deltaEnergyKwh <= 0.0) return null
+    return deltaEnergyKwh / (durationMs / 3_600_000.0)
+}
+
+internal const val DEFAULT_POWER_WINDOW_MS = 20 * 60_000L

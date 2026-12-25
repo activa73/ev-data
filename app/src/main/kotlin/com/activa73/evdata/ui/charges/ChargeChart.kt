@@ -64,6 +64,7 @@ fun ChargeChart(
     startBatteryPct: Int?,
     endBatteryPct: Int?,
     targetSocPct: Int?,
+    batteryCapacityKwh: Double,
     modifier: Modifier = Modifier,
 ) {
     val geometry = remember(samples, startTime, endTime, startBatteryPct, endBatteryPct) {
@@ -90,11 +91,14 @@ fun ChargeChart(
     }
 
     val points = geometry.points
-    val powerValues = remember(points) { points.mapNotNull { it.powerKw } }
-    val hasPower = powerValues.any { it > 0.0 }
+    val powerValues = remember(points, batteryCapacityKwh) {
+        computeChargePowerSeries(points, batteryCapacityKwh)
+    }
+    val hasPower = powerValues.any { it != null && it > 0.0 }
     val powerScale = remember(powerValues, hasPower) {
         if (hasPower) {
-            val top = ceil((powerValues.maxOrNull() ?: 1.0) * 1.1).coerceAtLeast(1.0)
+            val top = ceil((powerValues.filterNotNull().maxOrNull() ?: 1.0) * 1.1)
+                .coerceAtLeast(1.0)
             powerAxisScale(0.0, top)
         } else {
             powerAxisScale(0.0, 10.0)
@@ -273,8 +277,8 @@ fun ChargeChart(
             if (hasPower) {
                 val powerPath = Path()
                 var started = false
-                points.forEachIndexed { index, point ->
-                    val power = point.powerKw
+                points.forEachIndexed { index, _ ->
+                    val power = powerValues.getOrNull(index)
                     if (power == null) {
                         started = false
                         return@forEachIndexed
@@ -345,14 +349,13 @@ fun ChargeChart(
                         center = Offset(x, socY(pct)),
                     )
                 }
-                if (hasPower) {
-                    point.powerKw?.let { power ->
-                        drawCircle(
-                            color = PowerColor,
-                            radius = dotRadiusPx,
-                            center = Offset(x, powerY(power, powerScale)),
-                        )
-                    }
+                val pointPower = powerValues.getOrNull(index)
+                if (hasPower && pointPower != null && pointPower > 0.0) {
+                    drawCircle(
+                        color = PowerColor,
+                        radius = dotRadiusPx,
+                        center = Offset(x, powerY(pointPower, powerScale)),
+                    )
                 }
 
                 val lines = buildList {
@@ -364,7 +367,7 @@ fun ChargeChart(
                     )
                     add(
                         "Puissance : ${
-                            point.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—"
+                            pointPower?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—"
                         }" to PowerColor,
                     )
                     if (targetSocPct != null) {
