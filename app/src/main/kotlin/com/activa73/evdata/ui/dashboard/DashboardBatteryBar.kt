@@ -37,6 +37,7 @@ internal fun BatteryChargeBar(
     progress: Float,
     charging: Boolean,
     targetSocPct: Int? = null,
+    startSocPct: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val animatedProgress by animateFloatAsState(
@@ -107,6 +108,29 @@ internal fun BatteryChargeBar(
                     size = Size(bandHalfWidth * 2f, size.height),
                 )
             }
+        }
+
+        startSocPct?.let { start ->
+            val fraction = start.coerceIn(0, 100) / 100f
+            val strokeOuter = 2.5.dp.toPx()
+            val startX = (size.width * fraction).coerceIn(
+                strokeOuter / 2f,
+                (size.width - strokeOuter / 2f).coerceAtLeast(strokeOuter / 2f),
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f),
+                start = Offset(startX, 0f),
+                end = Offset(startX, size.height),
+                strokeWidth = strokeOuter,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = markerColor.copy(alpha = 0.75f),
+                start = Offset(startX, 0f),
+                end = Offset(startX, size.height),
+                strokeWidth = 1.2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
         }
 
         targetSocPct?.let { target ->

@@ -223,6 +223,7 @@ private fun ChargeDetailContent(
                     progress = (gaugeSocPct ?: 0) / 100f,
                     charging = charge.endTime == null,
                     targetSocPct = activeTargetSocPct,
+                    startSocPct = charge.startBatteryPct,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (activeTargetSocPct != null) {
