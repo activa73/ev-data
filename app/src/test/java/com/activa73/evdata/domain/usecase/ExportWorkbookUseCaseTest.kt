@@ -40,6 +40,8 @@ class ExportWorkbookUseCaseTest {
                 regeneratedKwh = 0.4,
                 consumptionKwh100Km = 20.0,
                 estimatedCostEur = 1.23,
+                avgBatteryTemperatureC = 18.5,
+                avgCabinTemperatureC = 21.0,
             ),
         )
         val charge = Charge(
@@ -75,10 +77,14 @@ class ExportWorkbookUseCaseTest {
         assertTrue(tripsSheet.contains("distance_km"))
         assertTrue(tripsSheet.contains("conducteur"))
         assertTrue(tripsSheet.contains("cout_eur"))
+        assertTrue(tripsSheet.contains("temp_batterie_moy_c"))
+        assertTrue(tripsSheet.contains("temp_habitacle_moy_c"))
         assertTrue(tripsSheet.contains("R5 52 kWh"))
         assertTrue(tripsSheet.contains("PRO"))
         assertTrue(tripsSheet.contains("Julie"))
         assertTrue(tripsSheet.contains("<v>1.23</v>"))
+        assertTrue(tripsSheet.contains("<v>18.5</v>"))
+        assertTrue(tripsSheet.contains("<v>21.0</v>"))
         assertTrue(tripsSheet.contains("<v>12.5</v>"))
 
         val chargesSheet = entries.getValue("xl/worksheets/sheet2.xml")

@@ -136,13 +136,21 @@ fun TripHighlights(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MetricItem(
                     icon = { MetricIcon(MetricKind.TEMPERATURE) },
                     value = trip.metrics.avgBatteryTemperatureC
-                        ?.let { "Température batterie : %.1f °C".format(it) }
-                        ?: "Température batterie : —",
-                    modifier = Modifier.fillMaxWidth(),
+                        ?.let { "Batterie : %.1f °C".format(it) }
+                        ?: "Batterie : —",
+                    modifier = Modifier.weight(1f),
+                )
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.CABIN_TEMPERATURE) },
+                    value = trip.metrics.avgCabinTemperatureC
+                        ?.let { "Habitacle : %.1f °C".format(it) }
+                        ?: "Habitacle : —",
+                    modifier = Modifier.weight(1f),
                 )
             }
             val energy = computeTripEnergyBreakdown(trip)
@@ -307,6 +315,7 @@ internal enum class MetricKind {
     ELEVATION,
     BATTERY,
     TEMPERATURE,
+    CABIN_TEMPERATURE,
     CATEGORY,
     DRIVER,
     COST,
@@ -378,6 +387,7 @@ internal fun MetricIcon(kind: MetricKind) {
         MetricKind.ELEVATION -> "Dénivelé"
         MetricKind.BATTERY -> "Batterie"
         MetricKind.TEMPERATURE -> "Température batterie"
+        MetricKind.CABIN_TEMPERATURE -> "Température habitacle"
         MetricKind.CATEGORY -> "Catégorie"
         MetricKind.DRIVER -> "Conducteur"
         MetricKind.COST -> "Coût"
@@ -518,7 +528,7 @@ internal fun MetricIcon(kind: MetricKind) {
                     cap = StrokeCap.Round,
                 )
             }
-            MetricKind.TEMPERATURE -> {
+            MetricKind.TEMPERATURE, MetricKind.CABIN_TEMPERATURE -> {
                 val tubeLeft = 6.3.dp.toPx()
                 val tubeTop = 1.8.dp.toPx()
                 val tubeWidth = 3.4.dp.toPx()

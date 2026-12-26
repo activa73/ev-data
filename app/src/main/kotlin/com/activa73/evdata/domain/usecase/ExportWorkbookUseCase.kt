@@ -24,6 +24,7 @@ class ExportWorkbookUseCase @Inject constructor(
             listOf<Any?>(
                 "date", "profil", "distance_km", "duree_s", "conso_kwh_100km",
                 "energie_kwh", "energie_recuperee_kwh", "categorie", "conducteur", "cout_eur",
+                "temp_batterie_moy_c", "temp_habitacle_moy_c",
             ),
         ) + trips.map { trip ->
             val energy = resolveTripEnergy(trip)
@@ -38,6 +39,8 @@ class ExportWorkbookUseCase @Inject constructor(
                 trip.summary.category,
                 trip.summary.driverLabel ?: "",
                 trip.metrics.estimatedCostEur,
+                trip.metrics.avgBatteryTemperatureC,
+                trip.metrics.avgCabinTemperatureC,
             )
         }
 
