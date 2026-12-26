@@ -21,7 +21,7 @@ import com.activa73.evdata.ui.charges.ChargeIcon
 import com.activa73.evdata.ui.charges.ChargeIconKind
 import com.activa73.evdata.ui.charges.ChargeItem
 import com.activa73.evdata.ui.common.SyncStatusDot
-import com.activa73.evdata.ui.common.formatShortDateTime
+import com.activa73.evdata.ui.common.formatFrenchDateTime
 import com.activa73.evdata.ui.common.socTransitionText
 
 @Composable
@@ -70,7 +70,7 @@ private fun LastChargeContent(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = formatShortDateTime(charge.startTime) +
+                text = formatFrenchDateTime(charge.startTime) +
                     if (charge.endTime == null) " · en cours" else "",
                 style = MaterialTheme.typography.titleMedium,
             )

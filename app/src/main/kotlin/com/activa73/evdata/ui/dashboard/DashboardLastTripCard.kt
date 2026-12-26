@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.ui.common.SyncStatusDot
-import com.activa73.evdata.ui.common.formatShortDateTime
+import com.activa73.evdata.ui.common.formatFrenchDateTime
 import com.activa73.evdata.ui.trips.TripHighlights
 import com.activa73.evdata.ui.trips.TripItem
 
@@ -46,7 +46,7 @@ internal fun LastTripCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = formatShortDateTime(summary.startTime) +
+                            text = formatFrenchDateTime(summary.startTime) +
                                 if (summary.endTime == null) " · en cours" else "",
                             style = MaterialTheme.typography.titleMedium,
                         )

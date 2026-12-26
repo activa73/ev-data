@@ -114,9 +114,16 @@ class DashboardTelemetryFormattingTest {
         val idle = snapshot.copy(
             chargingStatus = com.activa73.evdata.domain.model.ChargingStatus.IDLE,
         )
+        val complete = snapshot.copy(
+            chargingStatus = com.activa73.evdata.domain.model.ChargingStatus.COMPLETE,
+        )
 
-        assertEquals("Temps restant : 2 h 15 min · Puissance : 7,4 kW", chargingDetailsLine(snapshot))
+        assertEquals(
+            "Temps restant : 2 h 15 min · Fin : 12:02 · Puissance : 7,4 kW",
+            chargingDetailsLine(snapshot, ZoneId.of("UTC")),
+        )
         assertNull(chargingDetailsLine(idle))
+        assertNull(chargingDetailsLine(complete))
         assertNull(chargingDetailsLine(null))
     }
 
@@ -127,7 +134,10 @@ class DashboardTelemetryFormattingTest {
             chargingStatus = com.activa73.evdata.domain.model.ChargingStatus.CHARGING,
         )
 
-        assertEquals("Temps restant : — · Puissance : —", chargingDetailsLine(snapshot))
+        assertEquals(
+            "Temps restant : — · Fin : — · Puissance : —",
+            chargingDetailsLine(snapshot, ZoneId.of("UTC")),
+        )
     }
 
     @Test

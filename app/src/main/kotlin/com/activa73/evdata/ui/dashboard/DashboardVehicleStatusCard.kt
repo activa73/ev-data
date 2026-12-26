@@ -104,7 +104,8 @@ internal fun VehicleStatusCard(
             BatteryChargeBar(
                 progress = (pct ?: 0) / 100f,
                 charging = charging,
-                targetSocPct = telemetry?.details?.evSettings?.socTargetPct,
+                targetSocPct = telemetry?.details?.evSettings?.socTargetPct
+                    ?.takeIf { charging },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (charging) {

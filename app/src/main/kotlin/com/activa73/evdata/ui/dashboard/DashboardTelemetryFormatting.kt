@@ -5,7 +5,9 @@ import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.ui.common.formatShortDateTime
 import kotlinx.datetime.Instant
+import java.time.Instant as JavaInstant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal fun telemetrySourceLabel(source: TelemetrySource?): String = when (source) {
@@ -59,11 +61,28 @@ internal fun isCharging(snapshot: TelemetrySnapshot?): Boolean =
     snapshot?.chargingStatus == ChargingStatus.CHARGING
 
 /** Ligne compacte affichée sous la barre, uniquement pendant la charge. */
-internal fun chargingDetailsLine(snapshot: TelemetrySnapshot?): String? {
+internal fun chargingDetailsLine(
+    snapshot: TelemetrySnapshot?,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String? {
     if (!isCharging(snapshot)) return null
     val remaining = formatRemainingTime(snapshot?.details?.battery?.chargingRemainingTimeMin)
+    val endTime = formatChargeEndTime(snapshot, zoneId)
     val power = formatChargingPower(snapshot?.chargingPowerKw)
-    return "Temps restant : ${remaining ?: "—"} · Puissance : ${power ?: "—"}"
+    return "Temps restant : ${remaining ?: "—"} · Fin : ${endTime ?: "—"} · Puissance : ${power ?: "—"}"
+}
+
+/** Heure de fin estimée à partir de l'heure de la dernière donnée et du temps restant. */
+internal fun formatChargeEndTime(
+    snapshot: TelemetrySnapshot?,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String? {
+    val remainingMin = snapshot?.details?.battery?.chargingRemainingTimeMin ?: return null
+    val timestamp = snapshot.timestamp ?: return null
+    val end = JavaInstant.ofEpochMilli(timestamp.toEpochMilliseconds())
+        .plusSeconds(remainingMin.coerceAtLeast(0) * 60L)
+    val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
+    return end.atZone(zoneId).format(formatter)
 }
 
 internal fun formatRemainingTime(minutes: Int?): String? {

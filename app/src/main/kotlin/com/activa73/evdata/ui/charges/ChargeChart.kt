@@ -242,7 +242,7 @@ fun ChargeChart(
             TimeFractions.forEach { fraction ->
                 val x = plotLeft + fraction * plotWidth
                 drawLine(
-                    color = gridColor.copy(alpha = 0.25f),
+                    color = gridColor,
                     start = Offset(x, plotTop),
                     end = Offset(x, plotBottom),
                     strokeWidth = 1f,

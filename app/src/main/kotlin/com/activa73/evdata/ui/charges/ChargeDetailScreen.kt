@@ -238,11 +238,6 @@ private fun ChargeDetailContent(
                     label = "Énergie ajoutée",
                     value = charge.energyAddedKwh?.let { "%.1f kWh".format(it) } ?: "—",
                 )
-                ChargeDetailMetric(
-                    iconKind = ChargeIconKind.POWER,
-                    label = "Puissance moyenne",
-                    value = charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
-                )
                 val durationSec = charge.endTime?.let { end ->
                     ((end.toEpochMilliseconds() - charge.startTime.toEpochMilliseconds()) / 1_000L)
                         .coerceAtLeast(0L)
@@ -255,6 +250,11 @@ private fun ChargeDetailContent(
                         charge.endTime == null -> "En cours"
                         else -> "—"
                     },
+                )
+                ChargeDetailMetric(
+                    iconKind = ChargeIconKind.POWER,
+                    label = "Puissance moyenne",
+                    value = charge.avgPowerKw?.let { "%.1f kW".format(it) } ?: "—",
                 )
             }
         }
