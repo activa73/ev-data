@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
+import com.activa73.evdata.data.notifications.SmartNotificationManager
 import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.data.widget.WidgetSnapshotStore
 import com.activa73.evdata.domain.repository.ChargeRepository
@@ -36,6 +37,7 @@ class R5WorkerFactory @Inject constructor(
     private val chargeCategoryResolver: ChargeCategoryResolver,
     private val chargeSampleRepository: ChargeSampleRepository,
     private val widgetSnapshotStore: WidgetSnapshotStore,
+    private val smartNotificationManager: SmartNotificationManager,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -58,6 +60,7 @@ class R5WorkerFactory @Inject constructor(
                 chargeDetectionLock,
                 chargeCategoryResolver,
                 chargeSampleRepository,
+                smartNotificationManager,
             )
 
         TripAutoDetectionWorker::class.java.name ->

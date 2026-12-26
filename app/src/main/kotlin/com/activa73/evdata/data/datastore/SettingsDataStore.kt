@@ -3,8 +3,10 @@ package com.activa73.evdata.data.datastore
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -53,6 +55,14 @@ class SettingsDataStore(private val context: Context) {
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,
             driverName = prefs[DRIVER_NAME].orEmpty(),
+            notifyChargeComplete = prefs[NOTIFY_CHARGE_COMPLETE] ?: true,
+            notifyLowBattery = prefs[NOTIFY_LOW_BATTERY] ?: true,
+            lowBatteryThresholdPct = (prefs[LOW_BATTERY_THRESHOLD] ?: 20).coerceIn(1, 100),
+            notifyPlugReminder = prefs[NOTIFY_PLUG_REMINDER] ?: true,
+            plugReminderHour = (prefs[PLUG_REMINDER_HOUR] ?: 21).coerceIn(0, 23),
+            plugReminderMinute = (prefs[PLUG_REMINDER_MINUTE] ?: 0).coerceIn(0, 59),
+            homeLatitude = prefs[HOME_LATITUDE],
+            homeLongitude = prefs[HOME_LONGITUDE],
         )
     }
 
@@ -117,6 +127,38 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setNotificationSettings(
+        notifyChargeComplete: Boolean,
+        notifyLowBattery: Boolean,
+        lowBatteryThresholdPct: Int,
+        notifyPlugReminder: Boolean,
+        plugReminderHour: Int,
+        plugReminderMinute: Int,
+    ) {
+        context.r5SettingsDataStore.edit { prefs ->
+            prefs[NOTIFY_CHARGE_COMPLETE] = notifyChargeComplete
+            prefs[NOTIFY_LOW_BATTERY] = notifyLowBattery
+            prefs[LOW_BATTERY_THRESHOLD] = lowBatteryThresholdPct.coerceIn(1, 100)
+            prefs[NOTIFY_PLUG_REMINDER] = notifyPlugReminder
+            prefs[PLUG_REMINDER_HOUR] = plugReminderHour.coerceIn(0, 23)
+            prefs[PLUG_REMINDER_MINUTE] = plugReminderMinute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setHomeLocation(latitude: Double?, longitude: Double?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            if (latitude == null || longitude == null ||
+                latitude !in -90.0..90.0 || longitude !in -180.0..180.0
+            ) {
+                prefs.remove(HOME_LATITUDE)
+                prefs.remove(HOME_LONGITUDE)
+            } else {
+                prefs[HOME_LATITUDE] = latitude
+                prefs[HOME_LONGITUDE] = longitude
+            }
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
@@ -132,5 +174,13 @@ class SettingsDataStore(private val context: Context) {
         val THERMAL_FUEL = doublePreferencesKey("thermal_fuel_eur_per_l")
         val IDLE_TIMEOUT_MIN = longPreferencesKey("idle_timeout_min")
         val DRIVER_NAME = stringPreferencesKey("driver_name")
+        val NOTIFY_CHARGE_COMPLETE = booleanPreferencesKey("notify_charge_complete")
+        val NOTIFY_LOW_BATTERY = booleanPreferencesKey("notify_low_battery")
+        val LOW_BATTERY_THRESHOLD = intPreferencesKey("low_battery_threshold_pct")
+        val NOTIFY_PLUG_REMINDER = booleanPreferencesKey("notify_plug_reminder")
+        val PLUG_REMINDER_HOUR = intPreferencesKey("plug_reminder_hour")
+        val PLUG_REMINDER_MINUTE = intPreferencesKey("plug_reminder_minute")
+        val HOME_LATITUDE = doublePreferencesKey("home_latitude")
+        val HOME_LONGITUDE = doublePreferencesKey("home_longitude")
     }
 }

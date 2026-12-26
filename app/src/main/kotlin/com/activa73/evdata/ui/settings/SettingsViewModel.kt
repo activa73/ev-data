@@ -10,17 +10,20 @@ import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.util.Locale
 import com.activa73.evdata.domain.model.CloudAccountState
 import com.activa73.evdata.domain.model.ElectricityTariffType
 import com.activa73.evdata.domain.model.HcTimeRange
 import com.activa73.evdata.domain.model.InterfaceColor
 import com.activa73.evdata.domain.model.RenaultCredentials
+import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.TripAutoStartFailure
 import com.activa73.evdata.domain.model.UserSettings
 import com.activa73.evdata.domain.repository.CloudAccountRepository
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
+import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.service.TripAutoStartPermissionState
 import com.activa73.evdata.service.TripAutoStartRequirements
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
     private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
+    private val telemetryRepository: TelemetryRepository,
     private val detectionStore: TripDetectionStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -65,6 +69,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _cloudMessage = MutableStateFlow<String?>(null)
     val cloudMessage: StateFlow<String?> = _cloudMessage.asStateFlow()
+
+    private val _notificationMessage = MutableStateFlow<String?>(null)
+    val notificationMessage: StateFlow<String?> = _notificationMessage.asStateFlow()
 
     val cloudAccount: StateFlow<CloudAccountState> = cloudAccountRepository.state
         .stateIn(
@@ -111,6 +118,59 @@ class SettingsViewModel @Inject constructor(
 
     fun saveDriverName(name: String) {
         viewModelScope.launch { settingsRepository.setDriverName(name) }
+    }
+
+    fun saveNotificationSettings(
+        notifyChargeComplete: Boolean,
+        notifyLowBattery: Boolean,
+        lowBatteryThresholdPct: Int,
+        notifyPlugReminder: Boolean,
+        plugReminderHour: Int,
+        plugReminderMinute: Int,
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setNotificationSettings(
+                notifyChargeComplete = notifyChargeComplete,
+                notifyLowBattery = notifyLowBattery,
+                lowBatteryThresholdPct = lowBatteryThresholdPct,
+                notifyPlugReminder = notifyPlugReminder,
+                plugReminderHour = plugReminderHour,
+                plugReminderMinute = plugReminderMinute,
+            )
+            _notificationMessage.value = "Notifications enregistrées."
+        }
+    }
+
+    fun saveHomeLocationFromVehicle() {
+        viewModelScope.launch {
+            _notificationMessage.value = "Lecture de la position du véhicule…"
+            val snapshot = runCatching {
+                telemetryRepository.snapshot(
+                    triggerChargeDetection = false,
+                    mode = TelemetryFetchMode.FULL,
+                )
+            }.getOrNull()
+            val latitude = snapshot?.latitude ?: snapshot?.details?.location?.latitude
+            val longitude = snapshot?.longitude ?: snapshot?.details?.location?.longitude
+            if (latitude != null && longitude != null) {
+                settingsRepository.setHomeLocation(latitude, longitude)
+                _notificationMessage.value = "Domicile enregistré (%.5f, %.5f).".format(
+                    Locale.FRENCH,
+                    latitude,
+                    longitude,
+                )
+            } else {
+                _notificationMessage.value =
+                    "Position du véhicule indisponible. Vérifiez les identifiants Kamereon et réessayez."
+            }
+        }
+    }
+
+    fun clearHomeLocation() {
+        viewModelScope.launch {
+            settingsRepository.setHomeLocation(null, null)
+            _notificationMessage.value = "Domicile effacé."
+        }
     }
 
     fun signInCloudAccount(email: String, password: String) {

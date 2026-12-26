@@ -72,6 +72,15 @@ class ActiveTelemetryProviderTest {
         ) = Unit
         override suspend fun setThermalComparisonSettings(consumptionL100: Double, fuelEurPerL: Double) = Unit
         override suspend fun setIdleTimeoutMin(minutes: Long) = Unit
+        override suspend fun setNotificationSettings(
+            notifyChargeComplete: Boolean,
+            notifyLowBattery: Boolean,
+            lowBatteryThresholdPct: Int,
+            notifyPlugReminder: Boolean,
+            plugReminderHour: Int,
+            plugReminderMinute: Int,
+        ) = Unit
+        override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) = Unit
     }
 
     private class FakeCredentialsRepository(configured: Boolean) : RenaultCredentialsRepository {

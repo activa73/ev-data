@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.repository
 
 import android.content.Context
+import com.activa73.evdata.data.notifications.SmartNotificationManager
 import com.activa73.evdata.data.telemetry.TelemetryProvider
 import com.activa73.evdata.data.widget.WidgetSnapshotStore
 import com.activa73.evdata.data.worker.ChargeDetectionScheduler
@@ -23,6 +24,7 @@ class TelemetryRepositoryImpl @Inject constructor(
     @Named("active") private val provider: TelemetryProvider,
     private val chargeDetectionScheduler: ChargeDetectionScheduler,
     private val widgetSnapshotStore: WidgetSnapshotStore,
+    private val smartNotificationManager: SmartNotificationManager,
     @ApplicationContext private val appContext: Context,
 ) : TelemetryRepository {
 
@@ -52,5 +54,6 @@ class TelemetryRepositoryImpl @Inject constructor(
     private fun publishToWidget(snapshot: TelemetrySnapshot) {
         widgetSnapshotStore.save(snapshot)
         WidgetUpdateScheduling.requestUpdate(appContext)
+        smartNotificationManager.onTelemetrySnapshot(snapshot)
     }
 }

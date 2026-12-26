@@ -17,4 +17,12 @@ data class UserSettings(
     val idleTimeoutMin: Long = 10,
     val interfaceColor: InterfaceColor = InterfaceColor.DEFAULT,
     val driverName: String = "",
+    val notifyChargeComplete: Boolean = true,
+    val notifyLowBattery: Boolean = true,
+    val lowBatteryThresholdPct: Int = 20,
+    val notifyPlugReminder: Boolean = true,
+    val plugReminderHour: Int = 21,
+    val plugReminderMinute: Int = 0,
+    val homeLatitude: Double? = null,
+    val homeLongitude: Double? = null,
 )

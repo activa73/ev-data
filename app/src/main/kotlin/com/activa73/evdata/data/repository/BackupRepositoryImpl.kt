@@ -150,6 +150,15 @@ class BackupRepositoryImpl @Inject constructor(
                 fuelEurPerL = restored.thermalFuelEurPerL,
             )
             settingsRepository.setIdleTimeoutMin(restored.idleTimeoutMin)
+            settingsRepository.setNotificationSettings(
+                notifyChargeComplete = restored.notifyChargeComplete,
+                notifyLowBattery = restored.notifyLowBattery,
+                lowBatteryThresholdPct = restored.lowBatteryThresholdPct,
+                notifyPlugReminder = restored.notifyPlugReminder,
+                plugReminderHour = restored.plugReminderHour,
+                plugReminderMinute = restored.plugReminderMinute,
+            )
+            settingsRepository.setHomeLocation(restored.homeLatitude, restored.homeLongitude)
             settingsRestored = true
         }
 

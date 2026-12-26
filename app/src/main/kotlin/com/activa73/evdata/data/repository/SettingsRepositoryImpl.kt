@@ -62,4 +62,23 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setIdleTimeoutMin(minutes: Long) =
         dataStore.setIdleTimeoutMin(minutes)
+
+    override suspend fun setNotificationSettings(
+        notifyChargeComplete: Boolean,
+        notifyLowBattery: Boolean,
+        lowBatteryThresholdPct: Int,
+        notifyPlugReminder: Boolean,
+        plugReminderHour: Int,
+        plugReminderMinute: Int,
+    ) = dataStore.setNotificationSettings(
+        notifyChargeComplete = notifyChargeComplete,
+        notifyLowBattery = notifyLowBattery,
+        lowBatteryThresholdPct = lowBatteryThresholdPct,
+        notifyPlugReminder = notifyPlugReminder,
+        plugReminderHour = plugReminderHour,
+        plugReminderMinute = plugReminderMinute,
+    )
+
+    override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) =
+        dataStore.setHomeLocation(latitude, longitude)
 }

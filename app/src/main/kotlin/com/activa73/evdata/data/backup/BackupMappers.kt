@@ -188,6 +188,14 @@ internal fun UserSettings.toBackup(): BackupSettings = BackupSettings(
     idleTimeoutMin = idleTimeoutMin,
     interfaceColor = interfaceColor.name,
     driverName = driverName,
+    notifyChargeComplete = notifyChargeComplete,
+    notifyLowBattery = notifyLowBattery,
+    lowBatteryThresholdPct = lowBatteryThresholdPct,
+    notifyPlugReminder = notifyPlugReminder,
+    plugReminderHour = plugReminderHour,
+    plugReminderMinute = plugReminderMinute,
+    homeLatitude = homeLatitude,
+    homeLongitude = homeLongitude,
 )
 
 internal fun BackupSettings.toUserSettings(): UserSettings = UserSettings(
@@ -204,6 +212,14 @@ internal fun BackupSettings.toUserSettings(): UserSettings = UserSettings(
     idleTimeoutMin = idleTimeoutMin.coerceAtLeast(1L),
     interfaceColor = parseEnum(interfaceColor, "interfaceColor", InterfaceColor.DEFAULT),
     driverName = driverName,
+    notifyChargeComplete = notifyChargeComplete,
+    notifyLowBattery = notifyLowBattery,
+    lowBatteryThresholdPct = lowBatteryThresholdPct.coerceIn(1, 100),
+    notifyPlugReminder = notifyPlugReminder,
+    plugReminderHour = plugReminderHour.coerceIn(0, 23),
+    plugReminderMinute = plugReminderMinute.coerceIn(0, 59),
+    homeLatitude = homeLatitude,
+    homeLongitude = homeLongitude,
 )
 
 private fun requireText(value: String, field: String): String =

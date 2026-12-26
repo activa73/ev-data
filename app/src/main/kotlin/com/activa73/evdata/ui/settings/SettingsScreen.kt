@@ -73,6 +73,7 @@ fun SettingsScreen(
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
     val cloudMessage by viewModel.cloudMessage.collectAsStateWithLifecycle()
+    val notificationMessage by viewModel.notificationMessage.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -274,6 +275,14 @@ fun SettingsScreen(
             ThermalComparisonCard(
                 settings = settings,
                 onSave = viewModel::saveThermalComparison,
+            )
+
+            NotificationsSettingsCard(
+                settings = settings,
+                locationMessage = notificationMessage,
+                onSave = viewModel::saveNotificationSettings,
+                onUseVehicleLocation = viewModel::saveHomeLocationFromVehicle,
+                onClearHomeLocation = viewModel::clearHomeLocation,
             )
 
             Card(modifier = Modifier.fillMaxWidth()) {

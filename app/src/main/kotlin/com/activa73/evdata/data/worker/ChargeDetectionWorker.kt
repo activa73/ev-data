@@ -8,6 +8,7 @@ import com.activa73.evdata.domain.model.ChargeLocation
 import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.isHomeCharge
+import com.activa73.evdata.data.notifications.SmartNotificationManager
 import com.activa73.evdata.data.repository.ChargeCategoryPolicy
 import com.activa73.evdata.data.repository.ChargeCategoryResolver
 import com.activa73.evdata.domain.repository.ChargeRepository
@@ -32,6 +33,7 @@ class ChargeDetectionWorker(
     private val detectionLock: ChargeDetectionLock,
     private val categoryResolver: ChargeCategoryResolver,
     private val sampleRepository: ChargeSampleRepository,
+    private val smartNotificationManager: SmartNotificationManager,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): androidx.work.ListenableWorker.Result =
@@ -42,15 +44,23 @@ class ChargeDetectionWorker(
     private suspend fun detectionWork(): androidx.work.ListenableWorker.Result {
         return try {
             val monitorChargeId = inputData.getString(ChargeMonitorScheduling.KEY_MONITOR_CHARGE_ID)
+            val settings = settingsRepository.settings.first()
+            val needsFreshLocation = monitorChargeId == null &&
+                settings.notifyPlugReminder &&
+                settings.homeLatitude != null &&
+                settings.homeLongitude != null
             val telemetry = telemetryRepository.snapshot(
                 triggerChargeDetection = false,
-                mode = TelemetryFetchMode.BATTERY_ONLY,
+                mode = if (needsFreshLocation) {
+                    TelemetryFetchMode.LIGHTWEIGHT
+                } else {
+                    TelemetryFetchMode.BATTERY_ONLY
+                },
             )
             // Mode démo local : aucune création/finalisation automatique de recharge.
             if (telemetry.source == TelemetrySource.MOCK) {
                 return androidx.work.ListenableWorker.Result.success()
             }
-            val settings = settingsRepository.settings.first()
             val active = chargeRepository.findActive()
             val action = decideChargeDetection(telemetry.chargingStatus, active != null)
 
@@ -127,6 +137,7 @@ class ChargeDetectionWorker(
                     )
                 }
                 scheduleNextMonitor(chargeId, fromChain = monitorChargeId == chargeId)
+                smartNotificationManager.onChargingSnapshot(chargeId, telemetry, settings)
                 SyncScheduling.requestImmediate(applicationContext)
             }
 
@@ -168,6 +179,7 @@ class ChargeDetectionWorker(
                         batteryPct = telemetry.batteryPct,
                         powerKw = telemetry.chargingPowerKw,
                     )
+                    smartNotificationManager.onChargeFinished(active.id, telemetry, settings)
                     SyncScheduling.requestImmediate(applicationContext)
                 }
             }
@@ -184,6 +196,7 @@ class ChargeDetectionWorker(
                         minIntervalMillis = SAMPLE_MIN_INTERVAL_MS,
                     )
                     scheduleNextMonitor(active.id, fromChain = monitorChargeId == active.id)
+                    smartNotificationManager.onChargingSnapshot(active.id, telemetry, settings)
                 }
             }
 

@@ -216,5 +216,14 @@ class MergeTripsUseCaseTest {
             fuelEurPerL: Double,
         ) = Unit
         override suspend fun setIdleTimeoutMin(minutes: Long) = Unit
+        override suspend fun setNotificationSettings(
+            notifyChargeComplete: Boolean,
+            notifyLowBattery: Boolean,
+            lowBatteryThresholdPct: Int,
+            notifyPlugReminder: Boolean,
+            plugReminderHour: Int,
+            plugReminderMinute: Int,
+        ) = Unit
+        override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) = Unit
     }
 }

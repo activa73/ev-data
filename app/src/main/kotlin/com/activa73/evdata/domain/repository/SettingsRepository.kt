@@ -30,4 +30,13 @@ interface SettingsRepository {
         fuelEurPerL: Double,
     )
     suspend fun setIdleTimeoutMin(minutes: Long)
+    suspend fun setNotificationSettings(
+        notifyChargeComplete: Boolean,
+        notifyLowBattery: Boolean,
+        lowBatteryThresholdPct: Int,
+        notifyPlugReminder: Boolean,
+        plugReminderHour: Int,
+        plugReminderMinute: Int,
+    )
+    suspend fun setHomeLocation(latitude: Double?, longitude: Double?)
 }

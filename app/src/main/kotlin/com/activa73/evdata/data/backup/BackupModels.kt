@@ -116,6 +116,14 @@ data class BackupSettings(
     val idleTimeoutMin: Long,
     val interfaceColor: String,
     val driverName: String,
+    val notifyChargeComplete: Boolean = true,
+    val notifyLowBattery: Boolean = true,
+    val lowBatteryThresholdPct: Int = 20,
+    val notifyPlugReminder: Boolean = true,
+    val plugReminderHour: Int = 21,
+    val plugReminderMinute: Int = 0,
+    val homeLatitude: Double? = null,
+    val homeLongitude: Double? = null,
 )
 
 /** Codec JSON de sauvegarde, volontairement sans aucun secret (identifiants, jetons). */
