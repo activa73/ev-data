@@ -73,6 +73,8 @@ fun StatsScreen(
     val monthlyStats by viewModel.monthlyStats.collectAsStateWithLifecycle()
     val yearlyStats by viewModel.yearlyStats.collectAsStateWithLifecycle()
     val allTimeStats by viewModel.allTimeStats.collectAsStateWithLifecycle()
+    val realRangeEstimate by viewModel.realRangeEstimate.collectAsStateWithLifecycle()
+    val temperatureAnalysis by viewModel.temperatureAnalysis.collectAsStateWithLifecycle()
     val referenceDate by viewModel.referenceDate.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
     val selectedDriver by viewModel.driverFilter.collectAsStateWithLifecycle()
@@ -301,8 +303,97 @@ fun StatsScreen(
                 }
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Autonomie réelle estimée", style = MaterialTheme.typography.titleMedium)
+                    val estimate = realRangeEstimate
+                    if (estimate == null) {
+                        Text(
+                            text = "Pas assez de trajets avec une consommation mesurée.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.CONSUMPTION,
+                            text = "Consommation réelle : %.1f kWh/100 km".format(
+                                estimate.averageConsumptionKwh100Km,
+                            ),
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.DISTANCE,
+                            text = "Autonomie estimée à 100 %% : %.0f km".format(
+                                estimate.estimatedFullRangeKm,
+                            ),
+                        )
+                        val remaining = estimate.estimatedRemainingRangeKm
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.DISTANCE,
+                            text = if (remaining != null) {
+                                "Autonomie restante estimée : %.0f km (batterie %d %%)".format(
+                                    remaining,
+                                    estimate.currentBatteryPct ?: 0,
+                                )
+                            } else {
+                                "Autonomie restante estimée : —"
+                            },
+                        )
+                        estimate.displayedRangeKm?.let { displayed ->
+                            StatsInfoRow(
+                                kind = StatsInfoIconKind.DISTANCE,
+                                text = "Autonomie affichée véhicule : %.0f km".format(displayed),
+                            )
+                        }
+                        Text(
+                            text = "Basé sur %d trajet(s), %.0f km.".format(
+                                estimate.tripCountUsed,
+                                estimate.distanceKmUsed,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             if (selectedPeriod != Period.TOUT) {
                 comparison?.let { PeriodComparisonCard(comparison = it) }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "Consommation selon la température batterie",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (temperatureAnalysis.buckets.isEmpty()) {
+                        Text(
+                            text = "Températures enregistrées à partir des prochains trajets.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        temperatureAnalysis.buckets.forEach { bucket ->
+                            StatsInfoRow(
+                                kind = StatsInfoIconKind.CONSUMPTION,
+                                text = "${bucket.bucket.label} : %.1f kWh/100 km · %d trajet(s)"
+                                    .format(bucket.averageConsumptionKwh100Km, bucket.tripCount),
+                            )
+                        }
+                        Text(
+                            text = "Basé sur ${temperatureAnalysis.tripCountWithTemperature} " +
+                                "trajet(s) avec température.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {

@@ -31,6 +31,7 @@ import java.util.Locale
 internal fun NotificationsSettingsCard(
     settings: UserSettings?,
     locationMessage: String?,
+    homeLocationCandidates: List<HomeLocationCandidate>,
     onSave: (
         notifyChargeComplete: Boolean,
         notifyLowBattery: Boolean,
@@ -41,7 +42,10 @@ internal fun NotificationsSettingsCard(
     ) -> Unit,
     onUseVehicleLocation: () -> Unit,
     onClearHomeLocation: () -> Unit,
+    onUseHomeCandidate: (HomeLocationCandidate) -> Unit,
+    onSaveMapLocation: (Double, Double) -> Unit,
 ) {
+    var showMapPicker by remember { mutableStateOf(false) }
     var notifyChargeComplete by remember(settings?.notifyChargeComplete) {
         mutableStateOf(settings?.notifyChargeComplete ?: true)
     }
@@ -144,6 +148,26 @@ internal fun NotificationsSettingsCard(
             ) {
                 Text("Utiliser la position actuelle du véhicule")
             }
+            Button(
+                onClick = { showMapPicker = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Choisir sur la carte")
+            }
+            if (homeLocationCandidates.isNotEmpty()) {
+                Text(
+                    text = "Domiciles connus :",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                homeLocationCandidates.forEach { candidate ->
+                    TextButton(
+                        onClick = { onUseHomeCandidate(candidate) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(candidate.label)
+                    }
+                }
+            }
             if (homeLatitude != null && homeLongitude != null) {
                 TextButton(
                     onClick = onClearHomeLocation,
@@ -203,6 +227,18 @@ internal fun NotificationsSettingsCard(
                 )
             }
         }
+    }
+
+    if (showMapPicker) {
+        HomeLocationMapPickerDialog(
+            initialLatitude = homeLatitude ?: homeLocationCandidates.firstOrNull()?.latitude,
+            initialLongitude = homeLongitude ?: homeLocationCandidates.firstOrNull()?.longitude,
+            onDismiss = { showMapPicker = false },
+            onConfirm = { latitude, longitude ->
+                showMapPicker = false
+                onSaveMapLocation(latitude, longitude)
+            },
+        )
     }
 }
 

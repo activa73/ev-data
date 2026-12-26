@@ -78,6 +78,18 @@ fun planTripMerge(
         elevationLossM = first.metrics.elevationLossM + second.metrics.elevationLossM,
         energyConsumedKwh = first.metrics.energyConsumedKwh + second.metrics.energyConsumedKwh,
         regeneratedKwh = first.metrics.regeneratedKwh + second.metrics.regeneratedKwh,
+        avgBatteryTemperatureC = weightedTemperature(
+            first.metrics.avgBatteryTemperatureC,
+            first.metrics.distanceKm,
+            second.metrics.avgBatteryTemperatureC,
+            second.metrics.distanceKm,
+        ),
+        avgCabinTemperatureC = weightedTemperature(
+            first.metrics.avgCabinTemperatureC,
+            first.metrics.distanceKm,
+            second.metrics.avgCabinTemperatureC,
+            second.metrics.distanceKm,
+        ),
         consumptionKwh100Km = null,
         estimatedCostEur = null,
         ecoScore = null,
@@ -118,6 +130,20 @@ fun planTripMerge(
             preview = preview,
         ),
     )
+}
+
+private fun weightedTemperature(
+    firstValue: Double?,
+    firstWeight: Double,
+    secondValue: Double?,
+    secondWeight: Double,
+): Double? {
+    if (firstValue == null) return secondValue
+    if (secondValue == null) return firstValue
+    val w1 = firstWeight.coerceAtLeast(0.0)
+    val w2 = secondWeight.coerceAtLeast(0.0)
+    if (w1 + w2 <= 0.0) return (firstValue + secondValue) / 2.0
+    return (firstValue * w1 + secondValue * w2) / (w1 + w2)
 }
 
 private fun mergePoints(

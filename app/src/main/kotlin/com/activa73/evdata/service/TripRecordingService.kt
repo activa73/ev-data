@@ -152,6 +152,10 @@ class TripRecordingService : Service() {
     private var elevationLossM = 0.0
     private var consumedEnergyJ = 0.0
     private var recoveredEnergyJ = 0.0
+    private var batteryTempSumC = 0.0
+    private var batteryTempCount = 0
+    private var cabinTempSumC = 0.0
+    private var cabinTempCount = 0
     private var lastSampleMs = 0L
     @Volatile
     private var lastMoveMs = 0L
@@ -269,6 +273,10 @@ class TripRecordingService : Service() {
             elevationLossM = 0.0
             consumedEnergyJ = 0.0
             recoveredEnergyJ = 0.0
+            batteryTempSumC = 0.0
+            batteryTempCount = 0
+            cabinTempSumC = 0.0
+            cabinTempCount = 0
             idleTimeoutMs = settings.idleTimeoutMin * 60_000L
             lastSampleMs = 0L
             lastMoveMs = System.currentTimeMillis()
@@ -311,6 +319,18 @@ class TripRecordingService : Service() {
                     runCatching { telemetryRepository.snapshot() }.getOrNull()
                 }
                 if (summary?.id != tripId) break
+                snapshot?.details?.battery?.temperatureC
+                    ?.takeIf { it.isFinite() }
+                    ?.let { value ->
+                        batteryTempSumC += value
+                        batteryTempCount++
+                    }
+                snapshot?.details?.climate?.internalTemperatureC
+                    ?.takeIf { it.isFinite() }
+                    ?.let { value ->
+                        cabinTempSumC += value
+                        cabinTempCount++
+                    }
                 val pct = snapshot?.batteryPct
                 if (pct != null && pct != liveBatteryPct) {
                     liveBatteryPct = pct
@@ -493,6 +513,16 @@ class TripRecordingService : Service() {
             elevationLossM = elevationLossM,
             energyConsumedKwh = consumedEnergyJ / 3_600_000.0,
             regeneratedKwh = recoveredEnergyJ / 3_600_000.0,
+            avgBatteryTemperatureC = if (batteryTempCount > 0) {
+                batteryTempSumC / batteryTempCount
+            } else {
+                null
+            },
+            avgCabinTemperatureC = if (cabinTempCount > 0) {
+                cabinTempSumC / cabinTempCount
+            } else {
+                null
+            },
         )
     }
 

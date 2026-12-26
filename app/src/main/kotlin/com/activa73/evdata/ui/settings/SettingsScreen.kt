@@ -74,6 +74,7 @@ fun SettingsScreen(
     val cloudAccount by viewModel.cloudAccount.collectAsStateWithLifecycle()
     val cloudMessage by viewModel.cloudMessage.collectAsStateWithLifecycle()
     val notificationMessage by viewModel.notificationMessage.collectAsStateWithLifecycle()
+    val homeLocationCandidates by viewModel.homeLocationCandidates.collectAsStateWithLifecycle()
     val backupState by backupViewModel.uiState.collectAsStateWithLifecycle()
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -280,9 +281,12 @@ fun SettingsScreen(
             NotificationsSettingsCard(
                 settings = settings,
                 locationMessage = notificationMessage,
+                homeLocationCandidates = homeLocationCandidates,
                 onSave = viewModel::saveNotificationSettings,
                 onUseVehicleLocation = viewModel::saveHomeLocationFromVehicle,
                 onClearHomeLocation = viewModel::clearHomeLocation,
+                onUseHomeCandidate = viewModel::useHomeLocationCandidate,
+                onSaveMapLocation = viewModel::saveHomeLocationFromCoordinates,
             )
 
             Card(modifier = Modifier.fillMaxWidth()) {

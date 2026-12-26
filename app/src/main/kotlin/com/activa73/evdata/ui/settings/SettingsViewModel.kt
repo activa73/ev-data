@@ -11,6 +11,8 @@ import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.Locale
+import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.ChargeLocation
 import com.activa73.evdata.domain.model.CloudAccountState
 import com.activa73.evdata.domain.model.ElectricityTariffType
 import com.activa73.evdata.domain.model.HcTimeRange
@@ -20,10 +22,12 @@ import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.TripAutoStartFailure
 import com.activa73.evdata.domain.model.UserSettings
+import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.CloudAccountRepository
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
+import com.activa73.evdata.domain.util.Geo
 import com.activa73.evdata.service.TripAutoStartPermissionState
 import com.activa73.evdata.service.TripAutoStartRequirements
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +59,13 @@ data class DiagnosticReportFile(
     val fileName: String,
 )
 
+data class HomeLocationCandidate(
+    val id: String,
+    val label: String,
+    val latitude: Double,
+    val longitude: Double,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
@@ -62,6 +74,7 @@ class SettingsViewModel @Inject constructor(
     private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     private val telemetryRepository: TelemetryRepository,
+    private val chargeRepository: ChargeRepository,
     private val detectionStore: TripDetectionStore,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -89,6 +102,15 @@ class SettingsViewModel @Inject constructor(
         )
 
     val renaultCredentials: StateFlow<RenaultCredentials> = renaultCredentialsRepository.credentials
+
+    val homeLocationCandidates: StateFlow<List<HomeLocationCandidate>> = chargeRepository
+        .observeCharges()
+        .map { charges -> buildHomeLocationCandidates(charges) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
 
     val settings: StateFlow<UserSettings?> = settingsRepository.settings
         .stateIn(
@@ -179,6 +201,53 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setHomeLocation(null, null)
             _notificationMessage.value = "Domicile effacé."
         }
+    }
+
+    fun saveHomeLocationFromCoordinates(latitude: Double, longitude: Double) {
+        viewModelScope.launch {
+            settingsRepository.setHomeLocation(latitude, longitude)
+            _notificationMessage.value = "Domicile enregistré (%.5f, %.5f).".format(
+                Locale.FRENCH,
+                latitude,
+                longitude,
+            )
+        }
+    }
+
+    fun useHomeLocationCandidate(candidate: HomeLocationCandidate) {
+        saveHomeLocationFromCoordinates(candidate.latitude, candidate.longitude)
+    }
+
+    private fun buildHomeLocationCandidates(charges: List<Charge>): List<HomeLocationCandidate> {
+        val candidates = mutableListOf<HomeLocationCandidate>()
+        charges.forEach { charge ->
+            if (charge.duplicateOf != null) return@forEach
+            val isHome = charge.locationType == ChargeLocation.DOMICILE ||
+                charge.locationName?.trim()?.equals("DOMICILE", ignoreCase = true) == true
+            if (!isHome) return@forEach
+            val latitude = charge.latitude ?: return@forEach
+            val longitude = charge.longitude ?: return@forEach
+            val alreadyKnown = candidates.any { candidate ->
+                Geo.distanceMeters(
+                    latitude,
+                    longitude,
+                    candidate.latitude,
+                    candidate.longitude,
+                ) <= 150.0
+            }
+            if (alreadyKnown) return@forEach
+            val name = charge.locationName
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && !it.equals("DOMICILE", ignoreCase = true) }
+                ?: "Domicile"
+            candidates += HomeLocationCandidate(
+                id = charge.id,
+                label = "$name · %.5f, %.5f".format(Locale.FRENCH, latitude, longitude),
+                latitude = latitude,
+                longitude = longitude,
+            )
+        }
+        return candidates
     }
 
     fun signInCloudAccount(email: String, password: String) {

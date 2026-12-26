@@ -32,6 +32,8 @@ data class TripMetrics(
     val elevationLossM: Double = 0.0,
     val energyConsumedKwh: Double = 0.0,
     val regeneratedKwh: Double = 0.0,
+    val avgBatteryTemperatureC: Double? = null,
+    val avgCabinTemperatureC: Double? = null,
     val consumptionKwh100Km: Double? = null,
     val estimatedCostEur: Double? = null,
     val ecoScore: Int? = null,

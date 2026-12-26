@@ -47,6 +47,8 @@ data class BackupTrip(
     val endBatteryPct: Int?,
     val energyConsumedKwh: Double,
     val regeneratedKwh: Double,
+    val avgBatteryTemperatureC: Double? = null,
+    val avgCabinTemperatureC: Double? = null,
     val consumptionKwh100Km: Double?,
     val estimatedCostEur: Double?,
     val ecoScore: Int?,

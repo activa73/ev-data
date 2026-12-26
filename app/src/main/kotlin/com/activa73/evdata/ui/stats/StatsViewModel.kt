@@ -3,18 +3,24 @@ package com.activa73.evdata.ui.stats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.domain.model.Charge
+import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.UserSettings
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
+import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.BuildPeriodComparisonUseCase
 import com.activa73.evdata.domain.usecase.BuildPeriodSummaryUseCase
 import com.activa73.evdata.domain.usecase.BuildAllTimeStatsUseCase
 import com.activa73.evdata.domain.usecase.BuildMonthlyStatsUseCase
 import com.activa73.evdata.domain.usecase.BuildWeeklyStatsUseCase
+import com.activa73.evdata.domain.usecase.AnalyzeTemperatureConsumptionUseCase
 import com.activa73.evdata.domain.usecase.BuildYearlyStatsUseCase
+import com.activa73.evdata.domain.usecase.EstimateRealRangeUseCase
 import com.activa73.evdata.domain.usecase.ExportWorkbookUseCase
+import com.activa73.evdata.domain.usecase.RealRangeEstimate
+import com.activa73.evdata.domain.usecase.TemperatureConsumptionAnalysis
 import com.activa73.evdata.domain.usecase.WorkbookExport
 import com.activa73.evdata.domain.usecase.AllTimeStats
 import com.activa73.evdata.domain.usecase.MonthlyStats
@@ -45,7 +51,8 @@ import javax.inject.Inject
 class StatsViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val chargeRepository: ChargeRepository,
-    settingsRepository: SettingsRepository,
+    private val telemetryRepository: TelemetryRepository,
+    private val settingsRepository: SettingsRepository,
     private val summaryUseCase: BuildPeriodSummaryUseCase,
     private val comparisonUseCase: BuildPeriodComparisonUseCase,
     private val weeklyStatsUseCase: BuildWeeklyStatsUseCase,
@@ -53,6 +60,8 @@ class StatsViewModel @Inject constructor(
     private val yearlyStatsUseCase: BuildYearlyStatsUseCase,
     private val allTimeStatsUseCase: BuildAllTimeStatsUseCase,
     private val exportWorkbookUseCase: ExportWorkbookUseCase,
+    private val estimateRealRangeUseCase: EstimateRealRangeUseCase,
+    private val analyzeTemperatureConsumptionUseCase: AnalyzeTemperatureConsumptionUseCase,
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -77,6 +86,11 @@ class StatsViewModel @Inject constructor(
 
     private val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val telemetrySnapshot: StateFlow<TelemetrySnapshot?> = telemetryRepository
+        .observeSnapshot()
+        .map<TelemetrySnapshot, TelemetrySnapshot?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val driverOptions: StateFlow<List<DriverFilterOption>> = combine(trips, charges) { tripList, chargeList ->
         driverFilterOptions(tripList, chargeList)
@@ -218,6 +232,31 @@ class StatsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = allTimeStatsUseCase(emptyList(), emptyList()),
+        )
+
+    val realRangeEstimate: StateFlow<RealRangeEstimate?> = combine(
+        filteredData,
+        settingsRepository.settings,
+        telemetrySnapshot,
+    ) { data, settings, snapshot ->
+        estimateRealRangeUseCase(
+            trips = data.trips,
+            batteryCapacityKwh = settings.activeProfile.batteryCapacityKwh,
+            currentBatteryPct = snapshot?.batteryPct,
+            displayedRangeKm = snapshot?.rangeKm,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+
+    val temperatureAnalysis: StateFlow<TemperatureConsumptionAnalysis> = filteredData
+        .map { data -> analyzeTemperatureConsumptionUseCase(data.trips) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = TemperatureConsumptionAnalysis(emptyList(), 0),
         )
 
     fun selectPeriod(period: Period) {
