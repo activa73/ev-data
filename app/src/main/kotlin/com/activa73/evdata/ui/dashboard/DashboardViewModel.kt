@@ -16,7 +16,6 @@ import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.SyncRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
-import com.activa73.evdata.domain.repository.TripAutoDetectionController
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.DetectVehicleProfileUseCase
 import com.activa73.evdata.service.TripAutoStartRequirements
@@ -53,7 +52,6 @@ class DashboardViewModel @Inject constructor(
     private val tripAddressResolver: TripAddressResolver,
     private val chargeAddressResolver: ChargeAddressResolver,
     private val bluetoothMacScanner: BluetoothMacScanner,
-    tripAutoDetectionController: TripAutoDetectionController,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -258,7 +256,6 @@ class DashboardViewModel @Inject constructor(
         } else {
             telemetry
         }
-        runCatching { tripAutoDetectionController.evaluate(latestTelemetry) }
         DashboardUiState(
             telemetry = latestTelemetry,
             profile = settings.activeProfile,

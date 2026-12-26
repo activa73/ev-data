@@ -10,14 +10,11 @@ import androidx.core.content.ContextCompat
 import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.location.PhoneMotionSampler
 import com.activa73.evdata.data.location.isPhoneGpsMoving
-import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.TripAutoStartFailureReason
 import com.activa73.evdata.domain.repository.SettingsRepository
-import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.repository.TripAutoDetectionController
 import com.activa73.evdata.domain.repository.TripRepository
-import com.activa73.evdata.domain.usecase.EvaluateTripStateUseCase
 import com.activa73.evdata.domain.usecase.TripDetectionDecision
 import com.activa73.evdata.service.TripAutoStartRequirements
 import com.activa73.evdata.service.TripRecordingService
@@ -28,71 +25,36 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Pilote le service d'enregistrement selon l'état réel du véhicule (data télémétrie). */
+/** Pilote le service d'enregistrement à partir du mouvement GPS réel du téléphone. */
 @Singleton
 class TripAutoDetectionManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val telemetryRepository: TelemetryRepository,
     private val tripRepository: TripRepository,
     private val settingsRepository: SettingsRepository,
     private val detectionStore: TripDetectionStore,
-    private val evaluateTripStateUseCase: EvaluateTripStateUseCase,
     private val phoneMotionSampler: PhoneMotionSampler,
 ) : TripAutoDetectionController {
 
     @Volatile
     private var lastStartAttemptMs = 0L
 
-    override suspend fun evaluate(snapshot: TelemetrySnapshot): TripDetectionDecision {
-        // Mode démo local : aucune détection automatique de trajet.
-        if (snapshot.source == TelemetrySource.MOCK) return TripDetectionDecision.NONE
-        val state = detectionStore.load()
-        val idleTimeoutMs = settingsRepository.settings.first().idleTimeoutMin * 60_000L
-        val activeTrip = tripRepository.findActiveTrip()
-        val evaluation = evaluateTripStateUseCase(
-            snapshot = snapshot,
-            state = state,
-            activeTrip = activeTrip != null,
-            idleTimeoutMs = idleTimeoutMs,
-            autoRecording = detectionStore.isAutoRecordingActive(),
-        )
-        detectionStore.save(evaluation.state)
-
-        return when (evaluation.decision) {
-            TripDetectionDecision.START -> {
-                Log.d(TAG, "Démarrage automatique sur mouvement véhicule/Kamereon")
-                startRecording()
-                evaluation.decision
-            }
-
-            // L'arrêt est décidé par le service à partir du mouvement réel (GPS + télémétrie)
-            // et du timeout d'immobilité, jamais sur un seul snapshot Kamereon stationnaire.
-            TripDetectionDecision.STOP -> TripDetectionDecision.NONE
-
-            TripDetectionDecision.NONE -> evaluation.decision
-        }
-    }
-
     override suspend fun evaluateCurrent(): TripDetectionDecision {
-        val snapshot = runCatching { telemetryRepository.snapshot() }.getOrNull()
-        val telemetryDecision = snapshot?.let { evaluate(it) } ?: TripDetectionDecision.NONE
-        if (telemetryDecision == TripDetectionDecision.START) return telemetryDecision
-
         val source = runCatching { settingsRepository.settings.first().telemetrySource }.getOrNull()
+        // Mode démo local : aucune détection automatique de trajet.
         if (source == TelemetrySource.MOCK) return TripDetectionDecision.NONE
         val activeTrip = runCatching { tripRepository.findActiveTrip() }.getOrNull() != null
-        if (!activeTrip) {
-            val gpsSpeed = phoneMotionSampler.currentSpeedKmh()
-            if (isPhoneGpsMoving(gpsSpeed)) {
-                Log.d(
-                    TAG,
-                    "Mouvement GPS détecté (${"%.1f".format(gpsSpeed)} km/h), démarrage automatique",
-                )
-                startRecording()
-                return TripDetectionDecision.START
-            }
+        if (activeTrip) return TripDetectionDecision.NONE
+
+        val gpsSpeed = phoneMotionSampler.currentSpeedKmh()
+        if (isPhoneGpsMoving(gpsSpeed)) {
+            Log.d(
+                TAG,
+                "Mouvement GPS détecté (${"%.1f".format(gpsSpeed)} km/h), démarrage automatique",
+            )
+            startRecording()
+            return TripDetectionDecision.START
         }
-        return telemetryDecision
+        return TripDetectionDecision.NONE
     }
 
     private suspend fun startRecording() {

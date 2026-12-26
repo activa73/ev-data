@@ -101,21 +101,18 @@ class TripRecordingService : Service() {
                 movedMeters = movedMeters,
                 elapsedMs = elapsedMs,
             )
-            val motionState = vehicleMotionState
-            val telemetryAgeMs = motionState.lastUpdatedAtMs?.let { nowMs - it }
+            val bluetoothConnected = bluetoothMonitor.isConnected
             val decision = decideTraceRecording(
                 autoStarted = autoStarted,
                 gps = assessment,
-                telemetryMoving = motionState.lastMoving,
-                telemetryAgeMs = telemetryAgeMs,
+                vehicleBluetoothConnected = bluetoothConnected,
             )
             if (lastLoggedTraceActive != decision.recordTrace) {
                 lastLoggedTraceActive = decision.recordTrace
                 Log.d(
                     TAG,
                     "Trace GPS=${decision.recordTrace} vitesse=${"%.1f".format(assessment.speedKmh)} km/h " +
-                        "gpsMoving=${assessment.moving} telemetryMoving=${motionState.lastMoving} " +
-                        "telemetryAgeMs=$telemetryAgeMs auto=$autoStarted",
+                        "gpsMoving=${assessment.moving} bluetooth=$bluetoothConnected auto=$autoStarted",
                 )
             }
             if (!decision.recordTrace) {
@@ -164,9 +161,8 @@ class TripRecordingService : Service() {
     private var liveBatteryPct: Int? = null
     private var tripCostPricing: TripCostPricing? = null
     private var batteryObservationJob: Job? = null
+    private var idleWatchdogJob: Job? = null
     private var bluetoothDisconnectJob: Job? = null
-    @Volatile
-    private var vehicleMotionState = VehicleMotionTrackerState()
     private var lastLoggedTraceActive: Boolean? = null
     private val finalizeMutex = Mutex()
     private val tripPersistMutex = Mutex()
@@ -224,17 +220,6 @@ class TripRecordingService : Service() {
         bluetoothMonitor.vehicleMac = null
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
-        // Le démarrage auto vient d'être confirmé par un mouvement véhicule/GPS :
-        // on amorce la fenêtre de mouvement pour capter les premiers points sans attendre
-        // une nouvelle donnée Kamereon (fraîcheur limitée à TELEMETRY_MOTION_FRESH_MS).
-        vehicleMotionState = if (isAutoStart) {
-            VehicleMotionTrackerState(
-                lastMoving = true,
-                lastUpdatedAtMs = System.currentTimeMillis(),
-            )
-        } else {
-            VehicleMotionTrackerState()
-        }
         lastLoggedTraceActive = null
 
         startJob = scope.launch {
@@ -281,13 +266,30 @@ class TripRecordingService : Service() {
             tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
             Log.d(TAG, "Trajet démarré id=${newSummary.id} auto=$autoStarted")
+            startIdleWatchdog(newSummary.id)
             observeBatteryDuringTrip(newSummary.id)
 
             withContext(Dispatchers.Main) {
                 bluetoothMonitor.register()
                 registerLocationListener()
             }
+            Log.d(
+                TAG,
+                "Suivi démarré bluetoothConnecte=${bluetoothMonitor.isConnected} " +
+                    "delaiImmobiliteMs=${effectiveIdleTimeoutMs(idleTimeoutMs, bluetoothMonitor.isConnected)}",
+            )
             if (stopRequested) finalizeAndStop()
+        }
+    }
+
+    private fun startIdleWatchdog(tripId: String) {
+        idleWatchdogJob?.cancel()
+        idleWatchdogJob = scope.launch {
+            while (summary?.id == tripId) {
+                delay(IDLE_WATCHDOG_INTERVAL_MS)
+                if (summary?.id != tripId) break
+                maybeFinalizeIfIdle(System.currentTimeMillis(), "immobilité")
+            }
         }
     }
 
@@ -299,29 +301,11 @@ class TripRecordingService : Service() {
                     runCatching { telemetryRepository.snapshot() }.getOrNull()
                 }
                 if (summary?.id != tripId) break
-                val observedAtMs = System.currentTimeMillis()
-                if (snapshot != null) {
-                    val motion = trackVehicleMotion(
-                        state = vehicleMotionState,
-                        snapshot = snapshot,
-                        nowMs = observedAtMs,
-                    )
-                    vehicleMotionState = motion.state
-                    val updatedAtMs = motion.updatedAtMs
-                    if (
-                        motion.moving == true &&
-                        updatedAtMs != null &&
-                        observedAtMs - updatedAtMs in 0..TELEMETRY_MOTION_FRESH_MS
-                    ) {
-                        lastMoveMs = observedAtMs
-                    }
-                }
                 val pct = snapshot?.batteryPct
                 if (pct != null && pct != liveBatteryPct) {
                     liveBatteryPct = pct
                     updateLiveTripMetrics()
                 }
-                maybeFinalizeIfIdle(observedAtMs, "immobilité")
                 delay(ACTIVE_BATTERY_POLL_INTERVAL_MS)
             }
         }
@@ -505,7 +489,11 @@ class TripRecordingService : Service() {
     private fun maybeFinalizeIfIdle(nowMs: Long, reason: String) {
         if (!autoStarted) return
         if (summary == null) return
-        if (nowMs - lastMoveMs < idleTimeoutMs) return
+        val effectiveTimeoutMs = effectiveIdleTimeoutMs(
+            configuredIdleTimeoutMs = idleTimeoutMs,
+            vehicleBluetoothConnected = bluetoothMonitor.isConnected,
+        )
+        if (nowMs - lastMoveMs < effectiveTimeoutMs) return
         scope.launch { finalizeAndStop(reason = reason) }
     }
 
@@ -532,6 +520,7 @@ class TripRecordingService : Service() {
             }
             summary = null
             batteryObservationJob?.cancel()
+            idleWatchdogJob?.cancel()
             bluetoothDisconnectJob?.cancel()
             bluetoothDisconnectJob = null
             val pointCount = sequence
@@ -623,6 +612,7 @@ class TripRecordingService : Service() {
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val BATTERY_POLL_TIMEOUT_MS = 15_000L
         const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
+        const val IDLE_WATCHDOG_INTERVAL_MS = 30_000L
         const val EARTH_RADIUS_M = 6_371_000.0
 
         fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

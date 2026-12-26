@@ -21,13 +21,12 @@ class TripStartMonitorWorker(
             0L,
         ).takeIf { it > 0L } ?: System.currentTimeMillis()
         return try {
-            val decision = autoDetectionController.evaluateCurrent()
+            autoDetectionController.evaluateCurrent()
             val hasActiveTrip = runCatching { tripRepository.findActiveTrip() != null }
                 .getOrDefault(false)
             if (shouldContinueTripStartMonitoring(
                     startedAtMs = startedAtMs,
                     nowMs = System.currentTimeMillis(),
-                    decision = decision,
                     hasActiveTrip = hasActiveTrip,
                 )
             ) {

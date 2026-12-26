@@ -71,4 +71,79 @@ class TripMovementTest {
         assertFalse(shouldDiscardEmptyTrip(1))
         assertFalse(shouldDiscardEmptyTrip(12))
     }
+
+    @Test
+    fun `auto trace ignores walking below ten kmh without vehicle bluetooth`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
+            vehicleBluetoothConnected = false,
+        )
+
+        assertFalse(decision.recordTrace)
+        assertFalse(decision.carMoving)
+    }
+
+    @Test
+    fun `auto trace records low speed traffic with vehicle bluetooth connected`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
+            vehicleBluetoothConnected = true,
+        )
+
+        assertTrue(decision.recordTrace)
+        assertTrue(decision.carMoving)
+    }
+
+    @Test
+    fun `auto trace records driving above ten kmh without vehicle bluetooth`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 20.0, moving = true),
+            vehicleBluetoothConnected = false,
+        )
+
+        assertTrue(decision.recordTrace)
+        assertTrue(decision.carMoving)
+    }
+
+    @Test
+    fun `auto trace stops while stationary even with vehicle bluetooth connected`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 0.0, moving = false),
+            vehicleBluetoothConnected = true,
+        )
+
+        assertFalse(decision.recordTrace)
+        assertFalse(decision.carMoving)
+    }
+
+    @Test
+    fun `manual recording keeps existing gps behavior`() {
+        val decision = decideTraceRecording(
+            autoStarted = false,
+            gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
+            vehicleBluetoothConnected = false,
+        )
+
+        assertTrue(decision.recordTrace)
+    }
+
+    @Test
+    fun `effective idle timeout uses thirty minute safety cap with vehicle bluetooth`() {
+        assertTrue(
+            effectiveIdleTimeoutMs(
+                configuredIdleTimeoutMs = 10 * 60_000L,
+                vehicleBluetoothConnected = true,
+            ) == VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS,
+        )
+        assertTrue(
+            effectiveIdleTimeoutMs(
+                configuredIdleTimeoutMs = 10 * 60_000L,
+                vehicleBluetoothConnected = false,
+            ) == 10 * 60_000L,
+        )
+    }
 }
