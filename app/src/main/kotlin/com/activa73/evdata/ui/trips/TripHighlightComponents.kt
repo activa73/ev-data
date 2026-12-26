@@ -133,6 +133,18 @@ fun TripHighlights(
                     modifier = Modifier.weight(1f),
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MetricItem(
+                    icon = { MetricIcon(MetricKind.TEMPERATURE) },
+                    value = trip.metrics.avgBatteryTemperatureC
+                        ?.let { "Température batterie : %.1f °C".format(it) }
+                        ?: "Température batterie : —",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             val energy = computeTripEnergyBreakdown(trip)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -294,6 +306,7 @@ internal enum class MetricKind {
     MAX_SPEED,
     ELEVATION,
     BATTERY,
+    TEMPERATURE,
     CATEGORY,
     DRIVER,
     COST,
@@ -364,6 +377,7 @@ internal fun MetricIcon(kind: MetricKind) {
         MetricKind.MAX_SPEED -> "Vitesse maximale"
         MetricKind.ELEVATION -> "Dénivelé"
         MetricKind.BATTERY -> "Batterie"
+        MetricKind.TEMPERATURE -> "Température batterie"
         MetricKind.CATEGORY -> "Catégorie"
         MetricKind.DRIVER -> "Conducteur"
         MetricKind.COST -> "Coût"
@@ -501,6 +515,52 @@ internal fun MetricIcon(kind: MetricKind) {
                     start = Offset(13.5.dp.toPx(), 6.5.dp.toPx()),
                     end = Offset(13.5.dp.toPx(), 9.5.dp.toPx()),
                     strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            MetricKind.TEMPERATURE -> {
+                val tubeLeft = 6.3.dp.toPx()
+                val tubeTop = 1.8.dp.toPx()
+                val tubeWidth = 3.4.dp.toPx()
+                val tubeHeight = 8.2.dp.toPx()
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(tubeLeft, tubeTop),
+                    size = Size(tubeWidth, tubeHeight),
+                    cornerRadius = CornerRadius(tubeWidth / 2f),
+                    style = Stroke(width = stroke),
+                )
+                val bulbCenter = Offset(8.dp.toPx(), 12.dp.toPx())
+                drawCircle(
+                    color = color,
+                    radius = 2.7.dp.toPx(),
+                    center = bulbCenter,
+                    style = Stroke(width = stroke),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(8.dp.toPx(), 5.5.dp.toPx()),
+                    end = Offset(8.dp.toPx(), 12.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawCircle(
+                    color = color,
+                    radius = 1.2.dp.toPx(),
+                    center = bulbCenter,
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(10.8.dp.toPx(), 4.4.dp.toPx()),
+                    end = Offset(12.6.dp.toPx(), 4.4.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(10.8.dp.toPx(), 7.2.dp.toPx()),
+                    end = Offset(12.dp.toPx(), 7.2.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }
