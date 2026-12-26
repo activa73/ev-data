@@ -116,6 +116,18 @@ internal fun VehicleStatusCard(
                 )
             }
             Text(text = "Statut : ${vehicleStatusLabel(telemetry, tripActive)}")
+            dashboardPlugAndBatteryLine(telemetry)?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            dashboardClimateLine(telemetry)?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             DashboardMetricLine(
                 kind = DashboardIconKind.ODOMETER,
                 text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",

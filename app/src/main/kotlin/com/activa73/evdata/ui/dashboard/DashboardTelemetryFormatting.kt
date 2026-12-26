@@ -1,6 +1,7 @@
 package com.activa73.evdata.ui.dashboard
 
 import com.activa73.evdata.domain.model.ChargingStatus
+import com.activa73.evdata.domain.model.HvacStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.ui.common.formatShortDateTime
@@ -117,4 +118,52 @@ internal fun formatChargingPower(kw: Double?): String? {
     if (kw == null) return null
     val pattern = if (kw % 1.0 == 0.0) "%.0f" else "%.1f"
     return "${pattern.format(Locale.FRENCH, kw)} kW"
+}
+
+/** Ligne compacte : branchement et température batterie, selon les données disponibles. */
+internal fun dashboardPlugAndBatteryLine(snapshot: TelemetrySnapshot?): String? {
+    val battery = snapshot?.details?.battery ?: return null
+    val parts = listOfNotNull(
+        battery.plugStatus
+            ?.let { status -> "Branchement : ${plugStatusLabel(status)}" },
+        battery.temperatureC
+            ?.let { temperature -> "Batterie : ${formatTemperatureCelsius(temperature)}" },
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/** Ligne compacte : température d'habitacle et état de climatisation. */
+internal fun dashboardClimateLine(snapshot: TelemetrySnapshot?): String? {
+    if (snapshot == null) return null
+    val detailsClimate = snapshot.details?.climate
+    val temperature = detailsClimate?.internalTemperatureC
+    val status = detailsClimate?.status
+        ?.takeIf { it != HvacStatus.UNKNOWN }
+        ?: snapshot.hvacStatus
+    val parts = listOfNotNull(
+        temperature
+            ?.let { value -> "Habitacle : ${formatTemperatureCelsius(value)}" },
+        status
+            .takeIf { it != HvacStatus.UNKNOWN }
+            ?.let { value -> "Climatisation : ${hvacStatusLabel(value)}" },
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+internal fun plugStatusLabel(status: Int): String = when (status) {
+    0 -> "Débranché"
+    1 -> "Branché"
+    -1 -> "Erreur de prise"
+    else -> "Code $status"
+}
+
+internal fun hvacStatusLabel(status: HvacStatus): String = when (status) {
+    HvacStatus.ON -> "Allumée"
+    HvacStatus.OFF -> "Éteinte"
+    HvacStatus.UNKNOWN -> "Inconnue"
+}
+
+private fun formatTemperatureCelsius(value: Double): String {
+    val pattern = if (value % 1.0 == 0.0) "%.0f °C" else "%.1f °C"
+    return pattern.format(Locale.FRENCH, value)
 }

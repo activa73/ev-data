@@ -1,6 +1,9 @@
 package com.activa73.evdata.ui.dashboard
 
+import com.activa73.evdata.domain.model.BatteryTelemetry
 import com.activa73.evdata.domain.model.ChargingStatus
+import com.activa73.evdata.domain.model.ClimateTelemetry
+import com.activa73.evdata.domain.model.HvacStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.VehicleTelemetryDetails
@@ -152,6 +155,103 @@ class DashboardTelemetryFormattingTest {
         assertEquals("7 kW", formatChargingPower(7.0))
         assertEquals("7,4 kW", formatChargingPower(7.4))
         assertNull(formatChargingPower(null))
+    }
+
+    @Test
+    fun `plug and battery line shows available kamereon values`() {
+        val snapshot = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            details = VehicleTelemetryDetails(
+                battery = BatteryTelemetry(plugStatus = 1, temperatureC = 18.5),
+            ),
+        )
+
+        assertEquals(
+            "Branchement : Branché · Batterie : 18,5 °C",
+            dashboardPlugAndBatteryLine(snapshot),
+        )
+        assertEquals(
+            "Branchement : Débranché · Batterie : 18 °C",
+            dashboardPlugAndBatteryLine(
+                snapshot.copy(
+                    details = VehicleTelemetryDetails(
+                        battery = BatteryTelemetry(plugStatus = 0, temperatureC = 18.0),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "Branchement : Code 7",
+            dashboardPlugAndBatteryLine(
+                snapshot.copy(
+                    details = VehicleTelemetryDetails(
+                        battery = BatteryTelemetry(plugStatus = 7),
+                    ),
+                ),
+            ),
+        )
+        assertNull(dashboardPlugAndBatteryLine(null))
+        assertNull(
+            dashboardPlugAndBatteryLine(
+                snapshot.copy(details = VehicleTelemetryDetails(battery = BatteryTelemetry())),
+            ),
+        )
+    }
+
+    @Test
+    fun `climate line shows internal temperature and hvac status`() {
+        val snapshot = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            hvacStatus = HvacStatus.OFF,
+            details = VehicleTelemetryDetails(
+                climate = ClimateTelemetry(
+                    status = HvacStatus.UNKNOWN,
+                    internalTemperatureC = 14.0,
+                ),
+            ),
+        )
+
+        assertEquals(
+            "Habitacle : 14 °C · Climatisation : Éteinte",
+            dashboardClimateLine(snapshot),
+        )
+        assertEquals(
+            "Climatisation : Allumée",
+            dashboardClimateLine(
+                snapshot.copy(
+                    hvacStatus = HvacStatus.ON,
+                    details = VehicleTelemetryDetails(
+                        climate = ClimateTelemetry(
+                            status = HvacStatus.UNKNOWN,
+                            internalTemperatureC = null,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "Habitacle : 12,5 °C",
+            dashboardClimateLine(
+                snapshot.copy(
+                    hvacStatus = HvacStatus.UNKNOWN,
+                    details = VehicleTelemetryDetails(
+                        climate = ClimateTelemetry(
+                            status = HvacStatus.UNKNOWN,
+                            internalTemperatureC = 12.5,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        assertNull(dashboardClimateLine(null))
+        assertNull(
+            dashboardClimateLine(
+                snapshot.copy(
+                    hvacStatus = HvacStatus.UNKNOWN,
+                    details = VehicleTelemetryDetails(),
+                ),
+            ),
+        )
     }
 
     @Test
