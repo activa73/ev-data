@@ -18,6 +18,7 @@ import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.CalibrateTripEnergyUseCase
 import com.activa73.evdata.domain.usecase.ComputeChargeCostUseCase
 import com.activa73.evdata.domain.usecase.ComputeTripCostUseCase
+import com.activa73.evdata.ui.widget.WidgetRefreshWorker
 import com.activa73.evdata.ui.widget.WidgetUpdateWorker
 import javax.inject.Inject
 
@@ -92,6 +93,13 @@ class R5WorkerFactory @Inject constructor(
                 workerParameters,
                 widgetSnapshotStore,
                 tripRepository,
+            )
+
+        WidgetRefreshWorker::class.java.name ->
+            WidgetRefreshWorker(
+                appContext,
+                workerParameters,
+                telemetryRepository,
             )
 
         else -> null

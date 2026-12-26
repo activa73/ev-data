@@ -14,6 +14,14 @@ import com.activa73.evdata.data.widget.WidgetTelemetry
 
 class EvDataWidgetProvider : AppWidgetProvider() {
 
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REFRESH) {
+            WidgetRefreshScheduling.requestRefresh(context)
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -38,6 +46,8 @@ class EvDataWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val ACTION_REFRESH = "com.activa73.evdata.action.REFRESH_WIDGET"
+
         fun updateAllWidgets(
             context: Context,
             data: WidgetTelemetry,
@@ -73,6 +83,19 @@ class EvDataWidgetProvider : AppWidgetProvider() {
                 if (battery == null) View.INVISIBLE else View.VISIBLE,
             )
             setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+            setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(context))
+        }
+
+        private fun refreshIntent(context: Context): PendingIntent {
+            val intent = Intent(context, EvDataWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                3,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun openAppIntent(context: Context): PendingIntent {
