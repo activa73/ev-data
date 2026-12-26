@@ -23,13 +23,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.model.TripPoint
+import kotlinx.coroutines.delay
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
@@ -38,14 +38,31 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.Point
 import kotlin.math.cos
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val SOURCE_ID = "r5-route-source"
-private const val LAYER_ID = "r5-route-layer"
+private const val LEGACY_SOURCE_ID = "r5-route-source"
+private const val LEGACY_LAYER_ID = "r5-route-layer"
+private val ROUTE_COLORS = listOf(
+    MapStylePalette.SPEED_LOW,
+    MapStylePalette.SPEED_MID,
+    MapStylePalette.SPEED_HIGH,
+    MapStylePalette.SPEED_MAX,
+    MapStylePalette.ELEV_LOW,
+    MapStylePalette.ELEV_MID,
+    MapStylePalette.ELEV_HIGH,
+    MapStylePalette.ELEV_TOP,
+    MapStylePalette.CONSO_POSITIVE,
+    MapStylePalette.CONSO_REGEN,
+    MapStylePalette.CONSO_NEUTRAL,
+).distinct()
 private const val SELECTED_SOURCE_ID = "r5-selected-point-source"
 private const val SELECTED_LAYER_ID = "r5-selected-point-layer"
+
+private fun routeSourceId(index: Int) = "r5-route-source-$index"
+private fun routeLayerId(index: Int) = "r5-route-layer-$index"
 
 @Composable
 fun RouteMap(
@@ -53,6 +70,7 @@ fun RouteMap(
     mode: MapMode,
     selectedIndex: Int?,
     onPointSelected: (Int) -> Unit,
+    onTouchActiveChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -60,8 +78,9 @@ fun RouteMap(
     val mapView = remember { MapView(context) }
     var mapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
     var loadedStyle by remember { mutableStateOf<Style?>(null) }
-    var fitted by remember { mutableStateOf(false) }
+    var fitted by remember(mapInstance) { mutableStateOf(false) }
     val currentOnSelected by rememberUpdatedState(onPointSelected)
+    val currentOnTouchActive by rememberUpdatedState(onTouchActiveChanged)
     val currentPoints by rememberUpdatedState(points)
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
 
@@ -103,15 +122,32 @@ fun RouteMap(
         updateSelectedPoint(style, points, selectedIndex)
     }
 
-    LaunchedEffect(points, mode, mapInstance) {
+    LaunchedEffect(points, mapInstance) {
         val map = mapInstance ?: return@LaunchedEffect
-        if (!fitted && points.size >= 2) {
-            val builder = LatLngBounds.Builder()
-            points.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
-            runCatching {
-                map.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 100), 600)
+        if (fitted || points.isEmpty()) return@LaunchedEffect
+        repeat(30) {
+            if (map.width > 0 && map.height > 0) {
+                val moved = runCatching {
+                    if (points.size == 1) {
+                        val point = points.first()
+                        map.moveCamera(
+                            CameraUpdateFactory.newLatLngZoom(
+                                LatLng(point.latitude, point.longitude),
+                                16.0,
+                            ),
+                        )
+                    } else {
+                        val builder = LatLngBounds.Builder()
+                        points.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
+                        map.moveCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 80))
+                    }
+                }.isSuccess
+                if (moved) {
+                    fitted = true
+                    return@LaunchedEffect
+                }
             }
-            fitted = true
+            delay(100)
         }
     }
 
@@ -132,6 +168,15 @@ fun RouteMap(
             modifier = Modifier.matchParentSize(),
             factory = {
                 mapView.apply {
+                    setOnTouchListener { _, event ->
+                        when (event.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> currentOnTouchActive(true)
+                            android.view.MotionEvent.ACTION_UP,
+                            android.view.MotionEvent.ACTION_CANCEL,
+                            -> currentOnTouchActive(false)
+                        }
+                        false
+                    }
                     getMapAsync { map ->
                         mapInstance = map
                         map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
@@ -165,8 +210,12 @@ fun RouteMap(
 }
 
 private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
-    style.getLayer(LAYER_ID)?.let { style.removeLayer(it) }
-    style.getSource(SOURCE_ID)?.let { style.removeSource(it) }
+    style.getLayer(LEGACY_LAYER_ID)?.let { style.removeLayer(it) }
+    style.getSource(LEGACY_SOURCE_ID)?.let { style.removeSource(it) }
+    ROUTE_COLORS.indices.forEach { index ->
+        style.getLayer(routeLayerId(index))?.let { style.removeLayer(it) }
+        style.getSource(routeSourceId(index))?.let { style.removeSource(it) }
+    }
     if (points.size < 2) {
         ensureSelectedPointLayer(style)
         return
@@ -176,27 +225,109 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
     val minAlt = altitudes.minOrNull() ?: 0.0
     val maxAlt = altitudes.maxOrNull() ?: 0.0
 
-    val features = points.zipWithNext().map { (start, end) ->
+    val runsByColor = linkedMapOf<String, MutableList<LineString>>()
+    var currentColor: String? = null
+    var currentPoints = mutableListOf<Point>()
+    fun flushRun() {
+        val color = currentColor ?: return
+        if (currentPoints.size >= 2) {
+            runsByColor.getOrPut(color) { mutableListOf() }
+                .add(LineString.fromLngLats(currentPoints.toList()))
+        }
+        currentPoints = mutableListOf()
+    }
+    points.zipWithNext().forEach { (start, end) ->
         val color = MapStylePalette.segmentColor(start, end, mode, minAlt, maxAlt)
-        Feature.fromGeometry(
-            LineString.fromLngLats(
-                listOf(
-                    Point.fromLngLat(start.longitude, start.latitude),
-                    Point.fromLngLat(end.longitude, end.latitude),
-                ),
-            ),
-        ).apply { addStringProperty("color", color) }
+        if (color != currentColor) {
+            flushRun()
+            currentColor = color
+            currentPoints.add(Point.fromLngLat(start.longitude, start.latitude))
+        }
+        currentPoints.add(Point.fromLngLat(end.longitude, end.latitude))
+    }
+    flushRun()
+
+    val featuresByColor = runsByColor.mapValues { (_, runs) ->
+        Feature.fromGeometry(MultiLineString.fromLineStrings(runs))
     }
 
-    style.addSource(GeoJsonSource(SOURCE_ID, FeatureCollection.fromFeatures(features)))
-    val layer = LineLayer(LAYER_ID, SOURCE_ID).withProperties(
-        PropertyFactory.lineColor(Expression.get("color")),
-        PropertyFactory.lineWidth(5f),
-        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-        PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-    )
-    style.addLayer(layer)
+    featuresByColor.forEach { (color, feature) ->
+        val index = ROUTE_COLORS.indexOf(color)
+        if (index < 0) return@forEach
+        style.addSource(
+            GeoJsonSource(
+                routeSourceId(index),
+                FeatureCollection.fromFeatures(listOf(feature)),
+            ),
+        )
+        val layer = LineLayer(routeLayerId(index), routeSourceId(index)).withProperties(
+            PropertyFactory.lineColor(color),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        )
+        addLayerOnTop(style, layer)
+    }
+    addEndpointMarkers(style, points.first(), points.last())
     ensureSelectedPointLayer(style)
+}
+
+private fun addLayerOnTop(style: Style, layer: org.maplibre.android.style.layers.Layer) {
+    val topLayerId = style.layers.lastOrNull()?.id
+    if (topLayerId != null) {
+        style.addLayerAbove(layer, topLayerId)
+    } else {
+        style.addLayer(layer)
+    }
+}
+
+private fun addEndpointMarkers(style: Style, start: TripPoint, end: TripPoint) {
+    addEndpointMarker(
+        style = style,
+        sourceId = "r5-start-marker-source",
+        layerId = "r5-start-marker-layer",
+        point = start,
+        color = "#2E9E4F",
+    )
+    addEndpointMarker(
+        style = style,
+        sourceId = "r5-end-marker-source",
+        layerId = "r5-end-marker-layer",
+        point = end,
+        color = "#C62828",
+    )
+}
+
+private fun addEndpointMarker(
+    style: Style,
+    sourceId: String,
+    layerId: String,
+    point: TripPoint,
+    color: String,
+) {
+    style.getLayer(layerId)?.let { style.removeLayer(it) }
+    style.getSource(sourceId)?.let { style.removeSource(it) }
+    style.addSource(
+        GeoJsonSource(
+            sourceId,
+            FeatureCollection.fromFeatures(
+                listOf(
+                    Feature.fromGeometry(
+                        Point.fromLngLat(point.longitude, point.latitude),
+                    ),
+                ),
+            ),
+        ),
+    )
+    addLayerOnTop(
+        style,
+        CircleLayer(layerId, sourceId).withProperties(
+            PropertyFactory.circleColor(color),
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(2f),
+        ),
+    )
 }
 
 private fun ensureSelectedPointLayer(style: Style) {
@@ -215,7 +346,7 @@ private fun ensureSelectedPointLayer(style: Style) {
         PropertyFactory.circleStrokeColor("#FFFFFF"),
         PropertyFactory.circleStrokeWidth(2f),
     )
-    style.addLayer(layer)
+    addLayerOnTop(style, layer)
 }
 
 private fun updateSelectedPoint(

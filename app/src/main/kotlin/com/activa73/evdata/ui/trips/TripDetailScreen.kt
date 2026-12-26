@@ -50,6 +50,8 @@ fun TripDetailScreen(
     var showCategoryDialog by remember { mutableStateOf(false) }
     var showDriverDialog by remember { mutableStateOf(false) }
     var showMergeSuccess by remember { mutableStateOf(showMergeConfirmation) }
+    var mapTouchActive by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
 
     Scaffold(
         topBar = {
@@ -76,7 +78,7 @@ fun TripDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState, enabled = !mapTouchActive),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -118,6 +120,7 @@ fun TripDetailScreen(
                 mode = mode,
                 selectedIndex = selectedIndex,
                 onPointSelected = { selectedIndex = it },
+                onTouchActiveChanged = { mapTouchActive = it },
                 modifier = Modifier.fillMaxWidth().height(300.dp),
             )
 
