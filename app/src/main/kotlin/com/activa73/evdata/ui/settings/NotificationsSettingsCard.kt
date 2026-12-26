@@ -14,6 +14,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.model.UserSettings
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 @Composable
@@ -59,6 +61,7 @@ internal fun NotificationsSettingsCard(
         mutableStateOf("%02d".format(settings?.plugReminderMinute ?: 0))
     }
     var validationMessage by remember { mutableStateOf<String?>(null) }
+    var hasLoaded by remember { mutableStateOf(false) }
 
     val homeLatitude = settings?.homeLatitude
     val homeLongitude = settings?.homeLongitude
@@ -70,8 +73,9 @@ internal fun NotificationsSettingsCard(
         ) {
             Text("Notifications intelligentes", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Alertes locales. Les contrôles de fond ont lieu environ toutes les 15 min; " +
-                    "une fin de charge peut donc être signalée avec un léger retard.",
+                text = "Alertes locales, enregistrées automatiquement. Les contrôles de fond ont " +
+                    "lieu environ toutes les 15 min; une fin de charge peut donc être signalée " +
+                    "avec un léger retard.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -152,29 +156,38 @@ internal fun NotificationsSettingsCard(
             val threshold = thresholdText.trim().toIntOrNull()
             val hour = reminderHourText.trim().toIntOrNull()
             val minute = reminderMinuteText.trim().toIntOrNull()
-            Button(
-                onClick = {
-                    val valid = threshold != null && threshold in 1..100 &&
-                        hour != null && hour in 0..23 &&
-                        minute != null && minute in 0..59
-                    if (!valid) {
-                        validationMessage = "Seuil (1-100 %) ou heure (HH:mm) invalide."
-                    } else {
-                        validationMessage = null
-                        onSave(
-                            notifyChargeComplete,
-                            notifyLowBattery,
-                            threshold!!,
-                            notifyPlugReminder,
-                            hour!!,
-                            minute!!,
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
+            val valid = threshold != null && threshold in 1..100 &&
+                hour != null && hour in 0..23 &&
+                minute != null && minute in 0..59
+
+            LaunchedEffect(
+                notifyChargeComplete,
+                notifyLowBattery,
+                thresholdText,
+                notifyPlugReminder,
+                reminderHourText,
+                reminderMinuteText,
             ) {
-                Text("Enregistrer les notifications")
+                if (!hasLoaded) {
+                    hasLoaded = true
+                    return@LaunchedEffect
+                }
+                delay(400)
+                if (valid) {
+                    validationMessage = null
+                    onSave(
+                        notifyChargeComplete,
+                        notifyLowBattery,
+                        threshold!!,
+                        notifyPlugReminder,
+                        hour!!,
+                        minute!!,
+                    )
+                } else {
+                    validationMessage = "Seuil (1-100 %) ou heure (HH:mm) invalide."
+                }
             }
+
             validationMessage?.let { message ->
                 Text(
                     text = message,
