@@ -61,11 +61,6 @@ class EvDataWidgetProvider : AppWidgetProvider() {
             setTextViewText(R.id.widget_battery, widgetBatteryText(data))
             setTextViewText(R.id.widget_range, widgetRangeText(data))
             setTextViewText(R.id.widget_status, widgetStatusText(data, tripActive))
-            val freshness = widgetFreshnessText(data)
-            setTextViewText(
-                R.id.widget_freshness,
-                freshness ?: "Aucune donnée",
-            )
             val battery = data.batteryPct
             setProgressBar(
                 R.id.widget_battery_progress,
