@@ -49,6 +49,11 @@ data class AutoStartUiState(
     val lastFailure: TripAutoStartFailure? = null,
 )
 
+data class DiagnosticReportFile(
+    val path: String,
+    val fileName: String,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
@@ -72,6 +77,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _notificationMessage = MutableStateFlow<String?>(null)
     val notificationMessage: StateFlow<String?> = _notificationMessage.asStateFlow()
+
+    private val _diagnosticReport = MutableStateFlow<DiagnosticReportFile?>(null)
+    val diagnosticReport: StateFlow<DiagnosticReportFile?> = _diagnosticReport.asStateFlow()
 
     val cloudAccount: StateFlow<CloudAccountState> = cloudAccountRepository.state
         .stateIn(
@@ -315,13 +323,18 @@ class SettingsViewModel @Inject constructor(
                             appendLine()
                         }
                     }
-                    withContext(Dispatchers.IO) {
-                        File(appContext.filesDir, "kamereon_diag.txt").writeText(report)
+                    val reportFile = withContext(Dispatchers.IO) {
+                        val directory = File(appContext.filesDir, "exports").apply { mkdirs() }
+                        File(directory, "kamereon_diag.txt").apply { writeText(report) }
                     }
+                    _diagnosticReport.value = DiagnosticReportFile(
+                        path = reportFile.absolutePath,
+                        fileName = reportFile.name,
+                    )
                     val okCount = entries.count { it.status in 200..299 }
                     _renaultMessage.value =
                         "Diagnostic terminé : $okCount/${entries.size} endpoints OK " +
-                            "(rapport kamereon_diag.txt)."
+                            "(rapport ${reportFile.name})."
                 },
                 onFailure = {
                     _renaultMessage.value = "Échec diagnostic : ${it.message ?: "erreur inconnue"}"
@@ -335,6 +348,10 @@ class SettingsViewModel @Inject constructor(
             renaultCredentialsRepository.clearCredentials()
             _renaultMessage.value = "Identifiants Renault effacés."
         }
+    }
+
+    fun dismissDiagnosticReport() {
+        _diagnosticReport.value = null
     }
 
     fun saveBluetoothMac(mac: String) {
