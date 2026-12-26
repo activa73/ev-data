@@ -14,8 +14,8 @@ import com.activa73.evdata.domain.usecase.BuildAllTimeStatsUseCase
 import com.activa73.evdata.domain.usecase.BuildMonthlyStatsUseCase
 import com.activa73.evdata.domain.usecase.BuildWeeklyStatsUseCase
 import com.activa73.evdata.domain.usecase.BuildYearlyStatsUseCase
-import com.activa73.evdata.domain.usecase.CsvFiles
-import com.activa73.evdata.domain.usecase.ExportCsvUseCase
+import com.activa73.evdata.domain.usecase.ExportWorkbookUseCase
+import com.activa73.evdata.domain.usecase.WorkbookExport
 import com.activa73.evdata.domain.usecase.AllTimeStats
 import com.activa73.evdata.domain.usecase.MonthlyStats
 import com.activa73.evdata.domain.usecase.Period
@@ -52,7 +52,7 @@ class StatsViewModel @Inject constructor(
     private val monthlyStatsUseCase: BuildMonthlyStatsUseCase,
     private val yearlyStatsUseCase: BuildYearlyStatsUseCase,
     private val allTimeStatsUseCase: BuildAllTimeStatsUseCase,
-    private val exportCsvUseCase: ExportCsvUseCase,
+    private val exportWorkbookUseCase: ExportWorkbookUseCase,
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -69,7 +69,7 @@ class StatsViewModel @Inject constructor(
     private val _locationFilter = MutableStateFlow<ChargeLocationFilter>(ChargeLocationFilter.Tous)
     val locationFilter: StateFlow<ChargeLocationFilter> = _locationFilter.asStateFlow()
 
-    private val _exportEvent = MutableSharedFlow<CsvFiles>()
+    private val _exportEvent = MutableSharedFlow<WorkbookExport>()
     val exportEvent = _exportEvent.asSharedFlow()
 
     private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
@@ -242,7 +242,7 @@ class StatsViewModel @Inject constructor(
         _referenceDate.update { date -> shiftReferenceDate(period, date, direction) }
     }
 
-    fun exportCsv() {
+    fun exportWorkbook() {
         viewModelScope.launch {
             val filtered = filterStatsData(
                 trips.value,
@@ -250,7 +250,7 @@ class StatsViewModel @Inject constructor(
                 _driverFilter.value,
                 _locationFilter.value,
             )
-            _exportEvent.emit(exportCsvUseCase(filtered.trips, filtered.charges))
+            _exportEvent.emit(exportWorkbookUseCase(filtered.trips, filtered.charges))
         }
     }
 

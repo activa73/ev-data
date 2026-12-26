@@ -15,4 +15,11 @@ class AndroidCsvFileWriter @Inject constructor(
         file.writeText(content, Charsets.UTF_8)
         return file.absolutePath
     }
+
+    override fun writeBytes(name: String, bytes: ByteArray): String {
+        val directory = File(context.filesDir, "exports").apply { mkdirs() }
+        val file = File(directory, name)
+        file.writeBytes(bytes)
+        return file.absolutePath
+    }
 }

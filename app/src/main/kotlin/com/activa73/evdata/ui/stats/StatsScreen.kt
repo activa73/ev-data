@@ -71,17 +71,22 @@ fun StatsScreen(
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
-        viewModel.exportEvent.collect { files ->
+        viewModel.exportEvent.collect { export ->
             val uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
-                File(files.tripsPath),
+                File(export.path),
             )
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "text/csv")
+                setDataAndType(
+                    uri,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            runCatching { context.startActivity(Intent.createChooser(intent, "Exporter les trajets")) }
+            runCatching {
+                context.startActivity(Intent.createChooser(intent, "Exporter le classeur Excel"))
+            }
         }
     }
 
@@ -263,8 +268,8 @@ fun StatsScreen(
                 }
             }
 
-            Button(onClick = { viewModel.exportCsv() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Exporter les CSV (trajets + recharges)")
+            Button(onClick = { viewModel.exportWorkbook() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Exporter en Excel (trajets + recharges)")
             }
         }
     }
