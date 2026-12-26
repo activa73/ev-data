@@ -31,6 +31,7 @@ class ExportWorkbookUseCaseTest {
                 startTime = start,
                 endTime = Instant.parse("2026-12-26T10:30:00Z"),
                 category = "PRO",
+                driverLabel = "Julie",
             ),
             metrics = TripMetrics(
                 distanceKm = 12.5,
@@ -38,6 +39,7 @@ class ExportWorkbookUseCaseTest {
                 energyConsumedKwh = 2.5,
                 regeneratedKwh = 0.4,
                 consumptionKwh100Km = 20.0,
+                estimatedCostEur = 1.23,
             ),
         )
         val charge = Charge(
@@ -71,8 +73,12 @@ class ExportWorkbookUseCaseTest {
 
         val tripsSheet = entries.getValue("xl/worksheets/sheet1.xml")
         assertTrue(tripsSheet.contains("distance_km"))
+        assertTrue(tripsSheet.contains("conducteur"))
+        assertTrue(tripsSheet.contains("cout_eur"))
         assertTrue(tripsSheet.contains("R5 52 kWh"))
         assertTrue(tripsSheet.contains("PRO"))
+        assertTrue(tripsSheet.contains("Julie"))
+        assertTrue(tripsSheet.contains("<v>1.23</v>"))
         assertTrue(tripsSheet.contains("<v>12.5</v>"))
 
         val chargesSheet = entries.getValue("xl/worksheets/sheet2.xml")

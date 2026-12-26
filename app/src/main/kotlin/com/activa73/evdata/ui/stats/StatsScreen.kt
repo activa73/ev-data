@@ -1,6 +1,8 @@
 package com.activa73.evdata.ui.stats
 
+import android.content.ClipData
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,10 +50,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.domain.usecase.ComparisonMetric
 import com.activa73.evdata.domain.usecase.Period
 import com.activa73.evdata.domain.usecase.PeriodComparison
+import com.activa73.evdata.domain.usecase.WorkbookExport
 import com.activa73.evdata.ui.charges.ChargeLocationFilter
 import com.activa73.evdata.ui.common.formatDurationHhMm
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
+
+private const val XLSX_MIME_TYPE =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -69,24 +80,71 @@ fun StatsScreen(
     val selectedLocation by viewModel.locationFilter.collectAsStateWithLifecycle()
     val locationOptions by viewModel.locationOptions.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingExport by remember { mutableStateOf<WorkbookExport?>(null) }
+    var pendingSavePath by remember { mutableStateOf<String?>(null) }
+
+    val saveExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument(XLSX_MIME_TYPE),
+    ) { uri ->
+        val sourcePath = pendingSavePath
+        pendingSavePath = null
+        if (uri != null && sourcePath != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            File(sourcePath).inputStream().use { input -> input.copyTo(output) }
+                        } ?: error("Flux de sortie indisponible")
+                    }.isSuccess
+                }
+                Toast.makeText(
+                    context,
+                    if (saved) "Classeur enregistré" else "Échec de l'enregistrement",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    fun exportUri(export: WorkbookExport) = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        File(export.path),
+    )
+
+    fun openExport(export: WorkbookExport) {
+        val uri = exportUri(export)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, XLSX_MIME_TYPE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Ouvrir le classeur Excel"))
+        }.onFailure {
+            Toast.makeText(context, "Aucune application tableur disponible", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun shareExport(export: WorkbookExport) {
+        val uri = exportUri(export)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = XLSX_MIME_TYPE
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, export.fileName)
+            clipData = ClipData.newUri(context.contentResolver, export.fileName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Partager le classeur Excel"))
+        }.onFailure {
+            Toast.makeText(context, "Partage impossible", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.exportEvent.collect { export ->
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                File(export.path),
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(
-                    uri,
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                )
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            runCatching {
-                context.startActivity(Intent.createChooser(intent, "Exporter le classeur Excel"))
-            }
+            pendingExport = export
         }
     }
 
@@ -272,6 +330,56 @@ fun StatsScreen(
                 Text("Exporter en Excel (trajets + recharges)")
             }
         }
+    }
+
+    pendingExport?.let { export ->
+        AlertDialog(
+            onDismissRequest = { pendingExport = null },
+            title = { Text("Export Excel prêt") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = export.fileName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text("Classeur à 2 onglets : Trajets et Recharges.")
+                    Button(
+                        onClick = {
+                            pendingExport = null
+                            pendingSavePath = export.path
+                            saveExportLauncher.launch(export.fileName)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Enregistrer sous")
+                    }
+                    Button(
+                        onClick = {
+                            pendingExport = null
+                            shareExport(export)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Partager")
+                    }
+                    TextButton(
+                        onClick = {
+                            pendingExport = null
+                            openExport(export)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Ouvrir avec une application")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingExport = null }) {
+                    Text("Fermer")
+                }
+            },
+        )
     }
 }
 
