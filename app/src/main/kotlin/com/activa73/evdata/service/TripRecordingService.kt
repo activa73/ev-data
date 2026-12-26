@@ -34,6 +34,7 @@ import com.activa73.evdata.domain.usecase.ComputeEnergyUseCase
 import com.activa73.evdata.domain.usecase.ComputeTripCostUseCase
 import com.activa73.evdata.domain.usecase.MotionSample
 import com.activa73.evdata.domain.usecase.TripCostPricing
+import com.activa73.evdata.ui.widget.WidgetUpdateScheduling
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -273,6 +274,7 @@ class TripRecordingService : Service() {
             lastMoveMs = System.currentTimeMillis()
             tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
+            WidgetUpdateScheduling.requestUpdate(applicationContext)
             Log.d(TAG, "Trajet démarré id=${newSummary.id} auto=$autoStarted")
             startIdleWatchdog(newSummary.id)
             observeBatteryDuringTrip(newSummary.id)
@@ -545,6 +547,7 @@ class TripRecordingService : Service() {
                     tripRepository.discardEmptyActiveTrip(finishedSummary.id)
                 }
                 detectionStore.setAutoRecordingActive(false)
+                WidgetUpdateScheduling.requestUpdate(applicationContext)
                 runCatching { SyncScheduling.requestImmediate(applicationContext) }
                 stopServiceForegroundAndSelf()
                 return@withLock
@@ -579,6 +582,7 @@ class TripRecordingService : Service() {
             }
             detectionStore.setAutoRecordingActive(false)
             TripPostStopRefreshWorker.schedule(applicationContext, finishedSummary.id)
+            WidgetUpdateScheduling.requestUpdate(applicationContext)
             runCatching { SyncScheduling.requestImmediate(applicationContext) }
             Log.d(
                 TAG,

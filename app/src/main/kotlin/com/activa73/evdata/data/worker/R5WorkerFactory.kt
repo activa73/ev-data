@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.activa73.evdata.data.repository.ChargeCategoryResolver
+import com.activa73.evdata.data.widget.WidgetSnapshotStore
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.ChargeSampleRepository
 import com.activa73.evdata.domain.repository.ChargingPlaceRepository
@@ -16,6 +17,7 @@ import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.CalibrateTripEnergyUseCase
 import com.activa73.evdata.domain.usecase.ComputeChargeCostUseCase
 import com.activa73.evdata.domain.usecase.ComputeTripCostUseCase
+import com.activa73.evdata.ui.widget.WidgetUpdateWorker
 import javax.inject.Inject
 
 /** Factory explicite : évite l'annotation assistée tout en gardant l'injection Hilt. */
@@ -33,6 +35,7 @@ class R5WorkerFactory @Inject constructor(
     private val chargeDetectionLock: ChargeDetectionLock,
     private val chargeCategoryResolver: ChargeCategoryResolver,
     private val chargeSampleRepository: ChargeSampleRepository,
+    private val widgetSnapshotStore: WidgetSnapshotStore,
 ) : WorkerFactory() {
 
     override fun createWorker(
@@ -78,6 +81,14 @@ class R5WorkerFactory @Inject constructor(
                 settingsRepository,
                 calibrationUseCase,
                 computeTripCostUseCase,
+            )
+
+        WidgetUpdateWorker::class.java.name ->
+            WidgetUpdateWorker(
+                appContext,
+                workerParameters,
+                widgetSnapshotStore,
+                tripRepository,
             )
 
         else -> null

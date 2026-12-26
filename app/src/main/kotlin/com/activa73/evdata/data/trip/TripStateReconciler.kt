@@ -7,6 +7,7 @@ import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.data.worker.TripPostStopRefreshWorker
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.service.TripRecordingSession
+import com.activa73.evdata.ui.widget.WidgetUpdateScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +57,7 @@ class TripStateReconciler @Inject constructor(
                 TripPostStopRefreshWorker.schedule(appContext, tripId)
             }
             detectionStore.setAutoRecordingActive(false)
+            WidgetUpdateScheduling.requestUpdate(appContext)
             runCatching { SyncScheduling.requestImmediate(appContext) }
         }
     }
