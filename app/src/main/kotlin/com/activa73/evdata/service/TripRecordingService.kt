@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.activa73.evdata.data.datastore.TripDetectionStore
+import com.activa73.evdata.data.trip.TripStateReconciler
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.data.worker.TripPostStopRefreshWorker
 import com.activa73.evdata.domain.model.Trip
@@ -67,6 +68,8 @@ class TripRecordingService : Service() {
     @Inject lateinit var calibrationUseCase: CalibrateTripEnergyUseCase
     @Inject lateinit var computeTripCostUseCase: ComputeTripCostUseCase
     @Inject lateinit var detectionStore: TripDetectionStore
+    @Inject lateinit var recordingSession: TripRecordingSession
+    @Inject lateinit var stateReconciler: TripStateReconciler
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val bluetoothMonitor by lazy {
@@ -173,6 +176,10 @@ class TripRecordingService : Service() {
         when (intent?.action) {
             ACTION_START -> startRecording(intent)
             ACTION_STOP -> scope.launch { finalizeAndStop(reason = "manuel") }
+            null -> scope.launch {
+                runCatching { stateReconciler.reconcile() }
+                stopSelf()
+            }
         }
         return START_STICKY
     }
@@ -221,6 +228,7 @@ class TripRecordingService : Service() {
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
         lastLoggedTraceActive = null
+        recordingSession.markStarted()
 
         startJob = scope.launch {
             detectionStore.setAutoRecordingActive(autoStarted)
@@ -498,6 +506,7 @@ class TripRecordingService : Service() {
     }
 
     private suspend fun stopServiceForegroundAndSelf() {
+        recordingSession.markStopped()
         withContext(Dispatchers.Main) {
             unregisterLocationListener()
             bluetoothMonitor.unregister()
@@ -533,7 +542,7 @@ class TripRecordingService : Service() {
                     "Trajet vide supprimé id=${finishedSummary.id} raison=$reason auto=$autoStarted",
                 )
                 tripPersistMutex.withLock {
-                    tripRepository.deleteTrip(finishedSummary.id)
+                    tripRepository.discardEmptyActiveTrip(finishedSummary.id)
                 }
                 detectionStore.setAutoRecordingActive(false)
                 runCatching { SyncScheduling.requestImmediate(applicationContext) }
@@ -594,6 +603,7 @@ class TripRecordingService : Service() {
     }
 
     override fun onDestroy() {
+        recordingSession.markStopped()
         bluetoothMonitor.unregister()
         scope.cancel()
         super.onDestroy()

@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.activa73.evdata.data.trip.TripStateReconciler
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.InterfaceColor
 import com.activa73.evdata.domain.repository.SettingsRepository
@@ -26,11 +27,15 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var tripAutoDetectionController: TripAutoDetectionController
 
+    @Inject
+    lateinit var tripStateReconciler: TripStateReconciler
+
     override fun onResume() {
         super.onResume()
         SyncScheduling.requestOnForeground(this)
-        // Rattrape une détection manquée en arrière-plan dès que l'app redevient visible.
+        // Répare un état orphelin puis rattrape une détection manquée en arrière-plan.
         lifecycleScope.launch {
+            runCatching { tripStateReconciler.reconcile() }
             runCatching { tripAutoDetectionController.evaluateCurrent() }
         }
     }
