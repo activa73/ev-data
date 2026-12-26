@@ -77,9 +77,9 @@ class PhoneMotionSampler @Inject constructor(
                 suspendCancellableCoroutine { continuation ->
                     val cancellationSignal = CancellationSignal()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        val listener = Consumer<Location> { location ->
+                        val listener = Consumer<Location?> { location ->
                             if (continuation.isActive) {
-                                continuation.resume(location.speedKmhOrNull())
+                                continuation.resume(location?.speedKmhOrNull())
                             }
                         }
                         continuation.invokeOnCancellation { cancellationSignal.cancel() }
@@ -98,7 +98,7 @@ class PhoneMotionSampler @Inject constructor(
                         val listener = object : LocationListener {
                             override fun onLocationChanged(location: Location) {
                                 if (continuation.isActive) {
-                                    continuation.resume(location.speedKmhOrNull())
+                                    continuation.resume(location?.speedKmhOrNull())
                                 }
                             }
 
