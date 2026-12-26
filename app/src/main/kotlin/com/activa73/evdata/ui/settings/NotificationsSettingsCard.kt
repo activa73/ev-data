@@ -1,13 +1,17 @@
 package com.activa73.evdata.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -46,6 +50,7 @@ internal fun NotificationsSettingsCard(
     onSaveMapLocation: (Double, Double) -> Unit,
 ) {
     var showMapPicker by remember { mutableStateOf(false) }
+    var candidatesExpanded by remember { mutableStateOf(false) }
     var notifyChargeComplete by remember(settings?.notifyChargeComplete) {
         mutableStateOf(settings?.notifyChargeComplete ?: true)
     }
@@ -72,20 +77,18 @@ internal fun NotificationsSettingsCard(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("Notifications intelligentes", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Alertes locales, enregistrées automatiquement. Les contrôles de fond ont " +
-                    "lieu environ toutes les 15 min; une fin de charge peut donc être signalée " +
-                    "avec un léger retard.",
+                text = "Enregistrement automatique · contrôle de fond ~15 min.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             NotificationToggleRow(
-                label = "Charge terminée / cible SOC atteinte",
+                label = "Charge terminée / cible SOC",
                 checked = notifyChargeComplete,
                 onCheckedChange = { notifyChargeComplete = it },
             )
@@ -94,28 +97,22 @@ internal fun NotificationsSettingsCard(
                 checked = notifyLowBattery,
                 onCheckedChange = { notifyLowBattery = it },
             )
-            OutlinedTextField(
-                value = thresholdText,
-                onValueChange = { thresholdText = it },
-                label = { Text("Seuil batterie faible (%)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            NotificationToggleRow(
-                label = "Rappel de branchement à domicile",
-                checked = notifyPlugReminder,
-                onCheckedChange = { notifyPlugReminder = it },
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                OutlinedTextField(
+                    value = thresholdText,
+                    onValueChange = { thresholdText = it },
+                    label = { Text("Seuil %") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
                 OutlinedTextField(
                     value = reminderHourText,
                     onValueChange = { reminderHourText = it },
-                    label = { Text("Heure (0-23)") },
+                    label = { Text("Heure") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
@@ -123,57 +120,95 @@ internal fun NotificationsSettingsCard(
                 OutlinedTextField(
                     value = reminderMinuteText,
                     onValueChange = { reminderMinuteText = it },
-                    label = { Text("Minutes (0-59)") },
+                    label = { Text("Min") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            if (homeLatitude != null && homeLongitude != null) {
-                Text(
-                    text = "Domicile : %.5f, %.5f.".format(Locale.FRENCH, homeLatitude, homeLongitude),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                Text(
-                    text = "Domicile non configuré : le rappel de branchement est inactif.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(
-                onClick = onUseVehicleLocation,
+            NotificationToggleRow(
+                label = "Rappel branchement domicile",
+                checked = notifyPlugReminder,
+                onCheckedChange = { notifyPlugReminder = it },
+            )
+
+            val hasHome = homeLatitude != null && homeLongitude != null
+            Text(
+                text = if (hasHome) {
+                    "Domicile : %.5f, %.5f".format(Locale.FRENCH, homeLatitude, homeLongitude)
+                } else {
+                    "Domicile non configuré : rappel inactif."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("Utiliser la position actuelle du véhicule")
-            }
-            Button(
-                onClick = { showMapPicker = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Choisir sur la carte")
-            }
-            if (homeLocationCandidates.isNotEmpty()) {
-                Text(
-                    text = "Domiciles connus :",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                homeLocationCandidates.forEach { candidate ->
-                    TextButton(
-                        onClick = { onUseHomeCandidate(candidate) },
-                        modifier = Modifier.fillMaxWidth(),
+                Button(
+                    onClick = onUseVehicleLocation,
+                    modifier = Modifier.weight(1.5f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Position véhicule",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+                Button(
+                    onClick = { showMapPicker = true },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "Carte",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+                if (hasHome) {
+                    Button(
+                        onClick = onClearHomeLocation,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     ) {
-                        Text(candidate.label)
+                        Text(
+                            text = "Effacer",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
-            if (homeLatitude != null && homeLongitude != null) {
-                TextButton(
-                    onClick = onClearHomeLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Effacer le domicile")
+            if (homeLocationCandidates.isNotEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = { candidatesExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        Text(
+                            "Choisir parmi ${homeLocationCandidates.size} domicile(s) connu(s) ▾",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = candidatesExpanded,
+                        onDismissRequest = { candidatesExpanded = false },
+                    ) {
+                        homeLocationCandidates.forEach { candidate ->
+                            DropdownMenuItem(
+                                text = { Text(candidate.label) },
+                                onClick = {
+                                    candidatesExpanded = false
+                                    onUseHomeCandidate(candidate)
+                                },
+                            )
+                        }
+                    }
                 }
             }
 
