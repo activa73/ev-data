@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -28,9 +26,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,11 +47,7 @@ fun TripsScreen(
 ) {
     val state by viewModel.journalState.collectAsStateWithLifecycle()
     val mergeState by viewModel.mergeState.collectAsStateWithLifecycle()
-    var deleteCandidateId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(mergeState.selectionMode) {
-        if (mergeState.selectionMode) deleteCandidateId = null
-    }
     LaunchedEffect(mergeState.mergedTripId) {
         val mergedTripId = mergeState.mergedTripId ?: return@LaunchedEffect
         viewModel.consumeMergedTripNavigation()
@@ -69,7 +60,7 @@ fun TripsScreen(
                 title = {
                     Text(
                         if (mergeState.selectionMode) {
-                            "Fusionner des trajets"
+                            "Sélection"
                         } else {
                             "Journal des trajets"
                         },
@@ -78,31 +69,32 @@ fun TripsScreen(
                 actions = {
                     if (mergeState.selectionMode) {
                         TextButton(
-                            onClick = viewModel::cancelMergeSelection,
+                            onClick = viewModel::cancelSelection,
                             enabled = !mergeState.isMerging,
                         ) {
                             Text("Annuler")
                         }
-                        TextButton(
-                            onClick = viewModel::requestMergePreview,
-                            enabled = mergeState.selectedIds.size == 2 &&
-                                !mergeState.isMerging &&
-                                mergeState.preview == null,
-                        ) {
-                            Text(
-                                if (mergeState.isMerging) {
-                                    "Fusion…"
-                                } else {
-                                    "Fusionner (${mergeState.selectedIds.size})"
+                        if (mergeState.selectedIds.size == 1) {
+                            TextButton(
+                                onClick = {
+                                    mergeState.selectedIds.singleOrNull()
+                                        ?.let(viewModel::deleteTrip)
                                 },
-                            )
+                                enabled = !mergeState.isMerging,
+                            ) {
+                                Text(
+                                    "Supprimer",
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
-                    } else {
-                        TextButton(
-                            onClick = viewModel::startMergeSelection,
-                            enabled = state.hasAnyTrips,
-                        ) {
-                            Text("Fusionner")
+                        if (mergeState.canMergeSelected) {
+                            TextButton(
+                                onClick = viewModel::requestMergePreview,
+                                enabled = !mergeState.isMerging && mergeState.preview == null,
+                            ) {
+                                Text(if (mergeState.isMerging) "Fusion…" else "Fusionner")
+                            }
                         }
                     }
                 },
@@ -124,11 +116,16 @@ fun TripsScreen(
                 if (mergeState.selectionMode) {
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
+                            val count = mergeState.selectedIds.size
+                            val guidance = if (mergeState.canMergeSelected) {
+                                "2 trajets terminés sélectionnés : appuyez sur Fusionner pour " +
+                                    "les regrouper. Le plus ancien sera conservé."
+                            } else {
+                                "Sélectionnez 2 trajets terminés pour fusionner, ou 1 trajet " +
+                                    "pour le supprimer."
+                            }
                             Text(
-                                text = "Sélectionnez exactement 2 trajets terminés " +
-                                    "(${mergeState.selectedIds.size}/2). Le trajet le plus " +
-                                    "ancien sera conservé ; le second sera supprimé et marqué " +
-                                    "comme fusionné.",
+                                text = "$count/2 sélectionné(s). $guidance",
                                 modifier = Modifier.padding(12.dp),
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -177,23 +174,21 @@ fun TripsScreen(
                         val selectionMode = mergeState.selectionMode
                         TripRow(
                             item = item,
-                            showDelete = !selectionMode && deleteCandidateId == tripId,
                             selectionMode = selectionMode,
                             selected = tripId in mergeState.selectedIds,
-                            isSelectable = item.trip.summary.endTime != null,
                             onClick = {
-                                when {
-                                    selectionMode -> viewModel.toggleMergeSelection(tripId)
-                                    deleteCandidateId != null -> deleteCandidateId = null
-                                    else -> onTripClick(tripId)
+                                if (selectionMode) {
+                                    viewModel.toggleMergeSelection(tripId)
+                                } else {
+                                    onTripClick(tripId)
                                 }
                             },
                             onLongClick = {
-                                if (!selectionMode) deleteCandidateId = tripId
-                            },
-                            onDeleteClick = {
-                                deleteCandidateId = null
-                                viewModel.deleteTrip(tripId)
+                                if (selectionMode) {
+                                    viewModel.toggleMergeSelection(tripId)
+                                } else {
+                                    viewModel.startSelection(tripId)
+                                }
                             },
                         )
                     }
@@ -335,13 +330,10 @@ private fun TripTotalMetric(
 @Composable
 private fun TripRow(
     item: TripItem,
-    showDelete: Boolean,
     selectionMode: Boolean,
     selected: Boolean,
-    isSelectable: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onDeleteClick: () -> Unit,
 ) {
     val trip = item.trip
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -354,7 +346,6 @@ private fun TripRow(
                 Checkbox(
                     checked = selected,
                     onCheckedChange = null,
-                    enabled = isSelectable,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .padding(start = 4.dp),
@@ -368,8 +359,7 @@ private fun TripRow(
                         bottom = 16.dp,
                         start = if (selectionMode) 48.dp else 16.dp,
                         end = 16.dp,
-                    )
-                    .padding(end = if (showDelete) 28.dp else 0.dp),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
@@ -382,27 +372,8 @@ private fun TripRow(
                 isSynced = trip.summary.isSynced,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(
-                        top = 14.dp,
-                        end = if (showDelete) 40.dp else 14.dp,
-                    ),
+                    .padding(top = 14.dp, end = 14.dp),
             )
-            if (showDelete) {
-                TextButton(
-                    onClick = onDeleteClick,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(32.dp),
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Text(
-                        "✕",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
         }
     }
 }

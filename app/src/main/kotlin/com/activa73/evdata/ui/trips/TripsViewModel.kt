@@ -41,6 +41,7 @@ data class TripJournalUiState(
 data class TripMergeUiState(
     val selectionMode: Boolean = false,
     val selectedIds: List<String> = emptyList(),
+    val canMergeSelected: Boolean = false,
     val preview: MergeTripsPreview? = null,
     val isMerging: Boolean = false,
     val errorMessage: String? = null,
@@ -141,18 +142,25 @@ class TripsViewModel @Inject constructor(
     }
 
     fun deleteTrip(id: String) {
+        previewJob?.cancel()
+        if (id in _mergeState.value.selectedIds) {
+            _mergeState.value = TripMergeUiState()
+        }
         viewModelScope.launch {
             tripRepository.deleteTrip(id)
             SyncScheduling.requestImmediate(appContext)
         }
     }
 
-    fun startMergeSelection() {
+    fun startSelection(tripId: String) {
         previewJob?.cancel()
-        _mergeState.value = TripMergeUiState(selectionMode = true)
+        _mergeState.value = TripMergeUiState(
+            selectionMode = true,
+            selectedIds = listOf(tripId),
+        )
     }
 
-    fun cancelMergeSelection() {
+    fun cancelSelection() {
         previewJob?.cancel()
         _mergeState.value = TripMergeUiState()
     }
@@ -160,13 +168,7 @@ class TripsViewModel @Inject constructor(
     fun toggleMergeSelection(tripId: String) {
         val state = _mergeState.value
         if (!state.selectionMode || state.isMerging) return
-        val trip = tripItems.value.firstOrNull { it.trip.summary.id == tripId }?.trip ?: return
-        if (trip.summary.endTime == null) {
-            _mergeState.update {
-                it.copy(errorMessage = "Sélectionnez uniquement des trajets terminés.")
-            }
-            return
-        }
+        if (tripItems.value.none { it.trip.summary.id == tripId }) return
         val selectedIds = state.selectedIds
         val updatedSelection = when {
             tripId in selectedIds -> selectedIds - tripId
@@ -181,20 +183,25 @@ class TripsViewModel @Inject constructor(
             else -> selectedIds + tripId
         }
         previewJob?.cancel()
+        val canMerge = updatedSelection.size == 2 &&
+            updatedSelection.all(::isFinalizedTrip)
         _mergeState.update {
             it.copy(
                 selectedIds = updatedSelection,
+                canMergeSelected = canMerge,
                 preview = null,
                 errorMessage = null,
             )
         }
-        if (updatedSelection.size == 2) requestMergePreview()
+        if (canMerge) requestMergePreview()
     }
 
     fun requestMergePreview() {
         val state = _mergeState.value
         val selection = state.selectedIds
-        if (!state.selectionMode || state.isMerging || selection.size != 2) return
+        if (!state.selectionMode || state.isMerging || selection.size != 2 || !state.canMergeSelected) {
+            return
+        }
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             mergeTripsUseCase.preview(selection[0], selection[1]).fold(
@@ -216,6 +223,12 @@ class TripsViewModel @Inject constructor(
             )
         }
     }
+
+    private fun isFinalizedTrip(id: String): Boolean =
+        tripItems.value.firstOrNull { it.trip.summary.id == id }
+            ?.trip
+            ?.summary
+            ?.endTime != null
 
     fun dismissMergePreview() {
         previewJob?.cancel()
