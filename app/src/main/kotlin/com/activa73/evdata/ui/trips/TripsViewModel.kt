@@ -8,9 +8,13 @@ import com.activa73.evdata.data.geocoding.TripAddresses
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.repository.TripRepository
+import com.activa73.evdata.domain.usecase.MergeTripsPreview
+import com.activa73.evdata.domain.usecase.MergeTripsResult
+import com.activa73.evdata.domain.usecase.MergeTripsUseCase
 import com.activa73.evdata.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,10 +38,20 @@ data class TripJournalUiState(
     val hasAnyTrips: Boolean = false,
 )
 
+data class TripMergeUiState(
+    val selectionMode: Boolean = false,
+    val selectedIds: List<String> = emptyList(),
+    val preview: MergeTripsPreview? = null,
+    val isMerging: Boolean = false,
+    val errorMessage: String? = null,
+    val mergedTripId: String? = null,
+)
+
 @HiltViewModel
 class TripsViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
+    private val mergeTripsUseCase: MergeTripsUseCase,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -53,6 +67,9 @@ class TripsViewModel @Inject constructor(
 
     private val _period = MutableStateFlow(Period.TOUT)
     private val _category = MutableStateFlow(TripCategoryFilter.TOUS)
+    private val _mergeState = MutableStateFlow(TripMergeUiState())
+    val mergeState: StateFlow<TripMergeUiState> = _mergeState
+    private var previewJob: Job? = null
 
     private val tripItems: StateFlow<List<TripItem>> = combine(trips, _addresses) { trips, addresses ->
         trips.map { trip ->
@@ -128,5 +145,113 @@ class TripsViewModel @Inject constructor(
             tripRepository.deleteTrip(id)
             SyncScheduling.requestImmediate(appContext)
         }
+    }
+
+    fun startMergeSelection() {
+        previewJob?.cancel()
+        _mergeState.value = TripMergeUiState(selectionMode = true)
+    }
+
+    fun cancelMergeSelection() {
+        previewJob?.cancel()
+        _mergeState.value = TripMergeUiState()
+    }
+
+    fun toggleMergeSelection(tripId: String) {
+        val state = _mergeState.value
+        if (!state.selectionMode || state.isMerging) return
+        val trip = tripItems.value.firstOrNull { it.trip.summary.id == tripId }?.trip ?: return
+        if (trip.summary.endTime == null) {
+            _mergeState.update {
+                it.copy(errorMessage = "Sélectionnez uniquement des trajets terminés.")
+            }
+            return
+        }
+        val selectedIds = state.selectedIds
+        val updatedSelection = when {
+            tripId in selectedIds -> selectedIds - tripId
+            selectedIds.size >= 2 -> {
+                _mergeState.update {
+                    it.copy(
+                        errorMessage = "Deux trajets maximum : désélectionnez-en un avant d’en choisir un autre.",
+                    )
+                }
+                return
+            }
+            else -> selectedIds + tripId
+        }
+        previewJob?.cancel()
+        _mergeState.update {
+            it.copy(
+                selectedIds = updatedSelection,
+                preview = null,
+                errorMessage = null,
+            )
+        }
+        if (updatedSelection.size == 2) requestMergePreview()
+    }
+
+    fun requestMergePreview() {
+        val state = _mergeState.value
+        val selection = state.selectedIds
+        if (!state.selectionMode || state.isMerging || selection.size != 2) return
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            mergeTripsUseCase.preview(selection[0], selection[1]).fold(
+                onSuccess = { preview ->
+                    if (_mergeState.value.selectedIds == selection) {
+                        _mergeState.update { it.copy(preview = preview, errorMessage = null) }
+                    }
+                },
+                onFailure = { error ->
+                    if (_mergeState.value.selectedIds == selection) {
+                        _mergeState.update {
+                            it.copy(
+                                preview = null,
+                                errorMessage = error.message ?: "Fusion impossible.",
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    fun dismissMergePreview() {
+        previewJob?.cancel()
+        _mergeState.update { it.copy(preview = null) }
+    }
+
+    fun confirmMerge() {
+        val state = _mergeState.value
+        val selection = state.selectedIds
+        if (state.preview == null || state.isMerging || selection.size != 2) return
+        previewJob?.cancel()
+        _mergeState.update { it.copy(isMerging = true, errorMessage = null) }
+        viewModelScope.launch {
+            when (val result = mergeTripsUseCase.merge(selection[0], selection[1])) {
+                is MergeTripsResult.Success -> {
+                    SyncScheduling.requestImmediate(appContext)
+                    _mergeState.value = TripMergeUiState(mergedTripId = result.tripId)
+                }
+                is MergeTripsResult.Failure -> {
+                    _mergeState.update {
+                        it.copy(
+                            isMerging = false,
+                            preview = null,
+                            errorMessage = result.message,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissMergeError() {
+        _mergeState.update { it.copy(errorMessage = null) }
+    }
+
+    fun consumeMergedTripNavigation() {
+        _mergeState.update { it.copy(mergedTripId = null) }
     }
 }

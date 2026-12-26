@@ -45,6 +45,8 @@ class TripPostStopRefreshWorker(
         )
 
         if (endBattery != null && endBattery != trip.summary.endBatteryPct) {
+            val latest = tripRepository.findTrip(tripId) ?: return Result.success()
+            if (latest.summary.updatedAt != trip.summary.updatedAt) return Result.success()
             val specs = runCatching { settingsRepository.activeProfile() }.getOrNull()
             val metrics = trip.metrics
             val calibration = specs?.let {

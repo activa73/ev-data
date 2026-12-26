@@ -16,4 +16,5 @@ interface TripRepository {
     suspend fun closeOpenTrips(endTime: Instant)
     suspend fun markSynced(id: String)
     suspend fun deleteTrip(id: String)
+    suspend fun mergeTrips(mergedTrip: Trip, mergedAwayId: String)
 }

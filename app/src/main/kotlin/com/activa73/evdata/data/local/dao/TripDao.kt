@@ -46,6 +46,17 @@ interface TripDao {
     @Query("UPDATE trips SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 WHERE id = :id")
     suspend fun softDelete(id: String, deletedAt: Instant, updatedAt: Instant)
 
+    @Query(
+        "UPDATE trips SET deletedAt = :deletedAt, duplicateOf = :duplicateOf, " +
+            "updatedAt = :updatedAt, isSynced = 0 WHERE id = :id",
+    )
+    suspend fun softDeleteMerged(
+        id: String,
+        duplicateOf: String,
+        deletedAt: Instant,
+        updatedAt: Instant,
+    ): Int
+
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: String)
 

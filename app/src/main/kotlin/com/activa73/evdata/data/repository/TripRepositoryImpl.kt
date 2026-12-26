@@ -1,7 +1,9 @@
 package com.activa73.evdata.data.repository
 
+import androidx.room.withTransaction
 import com.activa73.evdata.data.local.dao.TripDao
 import com.activa73.evdata.data.local.dao.TripPointDao
+import com.activa73.evdata.data.local.db.AppDatabase
 import com.activa73.evdata.data.mapper.toDomain
 import com.activa73.evdata.data.mapper.toEntity
 import com.activa73.evdata.data.mapper.toMetrics
@@ -18,6 +20,7 @@ import javax.inject.Inject
 class TripRepositoryImpl @Inject constructor(
     private val tripDao: TripDao,
     private val pointDao: TripPointDao,
+    private val database: AppDatabase,
 ) : TripRepository {
 
     override fun observeTrips(): Flow<List<Trip>> =
@@ -96,5 +99,30 @@ class TripRepositoryImpl @Inject constructor(
     override suspend fun deleteTrip(id: String) {
         val now = Clock.System.now()
         tripDao.softDelete(id = id, deletedAt = now, updatedAt = now)
+    }
+
+    override suspend fun mergeTrips(mergedTrip: Trip, mergedAwayId: String) {
+        val now = Clock.System.now()
+        val keptEntity = mergedTrip.copy(
+            summary = mergedTrip.summary.copy(
+                updatedAt = now,
+                isSynced = false,
+                deletedAt = null,
+                duplicateOf = null,
+            ),
+        ).toEntity()
+        val mergedPoints = mergedTrip.points.map { it.toEntity(mergedTrip.summary.id) }
+        database.withTransaction {
+            tripDao.upsert(keptEntity)
+            pointDao.deleteByTripId(mergedTrip.summary.id)
+            if (mergedPoints.isNotEmpty()) pointDao.insertAll(mergedPoints)
+            val updated = tripDao.softDeleteMerged(
+                id = mergedAwayId,
+                duplicateOf = mergedTrip.summary.id,
+                deletedAt = now,
+                updatedAt = now,
+            )
+            check(updated == 1) { "Trajet à fusionner introuvable." }
+        }
     }
 }

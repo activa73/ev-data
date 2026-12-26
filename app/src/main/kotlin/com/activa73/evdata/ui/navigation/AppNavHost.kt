@@ -111,13 +111,25 @@ fun AppNavHost() {
             composable(Screen.Trips.route) {
                 TripsScreen(
                     onTripClick = { tripId -> navController.navigate(Screen.TripDetail.createRoute(tripId)) },
+                    onMergedTripOpen = { tripId ->
+                        navController.navigate(Screen.TripDetail.createRoute(tripId, merged = true))
+                    },
                 )
             }
             composable(
                 route = Screen.TripDetail.route,
-                arguments = listOf(navArgument("tripId") { type = NavType.StringType }),
-            ) {
-                TripDetailScreen(onBack = { navController.popBackStack() })
+                arguments = listOf(
+                    navArgument("tripId") { type = NavType.StringType },
+                    navArgument("merged") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+            ) { entry ->
+                TripDetailScreen(
+                    onBack = { navController.popBackStack() },
+                    showMergeConfirmation = entry.arguments?.getBoolean("merged") ?: false,
+                )
             }
             composable(Screen.Charges.route) {
                 ChargesScreen(

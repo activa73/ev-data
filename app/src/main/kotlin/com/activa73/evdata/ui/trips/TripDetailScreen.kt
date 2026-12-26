@@ -41,6 +41,7 @@ import com.activa73.evdata.ui.common.formatFrenchDateTime
 @Composable
 fun TripDetailScreen(
     onBack: () -> Unit,
+    showMergeConfirmation: Boolean = false,
     viewModel: TripDetailViewModel = hiltViewModel(),
 ) {
     val tripItem by viewModel.tripItem.collectAsStateWithLifecycle()
@@ -48,6 +49,7 @@ fun TripDetailScreen(
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var showCategoryDialog by remember { mutableStateOf(false) }
     var showDriverDialog by remember { mutableStateOf(false) }
+    var showMergeSuccess by remember { mutableStateOf(showMergeConfirmation) }
 
     Scaffold(
         topBar = {
@@ -148,6 +150,22 @@ fun TripDetailScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { showCategoryDialog = false }) { Text("Annuler") }
+                },
+            )
+        }
+
+        if (showMergeSuccess) {
+            AlertDialog(
+                onDismissRequest = { showMergeSuccess = false },
+                title = { Text("Fusion réussie") },
+                text = {
+                    Text(
+                        "Les deux trajets ont été fusionnés. Le trajet fusionné s’affiche " +
+                            "ci-dessous.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showMergeSuccess = false }) { Text("OK") }
                 },
             )
         }
