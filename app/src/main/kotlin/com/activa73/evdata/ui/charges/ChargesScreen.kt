@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +45,7 @@ fun ChargesScreen(
 ) {
     val state by viewModel.journalState.collectAsStateWithLifecycle()
     var deleteCandidateId by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     var costEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
     var categoryEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
     var driverEditTarget by remember { mutableStateOf<ChargeItem?>(null) }
@@ -117,7 +120,7 @@ fun ChargesScreen(
                         onLongClick = { deleteCandidateId = item.charge.id },
                         onDeleteClick = {
                             deleteCandidateId = null
-                            viewModel.deleteCharge(item.charge.id)
+                            pendingDeleteId = item.charge.id
                         },
                         onCostClick = { costEditTarget = item },
                         onCategoryClick = { categoryEditTarget = item },
@@ -127,6 +130,34 @@ fun ChargesScreen(
             }
 
         }
+    }
+
+    pendingDeleteId?.let { chargeId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            title = { Text("Supprimer cette recharge ?") },
+            text = {
+                Text(
+                    "Cette action est irréversible. La recharge sélectionnée sera " +
+                        "supprimée de l’historique et de la synchronisation.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteId = null
+                        viewModel.deleteCharge(chargeId)
+                    },
+                ) {
+                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteId = null }) {
+                    Text("Annuler")
+                }
+            },
+        )
     }
 
     costEditTarget?.let { item ->

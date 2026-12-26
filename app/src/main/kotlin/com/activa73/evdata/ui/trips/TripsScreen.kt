@@ -74,27 +74,23 @@ fun TripsScreen(
                         ) {
                             Text("Annuler")
                         }
-                        if (mergeState.selectedIds.size == 1) {
-                            TextButton(
-                                onClick = {
-                                    mergeState.selectedIds.singleOrNull()
-                                        ?.let(viewModel::deleteTrip)
-                                },
-                                enabled = !mergeState.isMerging,
-                            ) {
-                                Text(
-                                    "Supprimer",
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
+                        TextButton(
+                            onClick = viewModel::requestMergePreview,
+                            enabled = mergeState.canMergeSelected &&
+                                !mergeState.isMerging &&
+                                mergeState.preview == null,
+                        ) {
+                            Text(if (mergeState.isMerging) "Fusion…" else "Fusionner")
                         }
-                        if (mergeState.canMergeSelected) {
-                            TextButton(
-                                onClick = viewModel::requestMergePreview,
-                                enabled = !mergeState.isMerging && mergeState.preview == null,
-                            ) {
-                                Text(if (mergeState.isMerging) "Fusion…" else "Fusionner")
-                            }
+                        TextButton(
+                            onClick = viewModel::requestDeleteSelected,
+                            enabled = mergeState.selectedIds.isNotEmpty() &&
+                                !mergeState.isMerging,
+                        ) {
+                            Text(
+                                "Supprimer",
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                 },
@@ -118,14 +114,14 @@ fun TripsScreen(
                         Card(modifier = Modifier.fillMaxWidth()) {
                             val count = mergeState.selectedIds.size
                             val guidance = if (mergeState.canMergeSelected) {
-                                "2 trajets terminés sélectionnés : appuyez sur Fusionner pour " +
-                                    "les regrouper. Le plus ancien sera conservé."
+                                "2 trajets terminés sélectionnés : Fusionner est disponible. " +
+                                    "Le plus ancien sera conservé."
                             } else {
-                                "Sélectionnez 2 trajets terminés pour fusionner, ou 1 trajet " +
-                                    "pour le supprimer."
+                                "Sélectionnez plusieurs trajets pour les supprimer, ou " +
+                                    "exactement 2 trajets terminés pour les fusionner."
                             }
                             Text(
-                                text = "$count/2 sélectionné(s). $guidance",
+                                text = "$count sélectionné(s). $guidance",
                                 modifier = Modifier.padding(12.dp),
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -195,6 +191,42 @@ fun TripsScreen(
                 }
             }
         }
+    }
+
+    if (mergeState.pendingDeleteIds.isNotEmpty()) {
+        val count = mergeState.pendingDeleteIds.size
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteConfirmation,
+            title = {
+                Text(
+                    if (count == 1) {
+                        "Supprimer ce trajet ?"
+                    } else {
+                        "Supprimer ces $count trajets ?"
+                    },
+                )
+            },
+            text = {
+                Text(
+                    "Cette action est irréversible. " +
+                        if (count == 1) {
+                            "Le trajet sélectionné sera supprimé de l’historique et de la synchronisation."
+                        } else {
+                            "Les $count trajets sélectionnés seront supprimés de l’historique et de la synchronisation."
+                        },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmDeleteSelected) {
+                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissDeleteConfirmation) {
+                    Text("Annuler")
+                }
+            },
+        )
     }
 
     mergeState.preview?.let { preview ->

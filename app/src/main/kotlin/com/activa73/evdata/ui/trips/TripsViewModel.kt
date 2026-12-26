@@ -43,6 +43,7 @@ data class TripMergeUiState(
     val selectedIds: List<String> = emptyList(),
     val canMergeSelected: Boolean = false,
     val preview: MergeTripsPreview? = null,
+    val pendingDeleteIds: List<String> = emptyList(),
     val isMerging: Boolean = false,
     val errorMessage: String? = null,
     val mergedTripId: String? = null,
@@ -141,13 +142,30 @@ class TripsViewModel @Inject constructor(
         _category.value = category
     }
 
-    fun deleteTrip(id: String) {
-        previewJob?.cancel()
-        if (id in _mergeState.value.selectedIds) {
-            _mergeState.value = TripMergeUiState()
+    fun requestDeleteSelected() {
+        val state = _mergeState.value
+        if (!state.selectionMode || state.isMerging || state.selectedIds.isEmpty()) return
+        _mergeState.update {
+            it.copy(
+                pendingDeleteIds = state.selectedIds,
+                preview = null,
+                errorMessage = null,
+            )
         }
+    }
+
+    fun dismissDeleteConfirmation() {
+        _mergeState.update { it.copy(pendingDeleteIds = emptyList()) }
+    }
+
+    fun confirmDeleteSelected() {
+        val state = _mergeState.value
+        val ids = state.pendingDeleteIds
+        if (ids.isEmpty() || state.isMerging) return
+        previewJob?.cancel()
+        _mergeState.value = TripMergeUiState()
         viewModelScope.launch {
-            tripRepository.deleteTrip(id)
+            ids.forEach { id -> tripRepository.deleteTrip(id) }
             SyncScheduling.requestImmediate(appContext)
         }
     }
@@ -170,17 +188,10 @@ class TripsViewModel @Inject constructor(
         if (!state.selectionMode || state.isMerging) return
         if (tripItems.value.none { it.trip.summary.id == tripId }) return
         val selectedIds = state.selectedIds
-        val updatedSelection = when {
-            tripId in selectedIds -> selectedIds - tripId
-            selectedIds.size >= 2 -> {
-                _mergeState.update {
-                    it.copy(
-                        errorMessage = "Deux trajets maximum : désélectionnez-en un avant d’en choisir un autre.",
-                    )
-                }
-                return
-            }
-            else -> selectedIds + tripId
+        val updatedSelection = if (tripId in selectedIds) {
+            selectedIds - tripId
+        } else {
+            selectedIds + tripId
         }
         previewJob?.cancel()
         val canMerge = updatedSelection.size == 2 &&
@@ -190,10 +201,10 @@ class TripsViewModel @Inject constructor(
                 selectedIds = updatedSelection,
                 canMergeSelected = canMerge,
                 preview = null,
+                pendingDeleteIds = emptyList(),
                 errorMessage = null,
             )
         }
-        if (canMerge) requestMergePreview()
     }
 
     fun requestMergePreview() {
