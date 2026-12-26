@@ -38,6 +38,11 @@ data class TripJournalUiState(
     val hasAnyTrips: Boolean = false,
 )
 
+data class TripActionError(
+    val title: String,
+    val message: String,
+)
+
 data class TripMergeUiState(
     val selectionMode: Boolean = false,
     val selectedIds: List<String> = emptyList(),
@@ -45,7 +50,8 @@ data class TripMergeUiState(
     val preview: MergeTripsPreview? = null,
     val pendingDeleteIds: List<String> = emptyList(),
     val isMerging: Boolean = false,
-    val errorMessage: String? = null,
+    val isDeleting: Boolean = false,
+    val actionError: TripActionError? = null,
     val mergedTripId: String? = null,
 )
 
@@ -144,12 +150,29 @@ class TripsViewModel @Inject constructor(
 
     fun requestDeleteSelected() {
         val state = _mergeState.value
-        if (!state.selectionMode || state.isMerging || state.selectedIds.isEmpty()) return
+        if (!state.selectionMode || state.isMerging || state.isDeleting || state.selectedIds.isEmpty()) {
+            return
+        }
+        val selected = state.selectedIds
+        if (hasActiveTrip(selected)) {
+            _mergeState.update {
+                it.copy(
+                    pendingDeleteIds = emptyList(),
+                    preview = null,
+                    actionError = TripActionError(
+                        title = "Suppression impossible",
+                        message = "Un trajet en cours ne peut pas être supprimé. " +
+                            "Terminez-le ou désélectionnez-le.",
+                    ),
+                )
+            }
+            return
+        }
         _mergeState.update {
             it.copy(
-                pendingDeleteIds = state.selectedIds,
+                pendingDeleteIds = selected,
                 preview = null,
-                errorMessage = null,
+                actionError = null,
             )
         }
     }
@@ -161,12 +184,47 @@ class TripsViewModel @Inject constructor(
     fun confirmDeleteSelected() {
         val state = _mergeState.value
         val ids = state.pendingDeleteIds
-        if (ids.isEmpty() || state.isMerging) return
+        if (ids.isEmpty() || state.isMerging || state.isDeleting) return
+        if (hasActiveTrip(ids)) {
+            _mergeState.update {
+                it.copy(
+                    pendingDeleteIds = emptyList(),
+                    actionError = TripActionError(
+                        title = "Suppression impossible",
+                        message = "Un trajet en cours ne peut pas être supprimé. " +
+                            "Terminez-le ou désélectionnez-le.",
+                    ),
+                )
+            }
+            return
+        }
         previewJob?.cancel()
-        _mergeState.value = TripMergeUiState()
+        _mergeState.update {
+            it.copy(
+                pendingDeleteIds = emptyList(),
+                isDeleting = true,
+                actionError = null,
+            )
+        }
         viewModelScope.launch {
-            ids.forEach { id -> tripRepository.deleteTrip(id) }
-            SyncScheduling.requestImmediate(appContext)
+            runCatching { tripRepository.deleteTrips(ids) }.fold(
+                onSuccess = {
+                    SyncScheduling.requestImmediate(appContext)
+                    _mergeState.value = TripMergeUiState()
+                },
+                onFailure = { error ->
+                    _mergeState.update {
+                        it.copy(
+                            isDeleting = false,
+                            actionError = TripActionError(
+                                title = "Suppression impossible",
+                                message = error.message
+                                    ?: "La suppression des trajets a échoué. Réessayez.",
+                            ),
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -179,13 +237,14 @@ class TripsViewModel @Inject constructor(
     }
 
     fun cancelSelection() {
+        if (_mergeState.value.isDeleting) return
         previewJob?.cancel()
         _mergeState.value = TripMergeUiState()
     }
 
     fun toggleMergeSelection(tripId: String) {
         val state = _mergeState.value
-        if (!state.selectionMode || state.isMerging) return
+        if (!state.selectionMode || state.isMerging || state.isDeleting) return
         if (tripItems.value.none { it.trip.summary.id == tripId }) return
         val selectedIds = state.selectedIds
         val updatedSelection = if (tripId in selectedIds) {
@@ -202,15 +261,37 @@ class TripsViewModel @Inject constructor(
                 canMergeSelected = canMerge,
                 preview = null,
                 pendingDeleteIds = emptyList(),
-                errorMessage = null,
+                actionError = null,
             )
         }
     }
 
     fun requestMergePreview() {
         val state = _mergeState.value
+        if (!state.selectionMode || state.isMerging || state.isDeleting) return
         val selection = state.selectedIds
-        if (!state.selectionMode || state.isMerging || selection.size != 2 || !state.canMergeSelected) {
+        if (selection.size != 2) {
+            _mergeState.update {
+                it.copy(
+                    preview = null,
+                    actionError = TripActionError(
+                        title = "Fusion impossible",
+                        message = "Sélectionnez exactement 2 trajets terminés pour fusionner.",
+                    ),
+                )
+            }
+            return
+        }
+        if (!selection.all(::isFinalizedTrip)) {
+            _mergeState.update {
+                it.copy(
+                    preview = null,
+                    actionError = TripActionError(
+                        title = "Fusion impossible",
+                        message = "Les deux trajets doivent être terminés pour être fusionnés.",
+                    ),
+                )
+            }
             return
         }
         previewJob?.cancel()
@@ -218,7 +299,7 @@ class TripsViewModel @Inject constructor(
             mergeTripsUseCase.preview(selection[0], selection[1]).fold(
                 onSuccess = { preview ->
                     if (_mergeState.value.selectedIds == selection) {
-                        _mergeState.update { it.copy(preview = preview, errorMessage = null) }
+                        _mergeState.update { it.copy(preview = preview, actionError = null) }
                     }
                 },
                 onFailure = { error ->
@@ -226,7 +307,10 @@ class TripsViewModel @Inject constructor(
                         _mergeState.update {
                             it.copy(
                                 preview = null,
-                                errorMessage = error.message ?: "Fusion impossible.",
+                                actionError = TripActionError(
+                                    title = "Fusion impossible",
+                                    message = error.message ?: "Fusion impossible.",
+                                ),
                             )
                         }
                     }
@@ -234,6 +318,11 @@ class TripsViewModel @Inject constructor(
             )
         }
     }
+
+    private fun hasActiveTrip(ids: List<String>): Boolean =
+        ids.any { id ->
+            tripItems.value.any { it.trip.summary.id == id && it.trip.summary.endTime == null }
+        }
 
     private fun isFinalizedTrip(id: String): Boolean =
         tripItems.value.firstOrNull { it.trip.summary.id == id }
@@ -249,9 +338,11 @@ class TripsViewModel @Inject constructor(
     fun confirmMerge() {
         val state = _mergeState.value
         val selection = state.selectedIds
-        if (state.preview == null || state.isMerging || selection.size != 2) return
+        if (state.preview == null || state.isMerging || state.isDeleting || selection.size != 2) {
+            return
+        }
         previewJob?.cancel()
-        _mergeState.update { it.copy(isMerging = true, errorMessage = null) }
+        _mergeState.update { it.copy(isMerging = true, actionError = null) }
         viewModelScope.launch {
             when (val result = mergeTripsUseCase.merge(selection[0], selection[1])) {
                 is MergeTripsResult.Success -> {
@@ -263,7 +354,10 @@ class TripsViewModel @Inject constructor(
                         it.copy(
                             isMerging = false,
                             preview = null,
-                            errorMessage = result.message,
+                            actionError = TripActionError(
+                                title = "Fusion impossible",
+                                message = result.message,
+                            ),
                         )
                     }
                 }
@@ -271,8 +365,8 @@ class TripsViewModel @Inject constructor(
         }
     }
 
-    fun dismissMergeError() {
-        _mergeState.update { it.copy(errorMessage = null) }
+    fun dismissActionError() {
+        _mergeState.update { it.copy(actionError = null) }
     }
 
     fun consumeMergedTripNavigation() {

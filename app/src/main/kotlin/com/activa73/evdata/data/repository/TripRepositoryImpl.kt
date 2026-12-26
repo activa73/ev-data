@@ -101,6 +101,21 @@ class TripRepositoryImpl @Inject constructor(
         tripDao.softDelete(id = id, deletedAt = now, updatedAt = now)
     }
 
+    override suspend fun deleteTrips(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val now = Clock.System.now()
+        database.withTransaction {
+            ids.forEach { id ->
+                tripDao.softDelete(id = id, deletedAt = now, updatedAt = now)
+            }
+        }
+    }
+
+    override suspend fun discardEmptyActiveTrip(id: String) {
+        val now = Clock.System.now()
+        tripDao.softDeleteEmptyActive(id = id, deletedAt = now, updatedAt = now)
+    }
+
     override suspend fun mergeTrips(mergedTrip: Trip, mergedAwayId: String) {
         val now = Clock.System.now()
         val keptEntity = mergedTrip.copy(

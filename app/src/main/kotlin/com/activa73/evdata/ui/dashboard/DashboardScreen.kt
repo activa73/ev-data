@@ -72,6 +72,7 @@ fun DashboardScreen(
     val autoStartReady by viewModel.autoStartReady.collectAsStateWithLifecycle()
     val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
     val tripActive by viewModel.tripActive.collectAsStateWithLifecycle()
+    val autoTripActive by viewModel.autoTripActive.collectAsStateWithLifecycle()
     val lastCharge by viewModel.lastCharge.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
@@ -296,7 +297,11 @@ fun DashboardScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (tripActive) "Arrêter le trajet" else "Démarrer le trajet",
+                    text = when {
+                        autoTripActive -> "Arrêter le trajet auto"
+                        tripActive -> "Arrêter le trajet"
+                        else -> "Démarrer le trajet"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                 )
             }

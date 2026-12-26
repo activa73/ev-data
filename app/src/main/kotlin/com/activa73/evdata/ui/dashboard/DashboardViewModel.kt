@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.bluetooth.BluetoothMacScanner
+import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.geocoding.ChargeAddressResolver
 import com.activa73.evdata.data.geocoding.TripAddressResolver
 import com.activa73.evdata.data.geocoding.TripAddresses
@@ -52,6 +53,7 @@ class DashboardViewModel @Inject constructor(
     private val tripAddressResolver: TripAddressResolver,
     private val chargeAddressResolver: ChargeAddressResolver,
     private val bluetoothMacScanner: BluetoothMacScanner,
+    private val tripDetectionStore: TripDetectionStore,
     detectVehicleProfileUseCase: DetectVehicleProfileUseCase,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -91,6 +93,16 @@ class DashboardViewModel @Inject constructor(
 
     val tripActive: StateFlow<Boolean> = tripRepository.observeTrips()
         .map { trips -> trips.any { it.summary.endTime == null } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    val autoTripActive: StateFlow<Boolean> = combine(
+        tripActive,
+        tripDetectionStore.autoRecordingActive,
+    ) { active, auto -> active && auto }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

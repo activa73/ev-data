@@ -29,6 +29,10 @@ class TripDetectionStore @Inject constructor(
     suspend fun isAutoRecordingActive(): Boolean =
         dataStore.data.first()[AUTO_RECORDING_ACTIVE] ?: false
 
+    val autoRecordingActive: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[AUTO_RECORDING_ACTIVE] ?: false
+    }
+
     suspend fun setAutoRecordingActive(active: Boolean) {
         dataStore.edit { prefs ->
             prefs[AUTO_RECORDING_ACTIVE] = active

@@ -70,14 +70,14 @@ fun TripsScreen(
                     if (mergeState.selectionMode) {
                         TextButton(
                             onClick = viewModel::cancelSelection,
-                            enabled = !mergeState.isMerging,
+                            enabled = !mergeState.isMerging && !mergeState.isDeleting,
                         ) {
                             Text("Annuler")
                         }
                         TextButton(
                             onClick = viewModel::requestMergePreview,
-                            enabled = mergeState.canMergeSelected &&
-                                !mergeState.isMerging &&
+                            enabled = !mergeState.isMerging &&
+                                !mergeState.isDeleting &&
                                 mergeState.preview == null,
                         ) {
                             Text(if (mergeState.isMerging) "Fusion…" else "Fusionner")
@@ -85,10 +85,11 @@ fun TripsScreen(
                         TextButton(
                             onClick = viewModel::requestDeleteSelected,
                             enabled = mergeState.selectedIds.isNotEmpty() &&
-                                !mergeState.isMerging,
+                                !mergeState.isMerging &&
+                                !mergeState.isDeleting,
                         ) {
                             Text(
-                                "Supprimer",
+                                if (mergeState.isDeleting) "Suppression…" else "Supprimer",
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -276,13 +277,13 @@ fun TripsScreen(
         )
     }
 
-    mergeState.errorMessage?.let { message ->
+    mergeState.actionError?.let { error ->
         AlertDialog(
-            onDismissRequest = viewModel::dismissMergeError,
-            title = { Text("Fusion impossible") },
-            text = { Text(message) },
+            onDismissRequest = viewModel::dismissActionError,
+            title = { Text(error.title) },
+            text = { Text(error.message) },
             confirmButton = {
-                TextButton(onClick = viewModel::dismissMergeError) { Text("OK") }
+                TextButton(onClick = viewModel::dismissActionError) { Text("OK") }
             },
         )
     }

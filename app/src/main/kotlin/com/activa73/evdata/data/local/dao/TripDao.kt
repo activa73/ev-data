@@ -43,8 +43,22 @@ interface TripDao {
     @Query("UPDATE trips SET isSynced = 1 WHERE id = :id")
     suspend fun markSynced(id: String)
 
-    @Query("UPDATE trips SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 WHERE id = :id")
+    @Query(
+        "UPDATE trips SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 " +
+            "WHERE id = :id AND endTime IS NOT NULL",
+    )
     suspend fun softDelete(id: String, deletedAt: Instant, updatedAt: Instant)
+
+    @Query(
+        "UPDATE trips SET deletedAt = :deletedAt, updatedAt = :updatedAt, isSynced = 0 " +
+            "WHERE id = :id AND endTime IS NULL AND NOT EXISTS " +
+            "(SELECT 1 FROM trip_points WHERE tripId = :id)",
+    )
+    suspend fun softDeleteEmptyActive(
+        id: String,
+        deletedAt: Instant,
+        updatedAt: Instant,
+    )
 
     @Query(
         "UPDATE trips SET deletedAt = :deletedAt, duplicateOf = :duplicateOf, " +

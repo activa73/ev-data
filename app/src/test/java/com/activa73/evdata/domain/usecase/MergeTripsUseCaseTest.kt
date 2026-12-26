@@ -167,6 +167,8 @@ class MergeTripsUseCaseTest {
         override suspend fun closeOpenTrips(endTime: Instant) = Unit
         override suspend fun markSynced(id: String) = Unit
         override suspend fun deleteTrip(id: String) = Unit
+        override suspend fun deleteTrips(ids: List<String>) = Unit
+        override suspend fun discardEmptyActiveTrip(id: String) = Unit
 
         override suspend fun mergeTrips(mergedTrip: Trip, mergedAwayId: String) {
             merged.add(mergedTrip to mergedAwayId)
