@@ -1,9 +1,7 @@
 package com.activa73.evdata.data.worker
 
 import android.content.Context
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -39,11 +37,6 @@ internal object TripStartMonitorScheduling {
     private fun buildRequest(startedAtMs: Long, delaySeconds: Long): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<TripStartMonitorWorker>()
             .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build(),
-            )
             .setInputData(workDataOf(KEY_STARTED_AT_MS to startedAtMs))
             .build()
 }

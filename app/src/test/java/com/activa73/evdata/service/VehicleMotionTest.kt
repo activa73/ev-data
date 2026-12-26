@@ -2,6 +2,8 @@ package com.activa73.evdata.service
 
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
+import com.activa73.evdata.domain.model.TelemetrySource
+import com.activa73.evdata.domain.model.VehicleTelemetryDetails
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -87,24 +89,111 @@ class VehicleMotionTest {
     }
 
     @Test
-    fun `bluetooth disconnect freezes trace even if telemetry says moving`() {
-        val decision = decideTraceRecording(
-            autoStarted = true,
-            bluetoothDisconnected = true,
-            gps = TripMovementAssessment(speedKmh = 50.0, moving = true),
-            telemetryMoving = true,
-            telemetryAgeMs = 1_000L,
+    fun `cached kamereon snapshot does not refresh telemetry freshness`() {
+        val dataAt = baseMs
+        val details = VehicleTelemetryDetails(
+            cockpitUpdatedAt = Instant.fromEpochMilliseconds(dataAt),
+        )
+        val first = TelemetrySnapshot(
+            timestamp = Instant.fromEpochMilliseconds(dataAt),
+            odometerKm = 1_000.0,
+            source = TelemetrySource.KAMEREON,
+            details = details,
+        )
+        val baseline = trackVehicleMotion(
+            state = VehicleMotionTrackerState(),
+            snapshot = first,
+            nowMs = dataAt,
+        ).state
+        val cached = first.copy(
+            timestamp = Instant.fromEpochMilliseconds(dataAt + 60_000L),
         )
 
-        assertFalse(decision.recordTrace)
-        assertFalse(decision.carMoving)
+        val update = trackVehicleMotion(
+            state = baseline,
+            snapshot = cached,
+            nowMs = dataAt + 60_000L,
+        )
+
+        assertNull(update.updatedAtMs)
+        assertNull(update.moving)
+    }
+
+    @Test
+    fun `repeated cached moving snapshot keeps original data timestamp`() {
+        val details = VehicleTelemetryDetails(
+            cockpitUpdatedAt = Instant.fromEpochMilliseconds(baseMs),
+        )
+        val baseline = trackVehicleMotion(
+            state = VehicleMotionTrackerState(),
+            snapshot = TelemetrySnapshot(
+                timestamp = Instant.fromEpochMilliseconds(baseMs),
+                odometerKm = 1_000.0,
+                source = TelemetrySource.KAMEREON,
+                details = details,
+            ),
+            nowMs = baseMs,
+        ).state
+        val moving = trackVehicleMotion(
+            state = baseline,
+            snapshot = TelemetrySnapshot(
+                timestamp = Instant.fromEpochMilliseconds(baseMs + 60_000L),
+                odometerKm = 1_000.1,
+                source = TelemetrySource.KAMEREON,
+                details = details.copy(
+                    cockpitUpdatedAt = Instant.fromEpochMilliseconds(baseMs + 60_000L),
+                ),
+            ),
+            nowMs = baseMs + 60_000L,
+        )
+        val cached = trackVehicleMotion(
+            state = moving.state,
+            snapshot = TelemetrySnapshot(
+                timestamp = Instant.fromEpochMilliseconds(baseMs + 120_000L),
+                odometerKm = 1_000.1,
+                source = TelemetrySource.KAMEREON,
+                details = details.copy(
+                    cockpitUpdatedAt = Instant.fromEpochMilliseconds(baseMs + 60_000L),
+                ),
+            ),
+            nowMs = baseMs + 120_000L,
+        )
+
+        assertTrue(moving.moving == true)
+        assertTrue(moving.updatedAtMs == baseMs + 60_000L)
+        assertTrue(cached.updatedAtMs == baseMs + 60_000L)
+    }
+
+    @Test
+    fun `bluetooth link loss no longer freezes replaying trace`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 20.0, moving = true),
+            telemetryMoving = null,
+            telemetryAgeMs = null,
+        )
+
+        assertTrue(decision.recordTrace)
+        assertTrue(decision.carMoving)
+    }
+
+    @Test
+    fun `fresh stationary telemetry does not block driving gps`() {
+        val decision = decideTraceRecording(
+            autoStarted = true,
+            gps = TripMovementAssessment(speedKmh = 50.0, moving = true),
+            telemetryMoving = false,
+            telemetryAgeMs = 10_000L,
+        )
+
+        assertTrue(decision.recordTrace)
+        assertTrue(decision.carMoving)
     }
 
     @Test
     fun `stationary vehicle telemetry ignores walking phone gps`() {
         val decision = decideTraceRecording(
             autoStarted = true,
-            bluetoothDisconnected = false,
             gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
             telemetryMoving = false,
             telemetryAgeMs = 10_000L,
@@ -117,7 +206,6 @@ class VehicleMotionTest {
     fun `moving vehicle telemetry allows slow maneuvers`() {
         val decision = decideTraceRecording(
             autoStarted = true,
-            bluetoothDisconnected = false,
             gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
             telemetryMoving = true,
             telemetryAgeMs = 10_000L,
@@ -130,21 +218,18 @@ class VehicleMotionTest {
     fun `stale telemetry falls back to car speed threshold and ignores walking`() {
         val walking = decideTraceRecording(
             autoStarted = true,
-            bluetoothDisconnected = false,
             gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
             telemetryMoving = null,
             telemetryAgeMs = null,
         )
         val driving = decideTraceRecording(
             autoStarted = true,
-            bluetoothDisconnected = false,
             gps = TripMovementAssessment(speedKmh = 20.0, moving = true),
             telemetryMoving = null,
             telemetryAgeMs = null,
         )
         val oldTelemetry = decideTraceRecording(
             autoStarted = true,
-            bluetoothDisconnected = false,
             gps = TripMovementAssessment(speedKmh = 20.0, moving = true),
             telemetryMoving = false,
             telemetryAgeMs = TELEMETRY_MOTION_FRESH_MS + 1_000L,
@@ -159,7 +244,6 @@ class VehicleMotionTest {
     fun `manual recording keeps existing gps behavior`() {
         val decision = decideTraceRecording(
             autoStarted = false,
-            bluetoothDisconnected = true,
             gps = TripMovementAssessment(speedKmh = 5.0, moving = true),
             telemetryMoving = false,
             telemetryAgeMs = 1_000L,

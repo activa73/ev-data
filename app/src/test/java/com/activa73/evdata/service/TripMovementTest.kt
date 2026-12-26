@@ -64,4 +64,11 @@ class TripMovementTest {
         assertTrue(shouldSampleLocation(nowMs = 12_500L, lastSampleMs = 10_000L))
         assertFalse(shouldSampleLocation(nowMs = 12_400L, lastSampleMs = 10_000L))
     }
+
+    @Test
+    fun `discards only trips without any gps point`() {
+        assertTrue(shouldDiscardEmptyTrip(0))
+        assertFalse(shouldDiscardEmptyTrip(1))
+        assertFalse(shouldDiscardEmptyTrip(12))
+    }
 }

@@ -8,7 +8,8 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.activa73.evdata.data.datastore.TripDetectionStore
-import com.activa73.evdata.data.worker.SyncScheduling
+import com.activa73.evdata.data.location.PhoneMotionSampler
+import com.activa73.evdata.data.location.isPhoneGpsMoving
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.TripAutoStartFailureReason
@@ -36,6 +37,7 @@ class TripAutoDetectionManager @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val detectionStore: TripDetectionStore,
     private val evaluateTripStateUseCase: EvaluateTripStateUseCase,
+    private val phoneMotionSampler: PhoneMotionSampler,
 ) : TripAutoDetectionController {
 
     @Volatile
@@ -58,14 +60,14 @@ class TripAutoDetectionManager @Inject constructor(
 
         return when (evaluation.decision) {
             TripDetectionDecision.START -> {
+                Log.d(TAG, "Démarrage automatique sur mouvement véhicule/Kamereon")
                 startRecording()
                 evaluation.decision
             }
 
-            TripDetectionDecision.STOP -> {
-                stopRecording(snapshot, activeTrip)
-                evaluation.decision
-            }
+            // L'arrêt est décidé par le service à partir du mouvement réel (GPS + télémétrie)
+            // et du timeout d'immobilité, jamais sur un seul snapshot Kamereon stationnaire.
+            TripDetectionDecision.STOP -> TripDetectionDecision.NONE
 
             TripDetectionDecision.NONE -> evaluation.decision
         }
@@ -73,8 +75,24 @@ class TripAutoDetectionManager @Inject constructor(
 
     override suspend fun evaluateCurrent(): TripDetectionDecision {
         val snapshot = runCatching { telemetryRepository.snapshot() }.getOrNull()
-            ?: return TripDetectionDecision.NONE
-        return evaluate(snapshot)
+        val telemetryDecision = snapshot?.let { evaluate(it) } ?: TripDetectionDecision.NONE
+        if (telemetryDecision == TripDetectionDecision.START) return telemetryDecision
+
+        val source = runCatching { settingsRepository.settings.first().telemetrySource }.getOrNull()
+        if (source == TelemetrySource.MOCK) return TripDetectionDecision.NONE
+        val activeTrip = runCatching { tripRepository.findActiveTrip() }.getOrNull() != null
+        if (!activeTrip) {
+            val gpsSpeed = phoneMotionSampler.currentSpeedKmh()
+            if (isPhoneGpsMoving(gpsSpeed)) {
+                Log.d(
+                    TAG,
+                    "Mouvement GPS détecté (${"%.1f".format(gpsSpeed)} km/h), démarrage automatique",
+                )
+                startRecording()
+                return TripDetectionDecision.START
+            }
+        }
+        return telemetryDecision
     }
 
     private suspend fun startRecording() {
@@ -125,19 +143,6 @@ class TripAutoDetectionManager @Inject constructor(
         Log.w(TAG, "Démarrage automatique du trajet impossible : ${reason.name}")
         detectionStore.saveAutoStartFailure(reason, System.currentTimeMillis())
         postTripAutoStartFailureNotification(context, tripAutoStartFailureMessage(reason))
-    }
-
-    private suspend fun stopRecording(snapshot: TelemetrySnapshot, activeTrip: com.activa73.evdata.domain.model.Trip?) {
-        val intent = Intent(context, TripRecordingService::class.java).apply {
-            action = TripRecordingService.ACTION_STOP
-        }
-        val requested = runCatching { context.startService(intent) }.isSuccess
-        if (!requested && activeTrip != null) {
-            tripRepository.updateTrip(
-                activeTrip.copy(summary = activeTrip.summary.copy(endTime = snapshot.timestamp)),
-            )
-            SyncScheduling.requestImmediate(context)
-        }
     }
 
     private companion object {

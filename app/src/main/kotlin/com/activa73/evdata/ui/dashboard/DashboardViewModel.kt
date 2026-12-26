@@ -91,6 +91,14 @@ class DashboardViewModel @Inject constructor(
             initialValue = null,
         )
 
+    val tripActive: StateFlow<Boolean> = tripRepository.observeTrips()
+        .map { trips -> trips.any { it.summary.endTime == null } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
     val pendingSyncCount: StateFlow<Int> = combine(
         tripRepository.observeTrips(),
         chargeRepository.observeCharges(),

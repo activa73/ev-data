@@ -36,3 +36,6 @@ internal fun assessTripMovement(
 
 internal fun shouldSampleLocation(nowMs: Long, lastSampleMs: Long): Boolean =
     lastSampleMs <= 0L || nowMs - lastSampleMs >= SAMPLE_INTERVAL_TOLERANCE_MS
+
+/** Un trajet sans aucun point GPS n'est jamais conservé dans l'historique. */
+internal fun shouldDiscardEmptyTrip(pointCount: Int): Boolean = pointCount <= 0

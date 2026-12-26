@@ -102,20 +102,27 @@ class TripRecordingService : Service() {
                 elapsedMs = elapsedMs,
             )
             val motionState = vehicleMotionState
+            val telemetryAgeMs = motionState.lastUpdatedAtMs?.let { nowMs - it }
             val decision = decideTraceRecording(
                 autoStarted = autoStarted,
-                bluetoothDisconnected = bluetoothDisconnectedAtMs != null,
                 gps = assessment,
                 telemetryMoving = motionState.lastMoving,
-                telemetryAgeMs = motionState.lastUpdatedAtMs?.let { nowMs - it },
+                telemetryAgeMs = telemetryAgeMs,
             )
+            if (lastLoggedTraceActive != decision.recordTrace) {
+                lastLoggedTraceActive = decision.recordTrace
+                Log.d(
+                    TAG,
+                    "Trace GPS=${decision.recordTrace} vitesse=${"%.1f".format(assessment.speedKmh)} km/h " +
+                        "gpsMoving=${assessment.moving} telemetryMoving=${motionState.lastMoving} " +
+                        "telemetryAgeMs=$telemetryAgeMs auto=$autoStarted",
+                )
+            }
             if (!decision.recordTrace) {
                 if (autoStarted) {
                     lastPoint = null
                     lastSampleMs = 0L
-                    if (summary != null && nowMs - lastMoveMs >= idleTimeoutMs) {
-                        scope.launch { finalizeAndStop() }
-                    }
+                    maybeFinalizeIfIdle(nowMs, "immobilité GPS")
                 }
                 return
             }
@@ -145,6 +152,7 @@ class TripRecordingService : Service() {
     private var consumedEnergyJ = 0.0
     private var recoveredEnergyJ = 0.0
     private var lastSampleMs = 0L
+    @Volatile
     private var lastMoveMs = 0L
     private var idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS
     private var lastFixLatitude: Double? = null
@@ -156,11 +164,10 @@ class TripRecordingService : Service() {
     private var liveBatteryPct: Int? = null
     private var tripCostPricing: TripCostPricing? = null
     private var batteryObservationJob: Job? = null
-    @Volatile
-    private var bluetoothDisconnectedAtMs: Long? = null
     private var bluetoothDisconnectJob: Job? = null
     @Volatile
     private var vehicleMotionState = VehicleMotionTrackerState()
+    private var lastLoggedTraceActive: Boolean? = null
     private val finalizeMutex = Mutex()
     private val tripPersistMutex = Mutex()
 
@@ -169,7 +176,7 @@ class TripRecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> startRecording(intent)
-            ACTION_STOP -> scope.launch { finalizeAndStop() }
+            ACTION_STOP -> scope.launch { finalizeAndStop(reason = "manuel") }
         }
         return START_STICKY
     }
@@ -215,10 +222,20 @@ class TripRecordingService : Service() {
         lastFixLongitude = null
         lastFixTimestampMs = 0L
         bluetoothMonitor.vehicleMac = null
-        bluetoothDisconnectedAtMs = null
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
-        vehicleMotionState = VehicleMotionTrackerState()
+        // Le démarrage auto vient d'être confirmé par un mouvement véhicule/GPS :
+        // on amorce la fenêtre de mouvement pour capter les premiers points sans attendre
+        // une nouvelle donnée Kamereon (fraîcheur limitée à TELEMETRY_MOTION_FRESH_MS).
+        vehicleMotionState = if (isAutoStart) {
+            VehicleMotionTrackerState(
+                lastMoving = true,
+                lastUpdatedAtMs = System.currentTimeMillis(),
+            )
+        } else {
+            VehicleMotionTrackerState()
+        }
+        lastLoggedTraceActive = null
 
         startJob = scope.launch {
             detectionStore.setAutoRecordingActive(autoStarted)
@@ -263,6 +280,7 @@ class TripRecordingService : Service() {
             lastMoveMs = System.currentTimeMillis()
             tripRepository.closeOpenTrips(now)
             tripRepository.insertTrip(Trip(summary = newSummary))
+            Log.d(TAG, "Trajet démarré id=${newSummary.id} auto=$autoStarted")
             observeBatteryDuringTrip(newSummary.id)
 
             withContext(Dispatchers.Main) {
@@ -277,23 +295,33 @@ class TripRecordingService : Service() {
         batteryObservationJob?.cancel()
         batteryObservationJob = scope.launch {
             while (summary?.id == tripId) {
-                val nowMs = System.currentTimeMillis()
                 val snapshot = withTimeoutOrNull(BATTERY_POLL_TIMEOUT_MS) {
                     runCatching { telemetryRepository.snapshot() }.getOrNull()
                 }
                 if (summary?.id != tripId) break
+                val observedAtMs = System.currentTimeMillis()
                 if (snapshot != null) {
-                    vehicleMotionState = trackVehicleMotion(
+                    val motion = trackVehicleMotion(
                         state = vehicleMotionState,
                         snapshot = snapshot,
-                        nowMs = nowMs,
-                    ).state
+                        nowMs = observedAtMs,
+                    )
+                    vehicleMotionState = motion.state
+                    val updatedAtMs = motion.updatedAtMs
+                    if (
+                        motion.moving == true &&
+                        updatedAtMs != null &&
+                        observedAtMs - updatedAtMs in 0..TELEMETRY_MOTION_FRESH_MS
+                    ) {
+                        lastMoveMs = observedAtMs
+                    }
                 }
                 val pct = snapshot?.batteryPct
                 if (pct != null && pct != liveBatteryPct) {
                     liveBatteryPct = pct
                     updateLiveTripMetrics()
                 }
+                maybeFinalizeIfIdle(observedAtMs, "immobilité")
                 delay(ACTIVE_BATTERY_POLL_INTERVAL_MS)
             }
         }
@@ -301,24 +329,17 @@ class TripRecordingService : Service() {
 
     private fun onVehicleBluetoothDisconnected() {
         if (!autoStarted || summary == null) return
-        val disconnectAtMs = System.currentTimeMillis()
-        bluetoothDisconnectedAtMs = disconnectAtMs
-        lastPoint = null
-        lastSampleMs = 0L
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = scope.launch {
             delay(BLUETOOTH_DISCONNECT_CONFIRM_MS)
             if (summary == null) return@launch
-            val confirmedAt = bluetoothDisconnectedAtMs ?: return@launch
-            bluetoothDisconnectedAtMs = null
             bluetoothDisconnectJob = null
-            finalizeAndStop(endTimeOverride = Instant.fromEpochMilliseconds(confirmedAt))
+            maybeFinalizeIfIdle(System.currentTimeMillis(), "déconnexion Bluetooth")
         }
     }
 
     private fun onVehicleBluetoothReconnected() {
         if (!autoStarted) return
-        bluetoothDisconnectedAtMs = null
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
     }
@@ -355,7 +376,7 @@ class TripRecordingService : Service() {
                 Manifest.permission.ACCESS_FINE_LOCATION,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            scope.launch { finalizeAndStop() }
+            scope.launch { finalizeAndStop(reason = "permission localisation révoquée") }
             return
         }
         val lastKnown = runCatching {
@@ -481,7 +502,26 @@ class TripRecordingService : Service() {
         )
     }
 
-    private suspend fun finalizeAndStop(endTimeOverride: Instant? = null) {
+    private fun maybeFinalizeIfIdle(nowMs: Long, reason: String) {
+        if (!autoStarted) return
+        if (summary == null) return
+        if (nowMs - lastMoveMs < idleTimeoutMs) return
+        scope.launch { finalizeAndStop(reason = reason) }
+    }
+
+    private suspend fun stopServiceForegroundAndSelf() {
+        withContext(Dispatchers.Main) {
+            unregisterLocationListener()
+            bluetoothMonitor.unregister()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private suspend fun finalizeAndStop(
+        endTimeOverride: Instant? = null,
+        reason: String = "arrêt",
+    ) {
         finalizeMutex.withLock {
             val finishedSummary = summary
             if (finishedSummary == null) {
@@ -492,8 +532,25 @@ class TripRecordingService : Service() {
             }
             summary = null
             batteryObservationJob?.cancel()
-            bluetoothDisconnectedAtMs = null
+            bluetoothDisconnectJob?.cancel()
             bluetoothDisconnectJob = null
+            val pointCount = sequence
+
+            // Un trajet sans aucun point GPS (appui involontaire, démarrage sans mouvement)
+            // ne doit pas rester dans l'historique.
+            if (shouldDiscardEmptyTrip(pointCount)) {
+                Log.d(
+                    TAG,
+                    "Trajet vide supprimé id=${finishedSummary.id} raison=$reason auto=$autoStarted",
+                )
+                tripPersistMutex.withLock {
+                    tripRepository.deleteTrip(finishedSummary.id)
+                }
+                detectionStore.setAutoRecordingActive(false)
+                runCatching { SyncScheduling.requestImmediate(applicationContext) }
+                stopServiceForegroundAndSelf()
+                return@withLock
+            }
 
             val specs = profile
             val endBattery = readBatteryPct(preferCache = false)
@@ -525,13 +582,13 @@ class TripRecordingService : Service() {
             detectionStore.setAutoRecordingActive(false)
             TripPostStopRefreshWorker.schedule(applicationContext, finishedSummary.id)
             runCatching { SyncScheduling.requestImmediate(applicationContext) }
-
-            withContext(Dispatchers.Main) {
-                unregisterLocationListener()
-                bluetoothMonitor.unregister()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
+            Log.d(
+                TAG,
+                "Trajet finalisé id=${finishedSummary.id} raison=$reason auto=$autoStarted " +
+                    "points=$pointCount distanceKm=${"%.2f".format(metrics.distanceKm)} " +
+                    "dureeSec=${metrics.durationSec}",
+            )
+            stopServiceForegroundAndSelf()
         }
     }
 

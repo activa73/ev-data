@@ -60,6 +60,22 @@ internal fun dashboardFreshnessLine(
 internal fun isCharging(snapshot: TelemetrySnapshot?): Boolean =
     snapshot?.chargingStatus == ChargingStatus.CHARGING
 
+/**
+ * Statut lisible : Kamereon ne fournit qu'un état de charge, pas un état de conduite.
+ * « En route » est donc dérivé du trajet actif (GPS), pas du statut de charge.
+ */
+internal fun vehicleStatusLabel(
+    telemetry: TelemetrySnapshot?,
+    tripActive: Boolean,
+): String = when {
+    telemetry?.chargingStatus == ChargingStatus.CHARGING -> "En charge"
+    tripActive -> "En route"
+    telemetry == null -> "—"
+    telemetry.chargingStatus == ChargingStatus.COMPLETE -> "Charge terminée"
+    telemetry.chargingStatus == ChargingStatus.IDLE -> "Stationnée"
+    else -> "Statut inconnu"
+}
+
 /** Ligne compacte affichée sous la barre, uniquement pendant la charge. */
 internal fun chargingDetailsLine(
     snapshot: TelemetrySnapshot?,

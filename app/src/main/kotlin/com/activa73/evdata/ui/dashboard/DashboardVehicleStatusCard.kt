@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.RenaultVcd
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
@@ -39,6 +38,7 @@ import kotlin.math.roundToInt
 internal fun VehicleStatusCard(
     profile: VehicleSpecs?,
     telemetry: TelemetrySnapshot?,
+    tripActive: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Card(
@@ -115,7 +115,7 @@ internal fun VehicleStatusCard(
                     maxLines = 1,
                 )
             }
-            Text(text = "Statut : ${statusLabel(telemetry)}")
+            Text(text = "Statut : ${vehicleStatusLabel(telemetry, tripActive)}")
             DashboardMetricLine(
                 kind = DashboardIconKind.ODOMETER,
                 text = "Kilométrage : ${telemetry?.odometerKm?.let { "%.0f km".format(it) } ?: "—"}",
@@ -233,13 +233,5 @@ private fun DashboardMetricIcon(kind: DashboardIconKind) {
     }
 }
 
-private fun statusLabel(telemetry: TelemetrySnapshot?): String {
-    if (telemetry == null) return "—"
-    return when (telemetry.chargingStatus) {
-        ChargingStatus.CHARGING -> "En charge"
-        ChargingStatus.COMPLETE -> "Charge terminée"
-        ChargingStatus.IDLE -> "Stationnée"
-        ChargingStatus.UNKNOWN -> "Statut inconnu"
-    }
-}
+
 

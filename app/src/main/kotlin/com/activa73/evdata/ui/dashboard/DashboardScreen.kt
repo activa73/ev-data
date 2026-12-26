@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -33,10 +34,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -66,6 +71,7 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val autoStartReady by viewModel.autoStartReady.collectAsStateWithLifecycle()
     val lastTrip by viewModel.lastTrip.collectAsStateWithLifecycle()
+    val tripActive by viewModel.tripActive.collectAsStateWithLifecycle()
     val lastCharge by viewModel.lastCharge.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
@@ -153,7 +159,24 @@ fun DashboardScreen(
         }
     }
 
-    val isRecording = lastTrip?.trip?.summary?.let { it.endTime == null } ?: false
+    var showStartConfirm by remember { mutableStateOf(false) }
+    val requestStartRecording: () -> Unit = {
+        if (
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            startRecordingNow()
+        } else {
+            permissionsLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ),
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -212,6 +235,7 @@ fun DashboardScreen(
             VehicleStatusCard(
                 profile = state.profile,
                 telemetry = state.telemetry,
+                tripActive = tripActive,
                 onClick = onOpenVehicleDetails,
             )
             if (!autoStartReady && state.telemetry?.source != TelemetrySource.MOCK) {
@@ -244,34 +268,22 @@ fun DashboardScreen(
             }
             Button(
                 onClick = {
-                    if (isRecording) {
+                    if (tripActive) {
                         stopRecordingNow()
-                    } else if (
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                        ) == PackageManager.PERMISSION_GRANTED
-                    ) {
-                        startRecordingNow()
                     } else {
-                        permissionsLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ),
-                        )
+                        showStartConfirm = true
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isRecording) R5Red else R5Green,
+                    containerColor = if (tripActive) R5Red else R5Green,
                     contentColor = Color.White,
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                if (isRecording) {
+                if (tripActive) {
                     Icon(
                         painter = painterResource(R.drawable.ic_trip_stop),
                         contentDescription = null,
@@ -284,7 +296,7 @@ fun DashboardScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isRecording) "Arrêter le trajet" else "Démarrer le trajet",
+                    text = if (tripActive) "Arrêter le trajet" else "Démarrer le trajet",
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
@@ -302,5 +314,33 @@ fun DashboardScreen(
                 },
             )
         }
+    }
+
+    if (showStartConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStartConfirm = false },
+            title = { Text("Démarrer un trajet ?") },
+            text = {
+                Text(
+                    "L’enregistrement GPS démarre immédiatement. " +
+                        "Utilise ce bouton uniquement pour un départ manuel.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showStartConfirm = false
+                        requestStartRecording()
+                    },
+                ) {
+                    Text("Démarrer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartConfirm = false }) {
+                    Text("Annuler")
+                }
+            },
+        )
     }
 }

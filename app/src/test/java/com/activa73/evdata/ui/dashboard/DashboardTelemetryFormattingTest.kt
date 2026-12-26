@@ -1,5 +1,6 @@
 package com.activa73.evdata.ui.dashboard
 
+import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.VehicleTelemetryDetails
@@ -151,5 +152,20 @@ class DashboardTelemetryFormattingTest {
         assertEquals("7 kW", formatChargingPower(7.0))
         assertEquals("7,4 kW", formatChargingPower(7.4))
         assertNull(formatChargingPower(null))
+    }
+
+    @Test
+    fun `vehicle status shows en route when a trip is active`() {
+        val idle = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            chargingStatus = ChargingStatus.IDLE,
+        )
+        val charging = idle.copy(chargingStatus = ChargingStatus.CHARGING)
+
+        assertEquals("Stationnée", vehicleStatusLabel(idle, tripActive = false))
+        assertEquals("En route", vehicleStatusLabel(idle, tripActive = true))
+        assertEquals("En charge", vehicleStatusLabel(charging, tripActive = true))
+        assertEquals("En route", vehicleStatusLabel(null, tripActive = true))
+        assertEquals("—", vehicleStatusLabel(null, tripActive = false))
     }
 }

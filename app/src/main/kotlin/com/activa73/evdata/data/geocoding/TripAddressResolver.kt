@@ -51,7 +51,7 @@ class TripAddressResolver @Inject constructor(
         String.format(Locale.US, "%.4f, %.4f", latitude, longitude)
 
     private companion object {
-        const val NO_POINT = "Adresse indisponible"
+        const val NO_POINT = "Aucun point GPS enregistré"
         const val IN_PROGRESS = "Trajet en cours…"
     }
 }
