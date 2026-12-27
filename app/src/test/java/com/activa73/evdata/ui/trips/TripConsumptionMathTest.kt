@@ -232,7 +232,6 @@ class TripConsumptionMathTest {
         assertEquals(3_000L, summary.durationSec)
         assertEquals(5.0, summary.energyKwh ?: 0.0, 1e-9)
         assertEquals(5.0 / 30.0 * 100.0, summary.consumptionKwh100Km ?: 0.0, 1e-9)
-        assertEquals(3.0, summary.costEur, 1e-9)
         assertEquals(Instant.parse("2026-12-20T11:00:00Z"), summary.chargedAt)
         assertNotNull(summary.series)
     }

@@ -169,9 +169,7 @@ fun TripsScreen(
                     state.items.any { it.consumptionSeries != null }
                 ) {
                     item(key = "consumption-legend") {
-                        ConsumptionLegend(
-                            referenceKwh100Km = state.referenceConsumptionKwh100Km,
-                        )
+                        ConsumptionLegend()
                     }
                 }
                 if (state.items.isEmpty()) {

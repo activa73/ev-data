@@ -110,27 +110,15 @@ fun ConsumptionSparkline(
 
 @Composable
 fun ConsumptionLegend(
-    referenceKwh100Km: Double?,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            LegendItem(color = R5Green, label = "sous la moyenne")
-            LegendItem(color = R5Orange, label = "au-dessus")
-        }
-        if (referenceKwh100Km != null) {
-            Text(
-                text = "Moyenne habituelle : %.1f kWh/100 km".format(referenceKwh100Km),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        LegendItem(color = R5Green, label = "sous la moyenne")
+        LegendItem(color = R5Orange, label = "au-dessus")
     }
 }
 
@@ -216,13 +204,6 @@ fun SinceLastChargeCard(
                     label = "Durée",
                     value = formatDurationHhMm(summary.durationSec),
                     modifier = Modifier.weight(1f),
-                )
-            }
-            if (summary.costEur > 0.0) {
-                Text(
-                    text = "Coût estimé : %.2f €".format(summary.costEur),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -25,7 +25,6 @@ data class SinceLastChargeSummary(
     val durationSec: Long,
     val energyKwh: Double?,
     val consumptionKwh100Km: Double?,
-    val costEur: Double,
     val chargedAt: Instant,
     val series: ConsumptionSeries?,
 )
@@ -158,9 +157,6 @@ internal fun computeSinceLastCharge(
         }
     }
     val energyKwh = if (hasEnergy) totalEnergyKwh else null
-    val costEur = relevant.sumOf {
-        (it.trip.metrics.estimatedCostEur ?: 0.0).coerceAtLeast(0.0)
-    }
     val segments = relevant.flatMap { consumptionSegments(it.trip.points) }
     return SinceLastChargeSummary(
         tripCount = relevant.size,
@@ -172,7 +168,6 @@ internal fun computeSinceLastCharge(
         } else {
             null
         },
-        costEur = costEur,
         chargedAt = cutoff,
         series = buildConsumptionSeries(segments),
     )
