@@ -19,6 +19,7 @@ data class YearPeriodStats(
     override val chargeCount: Int = 0,
     override val chargingCostEur: Double = 0.0,
     override val powerConsumptionKwh100Km: Double? = null,
+    override val powerDistanceKm: Double = 0.0,
     override val powerTripCount: Int = 0,
 ) : StatsBucket
 
@@ -68,6 +69,7 @@ class BuildAllTimeStatsUseCase @Inject constructor() {
                 chargeCount = yearCharges.size,
                 chargingCostEur = yearCharges.sumOf { it.costEur ?: 0.0 },
                 powerConsumptionKwh100Km = power.consumptionKwh100Km,
+                powerDistanceKm = power.distanceKm,
                 powerTripCount = power.poweredTripCount,
             )
         }

@@ -47,6 +47,7 @@ class BuildYearlyStatsUseCase @Inject constructor() {
                 chargeCount = weekCharges.size,
                 chargingCostEur = weekCharges.sumOf { it.costEur ?: 0.0 },
                 powerConsumptionKwh100Km = power.consumptionKwh100Km,
+                powerDistanceKm = power.distanceKm,
                 powerTripCount = power.poweredTripCount,
             )
         }

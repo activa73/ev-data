@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -239,6 +240,11 @@ private fun DailyStatsChart(
     } else {
         emptyList()
     }
+    val powerAverage = if (showPowerSplit) {
+        powerConsumptionAverageKwh100Km(days)
+    } else {
+        null
+    }
     val averagePositive = selectedMetric.averagePositive(days)
     val averageNegative = selectedMetric.averageNegative(days)
     val showAverage = selectedMetric.showsAverage()
@@ -283,6 +289,7 @@ private fun DailyStatsChart(
                 gridColor = colors.outlineVariant,
                 labelColor = labelColor,
                 powerValues = powerValues,
+                powerAverage = powerAverage,
                 showAverage = showAverage,
             )
 
@@ -303,7 +310,7 @@ private fun DailyStatsChart(
                                 .drawBehind { drawTractionHatch(colors.primary) },
                         )
                         Text(
-                            text = "Traction (powerKw)",
+                            text = "Traction estimée",
                             style = MaterialTheme.typography.bodySmall,
                             color = labelColor,
                         )
@@ -331,26 +338,50 @@ private fun DailyStatsChart(
             }
 
             if (showAverage) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(18.dp)
-                            .height(2.dp)
-                            .background(colors.error),
-                    )
-                    Text(
-                        text = if (selectedMetric.isBidirectional) {
-                            "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)} / " +
-                                selectedMetric.formatWithUnit(-averageNegative)
-                        } else {
-                            "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = labelColor,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(2.dp)
+                                .background(colors.error),
+                        )
+                        Text(
+                            text = if (selectedMetric.isBidirectional) {
+                                "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)} / " +
+                                    selectedMetric.formatWithUnit(-averageNegative)
+                            } else {
+                                "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = labelColor,
+                        )
+                    }
+                    if (powerAverage != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height(8.dp)
+                                    .drawBehind { drawTractionHatch(colors.error) },
+                            )
+                            Text(
+                                text = "Moyenne traction estimée : " +
+                                    selectedMetric.formatWithUnit(powerAverage),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = labelColor,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -401,6 +432,7 @@ private fun DailyBarChart(
     gridColor: Color,
     labelColor: Color,
     powerValues: List<Double?> = emptyList(),
+    powerAverage: Double? = null,
     showAverage: Boolean = true,
 ) {
     val compact = positiveValues.size > 10
@@ -646,6 +678,15 @@ private fun DailyBarChart(
                                 strokeWidth = 2.dp.toPx(),
                             )
                         }
+                        if (!metric.isBidirectional &&
+                            powerAverage != null &&
+                            powerAverage > 0.0 &&
+                            positiveChartMax > 0.0
+                        ) {
+                            val ratio = (powerAverage / positiveChartMax).toFloat().coerceIn(0f, 1f)
+                            val y = size.height * (1f - ratio)
+                            drawHatchedAverageLine(averageColor, y)
+                        }
                     }
                 }
             }
@@ -691,6 +732,45 @@ internal fun tractionConsumptionShare(totalValue: Double, powerValue: Double?): 
     if (!totalValue.isFinite() || totalValue <= 0.0) return 0f
     val power = powerValue?.takeIf { it.isFinite() && it > 0.0 } ?: return 0f
     return (minOf(power, totalValue) / totalValue).toFloat().coerceIn(0f, 1f)
+}
+
+internal fun powerConsumptionAverageKwh100Km(buckets: List<StatsBucket>): Double? {
+    val active = buckets.filter {
+        it.powerDistanceKm > 0.0 && it.powerConsumptionKwh100Km != null
+    }
+    val totalDistanceKm = active.sumOf { it.powerDistanceKm }
+    if (totalDistanceKm <= 0.0) return null
+    val weighted = active.sumOf {
+        (it.powerConsumptionKwh100Km ?: 0.0) * it.powerDistanceKm
+    }
+    return weighted / totalDistanceKm
+}
+
+private fun DrawScope.drawHatchedAverageLine(color: Color, y: Float) {
+    val halfBand = 4.dp.toPx()
+    val top = (y - halfBand).coerceAtLeast(0f)
+    val bottom = (y + halfBand).coerceAtMost(size.height)
+    val bandHeight = bottom - top
+    if (bandHeight <= 0f) return
+    clipRect(left = 0f, top = top, right = size.width, bottom = bottom) {
+        drawRect(
+            color = color.copy(alpha = 0.18f),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, bandHeight),
+        )
+        val spacing = 4.dp.toPx()
+        val stroke = 1.5.dp.toPx()
+        var x = -bandHeight
+        while (x < size.width) {
+            drawLine(
+                color = color,
+                start = Offset(x, bottom),
+                end = Offset(x + bandHeight, top),
+                strokeWidth = stroke,
+            )
+            x += spacing
+        }
+    }
 }
 
 private fun DrawScope.drawTractionHatch(barColor: Color) {

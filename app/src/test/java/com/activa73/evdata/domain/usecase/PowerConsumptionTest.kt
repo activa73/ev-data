@@ -139,6 +139,7 @@ class PowerConsumptionTest {
         val tuesday = stats.days.first { it.date.dayOfMonth == 22 }
         assertNotNull(monday.powerConsumptionKwh100Km)
         assertEquals(1, monday.powerTripCount)
+        assert(monday.powerDistanceKm > 0.0)
         assertEquals(1, tuesday.powerTripCount)
     }
 }
