@@ -2,6 +2,7 @@ package com.activa73.evdata.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,25 +22,38 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.usecase.AllTimeStats
+import com.activa73.evdata.domain.usecase.DailyStats
 import com.activa73.evdata.domain.usecase.MIN_POWER_TRIPS_FOR_CONSUMPTION_CHART
 import com.activa73.evdata.domain.usecase.MonthlyStats
 import com.activa73.evdata.domain.usecase.StatsBucket
+import com.activa73.evdata.domain.usecase.WeeklyPeriodStats
 import com.activa73.evdata.domain.usecase.WeeklyStats
+import com.activa73.evdata.domain.usecase.YearPeriodStats
 import com.activa73.evdata.domain.usecase.YearlyStats
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -283,6 +297,7 @@ private fun DailyStatsChart(
                 positiveChartMax = positiveChartMax,
                 negativeChartMax = negativeChartMax,
                 metric = selectedMetric,
+                buckets = days,
                 dayLabels = dayLabels,
                 barColor = colors.primary,
                 averageColor = colors.error,
@@ -426,6 +441,7 @@ private fun DailyBarChart(
     positiveChartMax: Double,
     negativeChartMax: Double,
     metric: StatsMetric,
+    buckets: List<StatsBucket>,
     dayLabels: List<String>,
     barColor: Color,
     averageColor: Color,
@@ -444,6 +460,14 @@ private fun DailyBarChart(
     }
     val textMeasurer = rememberTextMeasurer()
     val axisLabelStyle = MaterialTheme.typography.labelSmall
+    val tooltipTitleStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val tooltipTextStyle = MaterialTheme.typography.labelSmall
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val tooltipTextColor = MaterialTheme.colorScheme.onSurface
+    var selectedIndex by remember(positiveValues, negativeValues, metric, buckets) {
+        mutableStateOf<Int?>(null)
+    }
     val zeroFraction = if (metric.isBidirectional) {
         bidirectionalZeroFraction(positiveChartMax, negativeChartMax)
     } else {
@@ -504,7 +528,27 @@ private fun DailyBarChart(
                 }
             }
 
-            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(positiveValues, negativeValues, barSpacing) {
+                        detectTapGestures { offset ->
+                            val horizontalPaddingPx = 2.dp.toPx()
+                            val index = statsBarIndexAt(
+                                x = offset.x,
+                                width = size.width.toFloat(),
+                                count = positiveValues.size,
+                                horizontalPaddingPx = horizontalPaddingPx,
+                                spacingPx = barSpacing.toPx(),
+                            )
+                            selectedIndex = index?.takeIf { candidate ->
+                                positiveValues.getOrElse(candidate) { 0.0 } > 0.0 ||
+                                    negativeValues.getOrElse(candidate) { 0.0 } > 0.0
+                            }
+                        }
+                    },
+            ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val ys = if (metric.isBidirectional) {
                         listOf(
@@ -689,6 +733,76 @@ private fun DailyBarChart(
                         }
                     }
                 }
+
+                val activeIndex = selectedIndex
+                if (activeIndex != null && activeIndex in positiveValues.indices) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val lines = statsTooltipLines(
+                            bucket = buckets.getOrNull(activeIndex) ?: return@Canvas,
+                            metric = metric,
+                            powerValue = powerValues.getOrNull(activeIndex),
+                        )
+                        if (lines.isEmpty()) return@Canvas
+                        val horizontalPadding = 2.dp.toPx()
+                        val spacing = barSpacing.toPx()
+                        val count = positiveValues.size.coerceAtLeast(1)
+                        val totalSpacing = spacing * (count - 1).coerceAtLeast(0)
+                        val slotWidth =
+                            ((size.width - horizontalPadding * 2 - totalSpacing) / count)
+                                .coerceAtLeast(1f)
+                        val barCenter = horizontalPadding +
+                            activeIndex * (slotWidth + spacing) +
+                            slotWidth / 2f
+                        drawLine(
+                            color = barColor.copy(alpha = 0.45f),
+                            start = Offset(barCenter, 0f),
+                            end = Offset(barCenter, size.height),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                        val layouts = lines.mapIndexed { lineIndex, line ->
+                            textMeasurer.measure(
+                                text = line,
+                                style = if (lineIndex == 0) tooltipTitleStyle else tooltipTextStyle,
+                            )
+                        }
+                        val padding = 6.dp.toPx()
+                        val lineGap = 1.dp.toPx()
+                        val textWidth = layouts.maxOf { it.size.width }.toFloat()
+                        val textHeight = layouts.sumOf { it.size.height } +
+                            lineGap * (layouts.size - 1).coerceAtLeast(0)
+                        val tooltipWidth = textWidth + padding * 2f
+                        val tooltipHeight = textHeight + padding * 2f
+                        val edge = 2.dp.toPx()
+                        val tooltipX = (barCenter - tooltipWidth / 2f).coerceIn(
+                            edge,
+                            (size.width - tooltipWidth - edge).coerceAtLeast(edge),
+                        )
+                        val tooltipY = edge
+                        val radius = 6.dp.toPx()
+                        drawRoundRect(
+                            color = surfaceColor.copy(alpha = 0.95f),
+                            topLeft = Offset(tooltipX, tooltipY),
+                            size = Size(tooltipWidth, tooltipHeight),
+                            cornerRadius = CornerRadius(radius, radius),
+                        )
+                        drawRoundRect(
+                            color = outlineColor,
+                            topLeft = Offset(tooltipX, tooltipY),
+                            size = Size(tooltipWidth, tooltipHeight),
+                            cornerRadius = CornerRadius(radius, radius),
+                            style = Stroke(width = 1.dp.toPx()),
+                        )
+                        var lineTop = tooltipY + padding
+                        layouts.forEach { layout ->
+                            drawText(
+                                textLayoutResult = layout,
+                                color = tooltipTextColor,
+                                topLeft = Offset(tooltipX + padding, lineTop),
+                            )
+                            lineTop += layout.size.height + lineGap
+                        }
+                    }
+                }
             }
         }
 
@@ -721,6 +835,59 @@ private fun DailyBarChart(
         }
     }
 }
+
+internal fun statsTooltipTitle(bucket: StatsBucket): String? = when (bucket) {
+    is DailyStats -> TooltipDateFormatter.format(bucket.date)
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.FRENCH) else it.toString() }
+    is WeeklyPeriodStats -> "Semaine ${bucket.weekNumber}"
+    is YearPeriodStats -> "Année ${bucket.year}"
+    else -> null
+}
+
+internal fun statsTooltipLines(
+    bucket: StatsBucket,
+    metric: StatsMetric,
+    powerValue: Double? = null,
+): List<String> {
+    val title = statsTooltipTitle(bucket) ?: return emptyList()
+    val positive = metric.positiveValue(bucket) ?: 0.0
+    val negative = metric.negativeValue(bucket) ?: 0.0
+    val valueLines = when (metric) {
+        StatsMetric.ENERGY -> listOf(
+            "Énergie brute : ${metric.formatWithUnit(positive)}",
+            "Énergie récupérée : ${metric.formatWithUnit(negative)}",
+        )
+        else -> listOf("${metric.label} : ${metric.formatWithUnit(positive)}")
+    }
+    val extraLines = if (
+        metric == StatsMetric.AVG_CONSUMPTION &&
+        powerValue != null &&
+        powerValue > 0.0
+    ) {
+        listOf("Traction estimée : ${metric.formatWithUnit(powerValue)}")
+    } else {
+        emptyList()
+    }
+    return listOf(title) + valueLines + extraLines
+}
+
+internal fun statsBarIndexAt(
+    x: Float,
+    width: Float,
+    count: Int,
+    horizontalPaddingPx: Float,
+    spacingPx: Float,
+): Int? {
+    if (count <= 0 || width <= 0f) return null
+    val totalSpacing = spacingPx * (count - 1).coerceAtLeast(0)
+    val slotWidth = (width - horizontalPaddingPx * 2 - totalSpacing) / count
+    if (!slotWidth.isFinite() || slotWidth <= 0f) return null
+    val step = slotWidth + spacingPx
+    return floor((x - horizontalPaddingPx) / step).toInt().coerceIn(0, count - 1)
+}
+
+private val TooltipDateFormatter =
+    DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
 
 internal fun bidirectionalZeroFraction(positiveMax: Double, negativeMax: Double): Float {
     val total = positiveMax + negativeMax
