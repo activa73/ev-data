@@ -78,6 +78,15 @@ enum class StatsMetric(
         else -> null
     }
 
+    fun showsAverage(): Boolean = this != TRIPS && this != RECHARGE
+
+    private fun activeBuckets(buckets: List<StatsBucket>): List<StatsBucket> =
+        if (isChargingMetric) {
+            buckets.filter { it.chargeCount > 0 }
+        } else {
+            buckets.filter { it.tripCount > 0 }
+        }
+
     fun averagePositive(buckets: List<StatsBucket>): Double {
         if (this == AVG_CONSUMPTION) {
             val weightedBuckets = buckets.filter {
@@ -90,12 +99,12 @@ enum class StatsMetric(
             }
             return weightedEnergy / totalDistanceKm
         }
-        val values = buckets.mapNotNull { positiveValue(it) }
+        val values = activeBuckets(buckets).mapNotNull { positiveValue(it) }
         return if (values.isEmpty()) 0.0 else values.average()
     }
 
     fun averageNegative(buckets: List<StatsBucket>): Double {
-        val values = buckets.mapNotNull { negativeValue(it) }
+        val values = activeBuckets(buckets).mapNotNull { negativeValue(it) }
         return if (values.isEmpty()) 0.0 else values.average()
     }
 
@@ -219,6 +228,7 @@ private fun DailyStatsChart(
     }
     val averagePositive = selectedMetric.averagePositive(days)
     val averageNegative = selectedMetric.averageNegative(days)
+    val showAverage = selectedMetric.showsAverage()
     val chartMax = niceAxisMax(
         if (selectedMetric.isBidirectional) {
             maxOf(positiveValues.maxOrNull() ?: 0.0, negativeValues.maxOrNull() ?: 0.0)
@@ -260,6 +270,7 @@ private fun DailyStatsChart(
                 gridColor = colors.outlineVariant,
                 labelColor = labelColor,
                 powerValues = powerValues,
+                showAverage = showAverage,
             )
 
             if (showPowerSplit) {
@@ -306,26 +317,28 @@ private fun DailyStatsChart(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(18.dp)
-                        .height(2.dp)
-                        .background(colors.error),
-                )
-                Text(
-                    text = if (selectedMetric.isBidirectional) {
-                        "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)} / " +
-                            selectedMetric.formatWithUnit(-averageNegative)
-                    } else {
-                        "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = labelColor,
-                )
+            if (showAverage) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(18.dp)
+                            .height(2.dp)
+                            .background(colors.error),
+                    )
+                    Text(
+                        text = if (selectedMetric.isBidirectional) {
+                            "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)} / " +
+                                selectedMetric.formatWithUnit(-averageNegative)
+                        } else {
+                            "Moyenne : ${selectedMetric.formatWithUnit(averagePositive)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = labelColor,
+                    )
+                }
             }
 
             val (drivingMetrics, chargingMetrics) = StatsMetric.entries.partition {
@@ -374,6 +387,7 @@ private fun DailyBarChart(
     gridColor: Color,
     labelColor: Color,
     powerValues: List<Double?> = emptyList(),
+    showAverage: Boolean = true,
 ) {
     val compact = positiveValues.size > 10
     val barSpacing = if (compact) 1.dp else 4.dp
@@ -528,7 +542,7 @@ private fun DailyBarChart(
                 }
 
                 Canvas(modifier = Modifier.matchParentSize()) {
-                    if (chartMax > 0.0) {
+                    if (showAverage && chartMax > 0.0) {
                         if (metric.isBidirectional) {
                             if (averagePositive > 0.0) {
                                 val ratio = (averagePositive / chartMax).toFloat().coerceIn(0f, 1f)
