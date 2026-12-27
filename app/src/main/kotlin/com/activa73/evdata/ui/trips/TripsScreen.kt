@@ -326,18 +326,18 @@ private fun TripJournalTotalCard(totals: TripJournalTotals) {
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TripTotalMetric(
                     kind = MetricKind.DISTANCE,
                     value = "%.1f km".format(totals.distanceKm),
-                    modifier = Modifier.weight(1.0f),
+                    modifier = Modifier.weight(1.25f),
                 )
                 TripTotalMetric(
                     kind = MetricKind.DURATION,
                     value = formatDurationHhMm(totals.durationSec),
-                    modifier = Modifier.weight(0.85f),
+                    modifier = Modifier.weight(0.8f),
                 )
                 TripTotalMetric(
                     kind = MetricKind.CONSUMPTION,
@@ -348,7 +348,7 @@ private fun TripJournalTotalCard(totals: TripJournalTotals) {
                 TripTotalMetric(
                     kind = MetricKind.COST,
                     value = "%.2f €".format(totals.costEur),
-                    modifier = Modifier.weight(0.95f),
+                    modifier = Modifier.weight(0.9f),
                 )
             }
         }
@@ -364,7 +364,7 @@ private fun TripTotalMetric(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         MetricIcon(kind)
         Text(

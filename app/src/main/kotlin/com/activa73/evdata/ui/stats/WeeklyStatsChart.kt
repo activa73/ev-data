@@ -371,7 +371,7 @@ private fun DailyStatsChart(
                             Box(
                                 modifier = Modifier
                                     .width(18.dp)
-                                    .height(8.dp)
+                                    .height(2.dp)
                                     .drawBehind { drawTractionHatch(colors.error) },
                             )
                             Text(
@@ -747,7 +747,7 @@ internal fun powerConsumptionAverageKwh100Km(buckets: List<StatsBucket>): Double
 }
 
 private fun DrawScope.drawHatchedAverageLine(color: Color, y: Float) {
-    val halfBand = 4.dp.toPx()
+    val halfBand = 1.dp.toPx()
     val top = (y - halfBand).coerceAtLeast(0f)
     val bottom = (y + halfBand).coerceAtMost(size.height)
     val bandHeight = bottom - top
