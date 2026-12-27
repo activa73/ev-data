@@ -2,6 +2,8 @@ package com.activa73.evdata.ui.trips
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -22,9 +25,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -34,11 +39,12 @@ import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.ui.common.ChartTooltipAnchor
 import com.activa73.evdata.ui.common.ChartTooltipContent
 import com.activa73.evdata.ui.common.ChartTooltipLine
-import com.activa73.evdata.ui.common.detectChartSelectionGesture
+import com.activa73.evdata.ui.common.chartSelectionAfterTap
 import com.activa73.evdata.ui.common.drawChartTooltip
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sqrt
 
 private val SpeedColor = Color(0xFF1E88E5)
 private val PowerColor = Color(0xFFF57C00)
@@ -65,6 +71,7 @@ fun TripChart(
     if (points.isEmpty()) return
 
     val geometry = remember(points) { computeTripChartGeometry(points) }
+    val viewportState = remember(points) { mutableStateOf(TripChartViewport()) }
     val speedScale = remember(points) {
         speedAxisScale(points.maxOfOrNull { it.speedKmh } ?: 0.0)
     }
@@ -128,23 +135,122 @@ fun TripChart(
                 .fillMaxWidth()
                 .height(230.dp)
                 .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectChartSelectionGesture(
-                        currentSelection = { currentSelectedIndex },
-                        onSelectionChange = { currentOnPointSelected(it) },
-                        targetAt = { x, width ->
-                            if (x < leftMarginPx || x > (width - rightMarginPx)) {
-                                null
-                            } else {
-                                nearestPointIndex(
-                                    x = x,
-                                    width = width.toInt(),
-                                    leftMarginPx = leftMarginPx,
-                                    rightMarginPx = rightMarginPx,
-                                    fractions = geometry.xFractions,
+                    fun targetAt(x: Float, width: Float): Int? {
+                        if (x < leftMarginPx || x > (width - rightMarginPx)) return null
+                        val viewport = viewportState.value
+                        return nearestTripPointIndex(
+                            x = x,
+                            width = width.toInt(),
+                            leftMarginPx = leftMarginPx,
+                            rightMarginPx = rightMarginPx,
+                            fractions = geometry.xFractions,
+                            viewStart = viewport.startFraction,
+                            viewEnd = viewport.endFraction,
+                        )
+                    }
+
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        val primaryId = down.id
+                        var dragging = false
+                        var transforming = false
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var previousCentroidX = 0f
+                        var previousDistance = 0f
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) {
+                                val change = event.changes
+                                    .firstOrNull { it.id == primaryId }
+                                    ?: event.changes.lastOrNull()
+                                if (change != null) {
+                                    change.consume()
+                                    if (!transforming) {
+                                        if (dragging) {
+                                            currentOnPointSelected(null)
+                                        } else {
+                                            currentOnPointSelected(
+                                                chartSelectionAfterTap(
+                                                    current = currentSelectedIndex,
+                                                    target = targetAt(
+                                                        change.position.x,
+                                                        size.width.toFloat(),
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                                break
+                            }
+                            if (pressed.size >= 2) {
+                                if (!transforming) {
+                                    transforming = true
+                                    dragging = false
+                                    currentOnPointSelected(null)
+                                }
+                                val first = pressed[0]
+                                val second = pressed[1]
+                                val centroidX = (first.position.x + second.position.x) / 2f
+                                val distance = pointerDistance(first.position, second.position)
+                                if (previousDistance > 0f) {
+                                    val plotWidth =
+                                        (size.width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
+                                    val currentViewport = viewportState.value
+                                    val focusFraction =
+                                        currentViewport.startFraction +
+                                            ((centroidX - leftMarginPx) / plotWidth)
+                                                .coerceIn(0f, 1f) * currentViewport.span
+                                    val zoomFactor = (distance / previousDistance)
+                                        .takeIf { it.isFinite() && it > 0f }
+                                        ?: 1f
+                                    val zoomed = zoomTripChartViewport(
+                                        viewport = currentViewport,
+                                        zoomFactor = zoomFactor,
+                                        focusFraction = focusFraction,
+                                    )
+                                    val panDelta =
+                                        -((centroidX - previousCentroidX) / plotWidth) * zoomed.span
+                                    viewportState.value = panTripChartViewport(zoomed, panDelta)
+                                }
+                                previousCentroidX = centroidX
+                                previousDistance = distance
+                                event.changes.forEach { it.consume() }
+                                continue
+                            }
+                            if (transforming) {
+                                event.changes.forEach { it.consume() }
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == primaryId }
+                                ?: event.changes.firstOrNull { it.pressed }
+                                ?: continue
+                            if (!change.pressed) {
+                                change.consume()
+                                continue
+                            }
+                            totalDx += change.positionChange().x
+                            totalDy += change.positionChange().y
+                            if (!dragging) {
+                                val absDx = abs(totalDx)
+                                val absDy = abs(totalDy)
+                                if (absDx > viewConfiguration.touchSlop && absDx > absDy) {
+                                    dragging = true
+                                } else if (absDy > viewConfiguration.touchSlop && absDy > absDx) {
+                                    break
+                                }
+                            }
+                            if (dragging) {
+                                change.consume()
+                                currentOnPointSelected(
+                                    targetAt(change.position.x, size.width.toFloat()),
                                 )
                             }
-                        },
-                    )
+                        }
+                    }
                 },
         ) {
             val plotLeft = leftMarginPx
@@ -153,9 +259,15 @@ fun TripChart(
             val plotBottom = (size.height - bottomPaddingPx).coerceAtLeast(plotTop + 1f)
             val plotWidth = plotRight - plotLeft
             val plotHeight = plotBottom - plotTop
+            val viewport = viewportState.value
+            val viewStart = viewport.startFraction
+            val viewSpan = viewport.span
+
+            fun xAtFraction(fraction: Float): Float =
+                plotLeft + ((fraction - viewStart) / viewSpan) * plotWidth
 
             fun xAt(index: Int): Float =
-                plotLeft + geometry.xFractions.getOrElse(index) { 0f } * plotWidth
+                xAtFraction(geometry.xFractions.getOrElse(index) { 0f })
 
             fun speedY(speedKmh: Double): Float {
                 val ratio = ((speedKmh - speedScale.min) / (speedScale.max - speedScale.min))
@@ -226,11 +338,12 @@ fun TripChart(
                 strokeWidth = 1.5f,
             )
 
-            // Abscisse : distance
+            // Abscisse : distance sur la plage zoomée
             listOf(0f, 0.5f, 1f).forEach { fraction ->
                 val x = plotLeft + fraction * plotWidth
+                val dataFraction = viewStart + fraction * viewSpan
                 val label = formatDistanceTick(
-                    km = geometry.totalDistanceKm * fraction,
+                    km = geometry.totalDistanceKm * dataFraction,
                     totalKm = geometry.totalDistanceKm,
                 )
                 drawContext.canvas.nativeCanvas.drawText(
@@ -241,44 +354,63 @@ fun TripChart(
                 )
             }
 
-            // Profil d'altitude en arrière-plan
-            if (hasElevation && altitudeMin != null && altitudeMax != null && points.size > 1) {
-                val altRange = altitudeMax - altitudeMin
-                val profile = Path()
-                profile.moveTo(xAt(0), plotBottom)
-                points.forEachIndexed { index, point ->
-                    val altitude = point.altitudeMeters ?: return@forEachIndexed
-                    val ratio = ((altitude - altitudeMin) / altRange).coerceIn(0.0, 1.0)
-                    val y = plotBottom - (0.12 + ratio * 0.72).toFloat() * plotHeight
-                    if (index == 0) profile.lineTo(xAt(index), y) else profile.lineTo(xAt(index), y)
+            clipRect(left = plotLeft, top = plotTop, right = plotRight, bottom = plotBottom) {
+                // Profil d'altitude en arrière-plan
+                if (hasElevation && altitudeMin != null && altitudeMax != null && points.size > 1) {
+                    val altRange = altitudeMax - altitudeMin
+                    val profile = Path()
+                    profile.moveTo(xAt(0), plotBottom)
+                    points.forEachIndexed { index, point ->
+                        val altitude = point.altitudeMeters ?: return@forEachIndexed
+                        val ratio = ((altitude - altitudeMin) / altRange).coerceIn(0.0, 1.0)
+                        val y = plotBottom - (0.12 + ratio * 0.72).toFloat() * plotHeight
+                        if (index == 0) profile.lineTo(xAt(index), y) else profile.lineTo(xAt(index), y)
+                    }
+                    profile.lineTo(xAt(points.lastIndex), plotBottom)
+                    profile.close()
+                    drawPath(profile, color = ElevationColor.copy(alpha = 0.16f))
                 }
-                profile.lineTo(xAt(points.lastIndex), plotBottom)
-                profile.close()
-                drawPath(profile, color = ElevationColor.copy(alpha = 0.16f))
-            }
 
-            // Courbe puissance (échelle droite)
-            val powerPath = Path()
-            var powerStarted = false
-            points.forEachIndexed { index, point ->
-                val power = point.powerKw
-                if (power == null) {
-                    powerStarted = false
-                    return@forEachIndexed
+                // Courbe puissance (échelle droite)
+                val powerPath = Path()
+                var powerStarted = false
+                points.forEachIndexed { index, point ->
+                    val power = point.powerKw
+                    if (power == null) {
+                        powerStarted = false
+                        return@forEachIndexed
+                    }
+                    val x = xAt(index)
+                    val y = powerY(power)
+                    if (!powerStarted) {
+                        powerPath.moveTo(x, y)
+                        powerStarted = true
+                    } else {
+                        powerPath.lineTo(x, y)
+                    }
                 }
-                val x = xAt(index)
-                val y = powerY(power)
-                if (!powerStarted) {
-                    powerPath.moveTo(x, y)
-                    powerStarted = true
-                } else {
-                    powerPath.lineTo(x, y)
+                if (points.any { it.powerKw != null }) {
+                    drawPath(
+                        path = powerPath,
+                        color = PowerColor,
+                        style = Stroke(
+                            width = curveStrokePx,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
                 }
-            }
-            if (points.any { it.powerKw != null }) {
+
+                // Courbe vitesse (échelle gauche)
+                val speedPath = Path()
+                points.forEachIndexed { index, point ->
+                    val x = xAt(index)
+                    val y = speedY(point.speedKmh)
+                    if (index == 0) speedPath.moveTo(x, y) else speedPath.lineTo(x, y)
+                }
                 drawPath(
-                    path = powerPath,
-                    color = PowerColor,
+                    path = speedPath,
+                    color = SpeedColor,
                     style = Stroke(
                         width = curveStrokePx,
                         cap = StrokeCap.Round,
@@ -287,27 +419,11 @@ fun TripChart(
                 )
             }
 
-            // Courbe vitesse (échelle gauche)
-            val speedPath = Path()
-            points.forEachIndexed { index, point ->
-                val x = xAt(index)
-                val y = speedY(point.speedKmh)
-                if (index == 0) speedPath.moveTo(x, y) else speedPath.lineTo(x, y)
-            }
-            drawPath(
-                path = speedPath,
-                color = SpeedColor,
-                style = Stroke(
-                    width = curveStrokePx,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
-
             // Curseur synchronisé avec la carte
             val index = selectedIndex
             if (index != null && index in points.indices) {
                 val x = xAt(index)
+                if (x >= plotLeft && x <= plotRight) {
                 drawLine(
                     color = SelectionColor,
                     start = Offset(x, plotTop),
@@ -377,20 +493,14 @@ fun TripChart(
                     maxX = plotRight - 2.dp.toPx(),
                     topY = plotTop + 2.dp.toPx(),
                 )
+                }
             }
         }
     }
 }
 
-private fun nearestPointIndex(
-    x: Float,
-    width: Int,
-    leftMarginPx: Float,
-    rightMarginPx: Float,
-    fractions: List<Float>,
-): Int {
-    if (fractions.isEmpty()) return 0
-    val plotWidth = (width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
-    val fraction = ((x - leftMarginPx) / plotWidth).coerceIn(0f, 1f)
-    return fractions.indices.minByOrNull { index -> abs(fractions[index] - fraction) } ?: 0
+private fun pointerDistance(first: Offset, second: Offset): Float {
+    val dx = first.x - second.x
+    val dy = first.y - second.y
+    return sqrt(dx * dx + dy * dy)
 }
