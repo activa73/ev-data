@@ -20,6 +20,8 @@ interface StatsBucket {
     val chargedKwh: Double
     val chargeCount: Int
     val chargingCostEur: Double
+    val powerConsumptionKwh100Km: Double?
+    val powerTripCount: Int
 }
 
 data class DailyStats(
@@ -33,6 +35,8 @@ data class DailyStats(
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
     override val chargingCostEur: Double = 0.0,
+    override val powerConsumptionKwh100Km: Double? = null,
+    override val powerTripCount: Int = 0,
 ) : StatsBucket
 
 data class WeeklyPeriodStats(
@@ -46,6 +50,8 @@ data class WeeklyPeriodStats(
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
     override val chargingCostEur: Double = 0.0,
+    override val powerConsumptionKwh100Km: Double? = null,
+    override val powerTripCount: Int = 0,
 ) : StatsBucket
 
 data class WeeklyStats(
@@ -91,6 +97,7 @@ internal fun buildDailyStats(
         val resolvedEnergy = dayTrips.map { resolveTripEnergy(it) }
         val grossEnergyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
         val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
+        val power = computePowerConsumption(dayTrips)
         DailyStats(
             date = date,
             tripCount = dayTrips.size,
@@ -106,6 +113,8 @@ internal fun buildDailyStats(
             chargedKwh = dayCharges.sumOf { it.energyAddedKwh ?: 0.0 },
             chargeCount = dayCharges.size,
             chargingCostEur = dayCharges.sumOf { it.costEur ?: 0.0 },
+            powerConsumptionKwh100Km = power.consumptionKwh100Km,
+            powerTripCount = power.poweredTripCount,
         )
     }
 }

@@ -5,6 +5,8 @@ import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.TripMetrics
 import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.domain.model.TripSummary
+import com.activa73.evdata.domain.usecase.ConsumptionSegment
+import com.activa73.evdata.domain.usecase.consumptionSegments
 import com.activa73.evdata.domain.util.Geo
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals

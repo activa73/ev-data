@@ -27,13 +27,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.usecase.AllTimeStats
+import com.activa73.evdata.domain.usecase.MIN_POWER_TRIPS_FOR_CONSUMPTION_CHART
 import com.activa73.evdata.domain.usecase.MonthlyStats
 import com.activa73.evdata.domain.usecase.StatsBucket
 import com.activa73.evdata.domain.usecase.WeeklyStats
@@ -204,6 +209,14 @@ private fun DailyStatsChart(
     var selectedMetric by remember { mutableStateOf(StatsMetric.TRIPS) }
     val positiveValues = days.map { selectedMetric.positiveValue(it) ?: 0.0 }
     val negativeValues = days.map { selectedMetric.negativeValue(it) ?: 0.0 }
+    val showPowerSplit = selectedMetric == StatsMetric.AVG_CONSUMPTION &&
+        days.sumOf { it.powerTripCount } >= MIN_POWER_TRIPS_FOR_CONSUMPTION_CHART &&
+        days.any { it.powerConsumptionKwh100Km != null }
+    val powerValues = if (showPowerSplit) {
+        days.map { it.powerConsumptionKwh100Km }
+    } else {
+        emptyList()
+    }
     val averagePositive = selectedMetric.averagePositive(days)
     val averageNegative = selectedMetric.averageNegative(days)
     val chartMax = niceAxisMax(
@@ -246,7 +259,52 @@ private fun DailyStatsChart(
                 averageColor = colors.error,
                 gridColor = colors.outlineVariant,
                 labelColor = labelColor,
+                powerValues = powerValues,
             )
+
+            if (showPowerSplit) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .drawBehind { drawTractionHatch(colors.primary) },
+                        )
+                        Text(
+                            text = "Traction (powerKw)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = labelColor,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .height(10.dp)
+                                .background(
+                                    color = colors.primary,
+                                    shape = RoundedCornerShape(2.dp),
+                                ),
+                        )
+                        Text(
+                            text = "Total",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = labelColor,
+                        )
+                    }
+                }
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -315,6 +373,7 @@ private fun DailyBarChart(
     averageColor: Color,
     gridColor: Color,
     labelColor: Color,
+    powerValues: List<Double?> = emptyList(),
 ) {
     val compact = positiveValues.size > 10
     val barSpacing = if (compact) 1.dp else 4.dp
@@ -423,22 +482,47 @@ private fun DailyBarChart(
                         horizontalArrangement = Arrangement.spacedBy(barSpacing),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        positiveValues.forEach { value ->
+                        positiveValues.forEachIndexed { index, value ->
                             val rawFraction = if (chartMax > 0.0) {
                                 (value / chartMax).toFloat().coerceIn(0f, 1f)
                             } else {
                                 0f
                             }
                             val fraction = if (value > 0.0) rawFraction.coerceAtLeast(0.03f) else 0f
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(fraction)
-                                    .background(
-                                        color = if (value > 0.0) barColor else Color.Transparent,
-                                        shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
-                                    ),
-                            )
+                            if (fraction <= 0f) {
+                                Box(modifier = Modifier.weight(1f))
+                            } else {
+                                val tractionShare = tractionConsumptionShare(
+                                    totalValue = value,
+                                    powerValue = powerValues.getOrNull(index),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(fraction)
+                                        .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                                ) {
+                                    val upperFraction = 1f - tractionShare
+                                    if (upperFraction > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(upperFraction)
+                                                .background(barColor),
+                                        )
+                                    }
+                                    if (tractionShare > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .fillMaxHeight(tractionShare)
+                                                .drawBehind { drawTractionHatch(barColor) },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -511,7 +595,31 @@ private fun DailyBarChart(
     }
 }
 
-private fun niceAxisMax(value: Double): Double {
+internal fun tractionConsumptionShare(totalValue: Double, powerValue: Double?): Float {
+    if (!totalValue.isFinite() || totalValue <= 0.0) return 0f
+    val power = powerValue?.takeIf { it.isFinite() && it > 0.0 } ?: return 0f
+    return (minOf(power, totalValue) / totalValue).toFloat().coerceIn(0f, 1f)
+}
+
+private fun DrawScope.drawTractionHatch(barColor: Color) {
+    clipRect {
+        drawRect(color = barColor.copy(alpha = 0.18f))
+        val spacing = 4.dp.toPx()
+        val stroke = 1.dp.toPx()
+        var x = -size.height
+        while (x < size.width) {
+            drawLine(
+                color = barColor,
+                start = Offset(x, size.height),
+                end = Offset(x + size.height, 0f),
+                strokeWidth = stroke,
+            )
+            x += spacing
+        }
+    }
+}
+
+internal fun niceAxisMax(value: Double): Double {
     if (value <= 0.0) return 1.0
     val exponent = floor(log10(value))
     val magnitude = 10.0.pow(exponent)

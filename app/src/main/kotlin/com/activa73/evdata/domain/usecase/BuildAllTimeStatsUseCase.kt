@@ -18,6 +18,8 @@ data class YearPeriodStats(
     override val chargedKwh: Double = 0.0,
     override val chargeCount: Int = 0,
     override val chargingCostEur: Double = 0.0,
+    override val powerConsumptionKwh100Km: Double? = null,
+    override val powerTripCount: Int = 0,
 ) : StatsBucket
 
 data class AllTimeStats(
@@ -49,6 +51,7 @@ class BuildAllTimeStatsUseCase @Inject constructor() {
             val resolvedEnergy = yearTrips.map { resolveTripEnergy(it) }
             val grossEnergyKwh = resolvedEnergy.sumOf { it.grossTractionKwh ?: 0.0 }
             val netEnergyKwh = resolvedEnergy.sumOf { it.netKwh ?: 0.0 }
+            val power = computePowerConsumption(yearTrips)
             YearPeriodStats(
                 year = year,
                 tripCount = yearTrips.size,
@@ -64,6 +67,8 @@ class BuildAllTimeStatsUseCase @Inject constructor() {
                 chargedKwh = yearCharges.sumOf { it.energyAddedKwh ?: 0.0 },
                 chargeCount = yearCharges.size,
                 chargingCostEur = yearCharges.sumOf { it.costEur ?: 0.0 },
+                powerConsumptionKwh100Km = power.consumptionKwh100Km,
+                powerTripCount = power.poweredTripCount,
             )
         }
         return AllTimeStats(years = years)
