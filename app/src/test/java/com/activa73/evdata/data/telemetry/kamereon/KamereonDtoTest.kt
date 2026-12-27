@@ -37,6 +37,29 @@ class KamereonDtoTest {
     }
 
     @Test
+    fun `merges vehicle summary fields missing from details endpoint`() {
+        val raw = """
+            {"vehicleLinks":[{"vin":"VF1AAAA0000000000","vehicleDetails":{
+              "connectivityTechnology":"NONE","easyConnectStore":true,"electrical":true
+            }}]}
+        """.trimIndent()
+        val vehicles = json.decodeFromString<VehiclesResponse>(raw)
+        val details = json.decodeFromString<VehicleDetailsDto>(
+            """{"vin":"VF1AAAA0000000000","premiumSubscribed":false}""",
+        )
+
+        val merged = details.withVehicleSummaryFallback(
+            vehicles.vehicleLinks?.firstOrNull()?.vehicleDetails,
+        )
+        val identity = merged.toIdentityTelemetry()
+
+        assertEquals("NONE", identity.connectivityTechnology)
+        assertEquals(true, identity.easyConnectStore)
+        assertEquals(true, identity.electrical)
+        assertEquals(false, identity.premiumSubscribed)
+    }
+
+    @Test
     fun `parses battery status v2`() {
         val raw = """
             {"data":{"id":"VF1AAAA0000000000","attributes":{
@@ -151,6 +174,29 @@ class KamereonDtoTest {
         assertEquals("pack connectivité", contracts.first().description)
         assertEquals("Actif", contracts.first().statusLabel)
         assertEquals(36, contracts.first().durationMonths)
+    }
+
+    @Test
+    fun `maps contract mileage conditions`() {
+        val raw = """
+            [{"code":"BatteryWarranty","type":"WARRANTY","description":"Garantie batterie",
+              "conditions":[
+                {"endDate":"2034-12-17","maximumMileage":160000,"mileageUnit":"km","unlimitedMileage":false},
+                {"endDate":"2034-12-17","maximumMileage":160000,"mileageUnit":"km","unlimitedMileage":false}
+              ]},
+             {"code":"ManufacturerWarranty","type":"WARRANTY","description":"Garantie fabricant",
+              "conditions":[{"endDate":"2028-12-17","unlimitedMileage":true,"mileageUnit":"km"}]}]
+        """.trimIndent()
+
+        val contracts = json.decodeFromString<List<VehicleContractDto>>(raw).toContractsTelemetry()
+
+        val battery = contracts.first { it.code == "BatteryWarranty" }
+        assertEquals(2, battery.conditions.size)
+        assertEquals(160000, battery.conditions.first().maximumMileageKm)
+        assertEquals(false, battery.conditions.first().unlimitedMileage)
+        assertEquals("km", battery.conditions.first().mileageUnit)
+        val manufacturer = contracts.first { it.code == "ManufacturerWarranty" }
+        assertEquals(true, manufacturer.conditions.first().unlimitedMileage)
     }
 
     @Test

@@ -313,6 +313,18 @@ private fun ContractsCard(contracts: List<VehicleContractTelemetry>) {
                     listOfNotNull(contract.startDate, contract.endDate).joinToString(" → "),
                 )
                 InfoRow("Durée", contract.durationMonths?.let { "$it mois" })
+                val mileage = contract.conditions
+                    .mapNotNull { condition ->
+                        when {
+                            condition.unlimitedMileage == true -> "Illimité"
+                            condition.maximumMileageKm != null && condition.maximumMileageKm > 0 ->
+                                "${formatKm(condition.maximumMileageKm.toDouble())} max"
+                            else -> null
+                        }
+                    }
+                    .distinct()
+                    .joinToString(" · ")
+                InfoRow("Kilométrage", mileage.takeIf { it.isNotBlank() })
                 InfoRow("Connectivité", contract.connectivityType)
                 InfoRow("Gestionnaire", contract.manager)
                 InfoRow("Option commerciale", contract.salesOption)

@@ -124,4 +124,13 @@ data class VehicleContractTelemetry(
     val salesOption: String? = null,
     val price: String? = null,
     val currency: String? = null,
+    val conditions: List<VehicleContractConditionTelemetry> = emptyList(),
+)
+
+data class VehicleContractConditionTelemetry(
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val mileageUnit: String? = null,
+    val unlimitedMileage: Boolean? = null,
+    val maximumMileageKm: Int? = null,
 )

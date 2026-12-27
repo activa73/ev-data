@@ -41,7 +41,10 @@ data class VehiclesResponse(
     @SerialName("vehicleLinks") val vehicleLinks: List<VehicleLink>? = null,
 ) {
     @Serializable
-    data class VehicleLink(val vin: String? = null)
+    data class VehicleLink(
+        val vin: String? = null,
+        val vehicleDetails: VehicleDetailsDto? = null,
+    )
 }
 
 @Serializable
@@ -241,4 +244,14 @@ data class VehicleContractDto(
     val salesOption: String? = null,
     val price: String? = null,
     val currency: String? = null,
+    val conditions: List<VehicleContractConditionDto>? = null,
+)
+
+@Serializable
+data class VehicleContractConditionDto(
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val mileageUnit: String? = null,
+    val unlimitedMileage: Boolean? = null,
+    val maximumMileage: Int? = null,
 )

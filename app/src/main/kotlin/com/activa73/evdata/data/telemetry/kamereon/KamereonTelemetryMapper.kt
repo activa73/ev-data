@@ -7,6 +7,7 @@ import com.activa73.evdata.domain.model.EvProgramTelemetry
 import com.activa73.evdata.domain.model.EvSettingsTelemetry
 import com.activa73.evdata.domain.model.HvacStatus
 import com.activa73.evdata.domain.model.LocationTelemetry
+import com.activa73.evdata.domain.model.VehicleContractConditionTelemetry
 import com.activa73.evdata.domain.model.VehicleContractTelemetry
 import com.activa73.evdata.domain.model.VehicleIdentityTelemetry
 import kotlinx.datetime.Instant
@@ -117,6 +118,17 @@ internal fun VehicleDetailsDto.toIdentityTelemetry(): VehicleIdentityTelemetry =
         vcd = vcd,
     )
 
+internal fun VehicleDetailsDto.withVehicleSummaryFallback(
+    summary: VehicleDetailsDto?,
+): VehicleDetailsDto {
+    if (summary == null) return this
+    return copy(
+        connectivityTechnology = connectivityTechnology ?: summary.connectivityTechnology,
+        easyConnectStore = easyConnectStore ?: summary.easyConnectStore,
+        electrical = electrical ?: summary.electrical,
+    )
+}
+
 internal fun List<VehicleContractDto>.toContractsTelemetry(): List<VehicleContractTelemetry> =
     map { contract ->
         VehicleContractTelemetry(
@@ -133,6 +145,15 @@ internal fun List<VehicleContractDto>.toContractsTelemetry(): List<VehicleContra
             salesOption = contract.salesOption,
             price = contract.price,
             currency = contract.currency,
+            conditions = contract.conditions.orEmpty().map { condition ->
+                VehicleContractConditionTelemetry(
+                    startDate = condition.startDate,
+                    endDate = condition.endDate,
+                    mileageUnit = condition.mileageUnit,
+                    unlimitedMileage = condition.unlimitedMileage,
+                    maximumMileageKm = condition.maximumMileage,
+                )
+            },
         )
     }
 

@@ -12,3 +12,4 @@ keystore.properties
 *.jks
 *.keystore
 dist/
+kamereon_diag.txt

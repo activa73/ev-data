@@ -65,6 +65,9 @@ class KamereonTelemetryProvider @Inject constructor(
     private var cachedDetails: VehicleTelemetryDetails? = null
 
     @Volatile
+    private var cachedVehicleSummary: VehicleDetailsDto? = null
+
+    @Volatile
     private var lastSnapshot: TelemetrySnapshot? = null
 
     @Volatile
@@ -225,7 +228,7 @@ class KamereonTelemetryProvider @Inject constructor(
             } else {
                 runCatching {
                     getKamereon<VehicleDetailsDto>("$commerce/vehicles/$vehicleVin/details", jwt, credentials)
-                }.getOrNull()
+                }.getOrNull()?.withVehicleSummaryFallback(cachedVehicleSummary)
             }
             val contracts = if (lightweight) {
                 null
@@ -355,6 +358,7 @@ class KamereonTelemetryProvider @Inject constructor(
         accountId = null
         vin = null
         cachedDetails = null
+        cachedVehicleSummary = null
         lastSnapshot = null
     }
 
@@ -526,14 +530,19 @@ class KamereonTelemetryProvider @Inject constructor(
                     credentials,
                 )
             }.getOrNull()
-            val currentVin = vehicles?.vehicleLinks
-                ?.firstNotNullOfOrNull { link -> link.vin?.takeIf { it.isNotBlank() } }
-            currentVin?.let { currentAccount to it }
+            vehicles?.vehicleLinks?.firstNotNullOfOrNull { link ->
+                link.vin?.takeIf { it.isNotBlank() }?.let { currentVin ->
+                    Triple(currentAccount, currentVin, link.vehicleDetails)
+                }
+            }
         } ?: error("VIN Kamereon absent")
 
-        accountId = resolved.first
-        vin = resolved.second
-        return resolved
+        val resolvedAccountId = resolved.first
+        val resolvedVin = resolved.second
+        accountId = resolvedAccountId
+        vin = resolvedVin
+        cachedVehicleSummary = resolved.third
+        return resolvedAccountId to resolvedVin
     }
 
     private suspend inline fun <reified T> getKamereon(
