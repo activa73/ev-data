@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.bluetooth.BluetoothDeviceCandidate
 import com.activa73.evdata.data.bluetooth.BluetoothMacScanner
 import com.activa73.evdata.data.datastore.TripDetectionStore
+import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticSummary
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
+import com.activa73.evdata.data.telemetry.kamereon.buildKamereonDiagnosticSummary
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -57,6 +59,7 @@ data class AutoStartUiState(
 data class DiagnosticReportFile(
     val path: String,
     val fileName: String,
+    val summary: KamereonDiagnosticSummary,
 )
 
 data class HomeLocationCandidate(
@@ -396,14 +399,19 @@ class SettingsViewModel @Inject constructor(
                         val directory = File(appContext.filesDir, "exports").apply { mkdirs() }
                         File(directory, "kamereon_diag.txt").apply { writeText(report) }
                     }
+                    val summary = buildKamereonDiagnosticSummary(entries)
                     _diagnosticReport.value = DiagnosticReportFile(
                         path = reportFile.absolutePath,
                         fileName = reportFile.name,
+                        summary = summary,
                     )
-                    val okCount = entries.count { it.status in 200..299 }
                     _renaultMessage.value =
-                        "Diagnostic terminé : $okCount/${entries.size} endpoints OK " +
-                            "(rapport ${reportFile.name})."
+                        "Diagnostic terminé : ${summary.okCount}/${summary.totalCount} endpoints OK" +
+                            if (summary.issues.isNotEmpty()) {
+                                " · ${summary.issues.size} erreur(s) (rapport ${reportFile.name})."
+                            } else {
+                                " (rapport ${reportFile.name})."
+                            }
                 },
                 onFailure = {
                     _renaultMessage.value = "Échec diagnostic : ${it.message ?: "erreur inconnue"}"

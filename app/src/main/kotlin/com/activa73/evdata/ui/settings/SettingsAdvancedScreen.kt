@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -48,6 +50,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.BuildConfig
 import com.activa73.evdata.data.bluetooth.isLikelyVehicleName
+import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticIssueOrigin
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.service.tripAutoStartFailureMessage
 import kotlinx.coroutines.Dispatchers
@@ -305,27 +308,32 @@ fun SettingsAdvancedScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
-                        onClick = {
-                            viewModel.saveRenaultCredentials(
-                                email = renaultCredentials.email,
-                                password = renaultCredentials.password,
-                                gigyaApiKey = gigyaApiKey,
-                                kamereonApiKey = kamereonApiKey,
-                                country = renaultCountry,
-                                gigyaUrl = gigyaUrl,
-                                kamereonUrl = kamereonUrl,
-                            )
-                        },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Enregistrer les paramètres avancés")
-                    }
-                    Button(
-                        onClick = { viewModel.runKamereonDiagnostic() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Diagnostic complet Kamereon")
+                        Button(
+                            onClick = {
+                                viewModel.saveRenaultCredentials(
+                                    email = renaultCredentials.email,
+                                    password = renaultCredentials.password,
+                                    gigyaApiKey = gigyaApiKey,
+                                    kamereonApiKey = kamereonApiKey,
+                                    country = renaultCountry,
+                                    gigyaUrl = gigyaUrl,
+                                    kamereonUrl = kamereonUrl,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Enregistrer", textAlign = TextAlign.Center)
+                        }
+                        Button(
+                            onClick = { viewModel.runKamereonDiagnostic() },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Diag complet", textAlign = TextAlign.Center)
+                        }
                     }
                     renaultMessage?.let { message ->
                         Text(message, style = MaterialTheme.typography.bodySmall)
@@ -351,32 +359,37 @@ fun SettingsAdvancedScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
-                        onClick = { viewModel.saveBluetoothMac(mac) },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Enregistrer la MAC")
-                    }
-                    Button(
-                        onClick = {
-                            val allGranted = requiredPermissions.all {
-                                ContextCompat.checkSelfPermission(context, it) ==
-                                    PackageManager.PERMISSION_GRANTED
-                            }
-                            if (allGranted) {
-                                permissionDenied = false
-                                viewModel.scanBluetoothDevices()
-                            } else {
-                                permissionLauncher.launch(requiredPermissions)
-                            }
-                        },
-                        enabled = !scanState.scanning,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (scanState.scanning) "Recherche Bluetooth en cours…"
-                            else "Rechercher automatiquement la MAC",
-                        )
+                        Button(
+                            onClick = {
+                                val allGranted = requiredPermissions.all {
+                                    ContextCompat.checkSelfPermission(context, it) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                }
+                                if (allGranted) {
+                                    permissionDenied = false
+                                    viewModel.scanBluetoothDevices()
+                                } else {
+                                    permissionLauncher.launch(requiredPermissions)
+                                }
+                            },
+                            enabled = !scanState.scanning,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (scanState.scanning) "Recherche…" else "Recherche MAC",
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Button(
+                            onClick = { viewModel.saveBluetoothMac(mac) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Enregistrer MAC", textAlign = TextAlign.Center)
+                        }
                     }
                     if (permissionDenied) {
                         Text(
@@ -438,6 +451,57 @@ fun SettingsAdvancedScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val summary = report.summary
+                    Text(
+                        text = buildString {
+                            append("${summary.okCount}/${summary.totalCount} endpoints OK")
+                            if (summary.issues.isNotEmpty()) {
+                                append(" · ${summary.issues.size} erreur(s)")
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (summary.issues.isNotEmpty()) {
+                        Text(
+                            text = "Erreurs par endpoint",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            summary.issues.forEach { issue ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${issue.endpoint} · ${issue.origin.label}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = when (issue.origin) {
+                                            KamereonDiagnosticIssueOrigin.RENAULT_UNAVAILABLE ->
+                                                MaterialTheme.colorScheme.error
+                                            KamereonDiagnosticIssueOrigin.NETWORK_OR_APP ->
+                                                MaterialTheme.colorScheme.tertiary
+                                        },
+                                    )
+                                    val meta = listOfNotNull(issue.httpLabel, issue.type)
+                                        .joinToString(" · ")
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    issue.message?.takeIf { it.isNotBlank() }?.let { message ->
+                                        Text(
+                                            text = message,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Button(
                         onClick = {
                             pendingSaveReportPath = report.path
