@@ -45,19 +45,15 @@ import kotlin.math.cos
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val LEGACY_SOURCE_ID = "r5-route-source"
 private const val LEGACY_LAYER_ID = "r5-route-layer"
-private val ROUTE_COLORS = listOf(
-    MapStylePalette.SPEED_LOW,
-    MapStylePalette.SPEED_MID,
-    MapStylePalette.SPEED_HIGH,
-    MapStylePalette.SPEED_MAX,
-    MapStylePalette.ELEV_LOW,
-    MapStylePalette.ELEV_MID,
-    MapStylePalette.ELEV_HIGH,
-    MapStylePalette.ELEV_TOP,
-    MapStylePalette.CONSO_POSITIVE,
-    MapStylePalette.CONSO_REGEN,
-    MapStylePalette.CONSO_NEUTRAL,
-).distinct()
+private val ROUTE_COLORS = (
+    MapStylePalette.SPEED_COLORS +
+        MapStylePalette.ELEV_COLORS +
+        listOf(
+            MapStylePalette.CONSO_POSITIVE,
+            MapStylePalette.CONSO_REGEN,
+            MapStylePalette.CONSO_NEUTRAL,
+        )
+    ).distinct()
 private const val SELECTED_SOURCE_ID = "r5-selected-point-source"
 private const val SELECTED_LAYER_ID = "r5-selected-point-layer"
 
@@ -224,6 +220,9 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
     val altitudes = points.mapNotNull { it.altitudeMeters }
     val minAlt = altitudes.minOrNull() ?: 0.0
     val maxAlt = altitudes.maxOrNull() ?: 0.0
+    val speeds = points.map { it.speedKmh }.filter { it.isFinite() }
+    val minSpeed = speeds.minOrNull() ?: 0.0
+    val maxSpeed = speeds.maxOrNull() ?: 0.0
 
     val runsByColor = linkedMapOf<String, MutableList<LineString>>()
     var currentColor: String? = null
@@ -237,7 +236,15 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
         currentPoints = mutableListOf()
     }
     points.zipWithNext().forEach { (start, end) ->
-        val color = MapStylePalette.segmentColor(start, end, mode, minAlt, maxAlt)
+        val color = MapStylePalette.segmentColor(
+            start = start,
+            end = end,
+            mode = mode,
+            minAltitude = minAlt,
+            maxAltitude = maxAlt,
+            minSpeedKmh = minSpeed,
+            maxSpeedKmh = maxSpeed,
+        )
         if (color != currentColor) {
             flushRun()
             currentColor = color
