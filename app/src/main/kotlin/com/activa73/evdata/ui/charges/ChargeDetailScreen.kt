@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -35,6 +38,7 @@ import com.activa73.evdata.ui.common.DriverLabelEditDialog
 import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatDurationHhMm
 import com.activa73.evdata.ui.common.formatFrenchDateTime
+import com.activa73.evdata.ui.common.rememberChartTooltipDismissModifier
 import com.activa73.evdata.ui.common.socTransitionText
 import com.activa73.evdata.ui.dashboard.BatteryChargeBar
 
@@ -148,10 +152,16 @@ private fun ChargeDetailContent(
     } else {
         charge.endBatteryPct ?: charge.startBatteryPct
     }
+    var selectedSampleIndex by remember(charge.id, samples) { mutableStateOf<Int?>(null) }
+    val chartBounds = remember { mutableStateOf(Rect.Zero) }
+    val tooltipDismissModifier = rememberChartTooltipDismissModifier(chartBounds) {
+        selectedSampleIndex = null
+    }
     Column(
         modifier = paddingModifier
             .fillMaxSize()
             .padding(16.dp)
+            .then(tooltipDismissModifier)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -273,7 +283,11 @@ private fun ChargeDetailContent(
                     endBatteryPct = charge.endBatteryPct,
                     targetSocPct = activeTargetSocPct,
                     batteryCapacityKwh = charge.batteryCapacityKwh,
-                    modifier = Modifier.fillMaxWidth(),
+                    selectedIndex = selectedSampleIndex,
+                    onSelectedIndexChange = { selectedSampleIndex = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { chartBounds.value = it.boundsInRoot() },
                 )
             }
         }

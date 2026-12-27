@@ -2,7 +2,6 @@ package com.activa73.evdata.ui.charges
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,14 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -32,9 +28,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.activa73.evdata.domain.model.ChargeSample
+import com.activa73.evdata.ui.common.ChartTooltipAnchor
+import com.activa73.evdata.ui.common.ChartTooltipContent
+import com.activa73.evdata.ui.common.ChartTooltipLine
+import com.activa73.evdata.ui.common.detectChartSelectionGesture
+import com.activa73.evdata.ui.common.drawChartTooltip
 import com.activa73.evdata.ui.trips.formatAxisTick
 import com.activa73.evdata.ui.trips.powerAxisScale
 import kotlinx.datetime.Instant
@@ -65,6 +68,8 @@ fun ChargeChart(
     endBatteryPct: Int?,
     targetSocPct: Int?,
     batteryCapacityKwh: Double,
+    selectedIndex: Int?,
+    onSelectedIndexChange: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val geometry = remember(samples, startTime, endTime, startBatteryPct, endBatteryPct) {
@@ -104,12 +109,16 @@ fun ChargeChart(
             powerAxisScale(0.0, 10.0)
         }
     }
-    var selectedIndex by remember(points.size) { mutableStateOf<Int?>(null) }
-
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val gridColor = outlineColor.copy(alpha = 0.45f)
+    val tooltipTitleStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val tooltipTextStyle = MaterialTheme.typography.labelSmall
+    val tooltipTextColor = MaterialTheme.colorScheme.onSurface
+    val textMeasurer = rememberTextMeasurer()
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnSelectedIndexChange by rememberUpdatedState(onSelectedIndexChange)
     val density = LocalDensity.current
     val rightMarginDp = RightAxisWidth
     val rightMarginPx = with(density) { rightMarginDp.toPx() }
@@ -117,16 +126,18 @@ fun ChargeChart(
     val topPaddingPx = with(density) { TopPadding.toPx() }
     val bottomPaddingPx = with(density) { BottomPadding.toPx() }
     val labelTextSizePx = with(density) { 10.sp.toPx() }
-    val tooltipLineHeightPx = with(density) { 13.sp.toPx() }
     val curveStrokePx = with(density) { 2.2.dp.toPx() }
     val cursorStrokePx = with(density) { 2.5.dp.toPx() }
     val dotRadiusPx = with(density) { 3.5.dp.toPx() }
     val labelGapPx = with(density) { 5.dp.toPx() }
-    val tooltipPaddingPx = with(density) { 6.dp.toPx() }
-    val tooltipCornerPx = with(density) { 6.dp.toPx() }
-    val tooltipOffsetPx = with(density) { 8.dp.toPx() }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures { currentOnSelectedIndexChange(null) }
+            },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -147,26 +158,23 @@ fun ChargeChart(
                 .fillMaxWidth()
                 .height(220.dp)
                 .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectTapGestures { offset ->
-                        selectedIndex = nearestChargePointIndex(
-                            x = offset.x,
-                            width = size.width,
-                            leftMarginPx = leftMarginPx,
-                            rightMarginPx = rightMarginPx,
-                            fractions = geometry.xFractions,
-                        )
-                    }
-                }
-                .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectDragGestures { change, _ ->
-                        selectedIndex = nearestChargePointIndex(
-                            x = change.position.x,
-                            width = size.width,
-                            leftMarginPx = leftMarginPx,
-                            rightMarginPx = rightMarginPx,
-                            fractions = geometry.xFractions,
-                        )
-                    }
+                    detectChartSelectionGesture(
+                        currentSelection = { currentSelectedIndex },
+                        onSelectionChange = { currentOnSelectedIndexChange(it) },
+                        targetAt = { x, width ->
+                            if (x < leftMarginPx || x > (width - rightMarginPx)) {
+                                null
+                            } else {
+                                nearestChargePointIndex(
+                                    x = x,
+                                    width = width.toInt(),
+                                    leftMarginPx = leftMarginPx,
+                                    rightMarginPx = rightMarginPx,
+                                    fractions = geometry.xFractions,
+                                )
+                            }
+                        },
+                    )
                 },
         ) {
             val plotLeft = leftMarginPx
@@ -358,67 +366,46 @@ fun ChargeChart(
                     )
                 }
 
-                val lines = buildList {
-                    add(
-                        "Temps : ${formatChargeElapsed(point.elapsedMs)}" to labelColor,
-                    )
-                    add(
-                        "Niveau : ${point.batteryPct?.let { "$it %" } ?: "—"}" to SocColor,
-                    )
-                    add(
-                        "Puissance : ${
-                            pointPower?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—"
-                        }" to PowerColor,
-                    )
-                    if (targetSocPct != null) {
-                        add("Cible : $targetSocPct %" to labelColor)
-                    }
-                }
-                val tooltipPaint = Paint().apply {
-                    isAntiAlias = true
-                    textSize = labelTextSizePx
-                    textAlign = Paint.Align.LEFT
-                }
-                val textWidth = lines.maxOf { (text, _) ->
-                    tooltipPaint.color = labelColor.toArgb()
-                    tooltipPaint.measureText(text)
-                }
-                val tooltipWidth = textWidth + tooltipPaddingPx * 2f
-                val tooltipHeight = tooltipLineHeightPx * lines.size + tooltipPaddingPx * 2f
-                val preferredX = if (x + tooltipOffsetPx + tooltipWidth <= plotRight) {
-                    x + tooltipOffsetPx
-                } else {
-                    x - tooltipOffsetPx - tooltipWidth
-                }
-                val tooltipX = preferredX.coerceIn(
-                    plotLeft + 2.dp.toPx(),
-                    (plotRight - tooltipWidth - 2.dp.toPx()).coerceAtLeast(plotLeft + 2.dp.toPx()),
+                drawChartTooltip(
+                    content = ChartTooltipContent(
+                        title = "Temps : ${formatChargeElapsed(point.elapsedMs)}",
+                        lines = buildList {
+                            add(
+                                ChartTooltipLine(
+                                    text = "Niveau : ${point.batteryPct?.let { "$it %" } ?: "—"}",
+                                    color = SocColor,
+                                ),
+                            )
+                            add(
+                                ChartTooltipLine(
+                                    text = "Puissance : ${
+                                        pointPower?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—"
+                                    }",
+                                    color = PowerColor,
+                                ),
+                            )
+                            if (targetSocPct != null) {
+                                add(
+                                    ChartTooltipLine(
+                                        text = "Cible : $targetSocPct %",
+                                        color = labelColor,
+                                    ),
+                                )
+                            }
+                        },
+                    ),
+                    textMeasurer = textMeasurer,
+                    titleStyle = tooltipTitleStyle,
+                    lineStyle = tooltipTextStyle,
+                    textColor = tooltipTextColor,
+                    surfaceColor = surfaceColor,
+                    outlineColor = outlineColor,
+                    anchorX = x,
+                    anchorMode = ChartTooltipAnchor.BESIDE,
+                    minX = plotLeft + 2.dp.toPx(),
+                    maxX = plotRight - 2.dp.toPx(),
+                    topY = plotTop + 2.dp.toPx(),
                 )
-                val tooltipY = plotTop + 2.dp.toPx()
-                drawRoundRect(
-                    color = surfaceColor.copy(alpha = 0.94f),
-                    topLeft = Offset(tooltipX, tooltipY),
-                    size = Size(tooltipWidth, tooltipHeight),
-                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
-                )
-                drawRoundRect(
-                    color = outlineColor,
-                    topLeft = Offset(tooltipX, tooltipY),
-                    size = Size(tooltipWidth, tooltipHeight),
-                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                lines.forEachIndexed { lineIndex, (text, color) ->
-                    tooltipPaint.color = color.toArgb()
-                    val baseline = tooltipY + tooltipPaddingPx +
-                        tooltipLineHeightPx * lineIndex + labelTextSizePx
-                    drawContext.canvas.nativeCanvas.drawText(
-                        text,
-                        tooltipX + tooltipPaddingPx,
-                        baseline,
-                        tooltipPaint,
-                    )
-                }
             }
         }
     }

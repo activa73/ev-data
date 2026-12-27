@@ -39,11 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +57,7 @@ import com.activa73.evdata.domain.usecase.PeriodComparison
 import com.activa73.evdata.domain.usecase.WorkbookExport
 import com.activa73.evdata.ui.charges.ChargeLocationFilter
 import com.activa73.evdata.ui.common.formatDurationHhMm
+import com.activa73.evdata.ui.common.rememberChartTooltipDismissModifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,7 +93,9 @@ fun StatsScreen(
     var selectedMetric by rememberSaveable { mutableStateOf(StatsMetric.TRIPS) }
     var selectedBarIndex by remember { mutableStateOf<Int?>(null) }
     val chartBounds = remember { mutableStateOf(Rect.Zero) }
-    val screenOrigin = remember { mutableStateOf(Offset.Zero) }
+    val tooltipDismissModifier = rememberChartTooltipDismissModifier(chartBounds) {
+        selectedBarIndex = null
+    }
 
     LaunchedEffect(
         selectedPeriod,
@@ -179,21 +178,7 @@ fun StatsScreen(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { screenOrigin.value = it.localToRoot(Offset.Zero) }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press) {
-                            val position = event.changes.firstOrNull()?.position ?: continue
-                            val rootPosition = screenOrigin.value + position
-                            if (!chartBounds.value.contains(rootPosition)) {
-                                selectedBarIndex = null
-                            }
-                        }
-                    }
-                }
-            },
+            .then(tooltipDismissModifier),
         topBar = {
             TopAppBar(
                 title = { Text("Statistiques & bilans") },

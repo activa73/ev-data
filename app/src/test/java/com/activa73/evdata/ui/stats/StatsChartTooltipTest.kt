@@ -3,6 +3,7 @@ package com.activa73.evdata.ui.stats
 import com.activa73.evdata.domain.usecase.DailyStats
 import com.activa73.evdata.domain.usecase.WeeklyPeriodStats
 import com.activa73.evdata.domain.usecase.YearPeriodStats
+import com.activa73.evdata.ui.common.chartSelectionAfterTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -63,10 +64,10 @@ class StatsChartTooltipTest {
 
     @Test
     fun `tap toggles active bar and clears on empty area`() {
-        assertEquals(2, statsBarSelectionAfterTap(current = null, target = 2))
-        assertEquals(2, statsBarSelectionAfterTap(current = 1, target = 2))
-        assertNull(statsBarSelectionAfterTap(current = 2, target = 2))
-        assertNull(statsBarSelectionAfterTap(current = 2, target = null))
+        assertEquals(2, chartSelectionAfterTap(current = null, target = 2))
+        assertEquals(2, chartSelectionAfterTap(current = 1, target = 2))
+        assertNull(chartSelectionAfterTap(current = 2, target = 2))
+        assertNull(chartSelectionAfterTap(current = 2, target = null))
     }
 
     @Test

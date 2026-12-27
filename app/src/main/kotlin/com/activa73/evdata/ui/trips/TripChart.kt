@@ -2,7 +2,6 @@ package com.activa73.evdata.ui.trips
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -27,9 +26,16 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.activa73.evdata.domain.model.TripPoint
+import com.activa73.evdata.ui.common.ChartTooltipAnchor
+import com.activa73.evdata.ui.common.ChartTooltipContent
+import com.activa73.evdata.ui.common.ChartTooltipLine
+import com.activa73.evdata.ui.common.detectChartSelectionGesture
+import com.activa73.evdata.ui.common.drawChartTooltip
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -53,7 +59,7 @@ private val BottomPadding = 22.dp
 fun TripChart(
     points: List<TripPoint>,
     selectedIndex: Int?,
-    onPointSelected: (Int) -> Unit,
+    onPointSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (points.isEmpty()) return
@@ -78,22 +84,30 @@ fun TripChart(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val gridColor = outlineColor.copy(alpha = 0.45f)
+    val tooltipTitleStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+    val tooltipTextStyle = MaterialTheme.typography.labelSmall
+    val tooltipTextColor = MaterialTheme.colorScheme.onSurface
+    val textMeasurer = rememberTextMeasurer()
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnPointSelected by rememberUpdatedState(onPointSelected)
     val density = LocalDensity.current
     val leftMarginPx = with(density) { LeftAxisWidth.toPx() }
     val rightMarginPx = with(density) { RightAxisWidth.toPx() }
     val topPaddingPx = with(density) { TopPadding.toPx() }
     val bottomPaddingPx = with(density) { BottomPadding.toPx() }
     val labelTextSizePx = with(density) { 10.sp.toPx() }
-    val tooltipLineHeightPx = with(density) { 13.sp.toPx() }
     val curveStrokePx = with(density) { 2.2.dp.toPx() }
     val cursorStrokePx = with(density) { 2.5.dp.toPx() }
     val dotRadiusPx = with(density) { 3.5.dp.toPx() }
     val labelGapPx = with(density) { 5.dp.toPx() }
-    val tooltipPaddingPx = with(density) { 6.dp.toPx() }
-    val tooltipCornerPx = with(density) { 6.dp.toPx() }
-    val tooltipOffsetPx = with(density) { 8.dp.toPx() }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures { currentOnPointSelected(null) }
+            },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -114,30 +128,23 @@ fun TripChart(
                 .fillMaxWidth()
                 .height(230.dp)
                 .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectTapGestures { offset ->
-                        onPointSelected(
-                            nearestPointIndex(
-                                x = offset.x,
-                                width = size.width,
-                                leftMarginPx = leftMarginPx,
-                                rightMarginPx = rightMarginPx,
-                                fractions = geometry.xFractions,
-                            ),
-                        )
-                    }
-                }
-                .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectDragGestures { change, _ ->
-                        onPointSelected(
-                            nearestPointIndex(
-                                x = change.position.x,
-                                width = size.width,
-                                leftMarginPx = leftMarginPx,
-                                rightMarginPx = rightMarginPx,
-                                fractions = geometry.xFractions,
-                            ),
-                        )
-                    }
+                    detectChartSelectionGesture(
+                        currentSelection = { currentSelectedIndex },
+                        onSelectionChange = { currentOnPointSelected(it) },
+                        targetAt = { x, width ->
+                            if (x < leftMarginPx || x > (width - rightMarginPx)) {
+                                null
+                            } else {
+                                nearestPointIndex(
+                                    x = x,
+                                    width = width.toInt(),
+                                    leftMarginPx = leftMarginPx,
+                                    rightMarginPx = rightMarginPx,
+                                    fractions = geometry.xFractions,
+                                )
+                            }
+                        },
+                    )
                 },
         ) {
             val plotLeft = leftMarginPx
@@ -321,76 +328,55 @@ fun TripChart(
                 }
 
                 val selected = points[index]
-                val lines = listOf(
-                    String.format(
-                        Locale.FRENCH,
-                        "Distance : %s",
-                        formatDistanceTick(
-                            geometry.distancesKm.getOrElse(index) { 0.0 },
-                            geometry.totalDistanceKm,
+                drawChartTooltip(
+                    content = ChartTooltipContent(
+                        title = String.format(
+                            Locale.FRENCH,
+                            "Distance : %s",
+                            formatDistanceTick(
+                                geometry.distancesKm.getOrElse(index) { 0.0 },
+                                geometry.totalDistanceKm,
+                            ),
                         ),
-                    ) to labelColor,
-                    String.format(
-                        Locale.FRENCH,
-                        "Vitesse : %.1f km/h",
-                        selected.speedKmh,
-                    ) to SpeedColor,
-                    String.format(
-                        Locale.FRENCH,
-                        "Puissance : %s",
-                        selected.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—",
-                    ) to PowerColor,
-                    String.format(
-                        Locale.FRENCH,
-                        "Altitude : %s",
-                        selected.altitudeMeters?.let { "%.0f m".format(Locale.FRENCH, it) } ?: "—",
-                    ) to labelColor,
+                        lines = listOf(
+                            ChartTooltipLine(
+                                text = String.format(
+                                    Locale.FRENCH,
+                                    "Vitesse : %.1f km/h",
+                                    selected.speedKmh,
+                                ),
+                                color = SpeedColor,
+                            ),
+                            ChartTooltipLine(
+                                text = String.format(
+                                    Locale.FRENCH,
+                                    "Puissance : %s",
+                                    selected.powerKw?.let { "%.1f kW".format(Locale.FRENCH, it) } ?: "—",
+                                ),
+                                color = PowerColor,
+                            ),
+                            ChartTooltipLine(
+                                text = String.format(
+                                    Locale.FRENCH,
+                                    "Altitude : %s",
+                                    selected.altitudeMeters?.let { "%.0f m".format(Locale.FRENCH, it) } ?: "—",
+                                ),
+                                color = labelColor,
+                            ),
+                        ),
+                    ),
+                    textMeasurer = textMeasurer,
+                    titleStyle = tooltipTitleStyle,
+                    lineStyle = tooltipTextStyle,
+                    textColor = tooltipTextColor,
+                    surfaceColor = surfaceColor,
+                    outlineColor = outlineColor,
+                    anchorX = x,
+                    anchorMode = ChartTooltipAnchor.BESIDE,
+                    minX = plotLeft + 2.dp.toPx(),
+                    maxX = plotRight - 2.dp.toPx(),
+                    topY = plotTop + 2.dp.toPx(),
                 )
-                val tooltipPaint = Paint().apply {
-                    isAntiAlias = true
-                    textSize = labelTextSizePx
-                    textAlign = Paint.Align.LEFT
-                }
-                val textWidth = lines.maxOf { (text, _) ->
-                    tooltipPaint.color = labelColor.toArgb()
-                    tooltipPaint.measureText(text)
-                }
-                val tooltipWidth = textWidth + tooltipPaddingPx * 2f
-                val tooltipHeight = tooltipLineHeightPx * lines.size + tooltipPaddingPx * 2f
-                val preferredX = if (x + tooltipOffsetPx + tooltipWidth <= plotRight) {
-                    x + tooltipOffsetPx
-                } else {
-                    x - tooltipOffsetPx - tooltipWidth
-                }
-                val tooltipX = preferredX.coerceIn(
-                    plotLeft + 2.dp.toPx(),
-                    (plotRight - tooltipWidth - 2.dp.toPx()).coerceAtLeast(plotLeft + 2.dp.toPx()),
-                )
-                val tooltipY = plotTop + 2.dp.toPx()
-                drawRoundRect(
-                    color = surfaceColor.copy(alpha = 0.94f),
-                    topLeft = Offset(tooltipX, tooltipY),
-                    size = Size(tooltipWidth, tooltipHeight),
-                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
-                )
-                drawRoundRect(
-                    color = outlineColor,
-                    topLeft = Offset(tooltipX, tooltipY),
-                    size = Size(tooltipWidth, tooltipHeight),
-                    cornerRadius = CornerRadius(tooltipCornerPx, tooltipCornerPx),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                lines.forEachIndexed { lineIndex, (text, color) ->
-                    tooltipPaint.color = color.toArgb()
-                    val baseline = tooltipY + tooltipPaddingPx +
-                        tooltipLineHeightPx * lineIndex + labelTextSizePx
-                    drawContext.canvas.nativeCanvas.drawText(
-                        text,
-                        tooltipX + tooltipPaddingPx,
-                        baseline,
-                        tooltipPaint,
-                    )
-                }
             }
         }
     }

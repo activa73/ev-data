@@ -2,8 +2,6 @@ package com.activa73.evdata.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,15 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -53,9 +48,13 @@ import com.activa73.evdata.domain.usecase.WeeklyPeriodStats
 import com.activa73.evdata.domain.usecase.WeeklyStats
 import com.activa73.evdata.domain.usecase.YearPeriodStats
 import com.activa73.evdata.domain.usecase.YearlyStats
+import com.activa73.evdata.ui.common.ChartTooltipAnchor
+import com.activa73.evdata.ui.common.ChartTooltipContent
+import com.activa73.evdata.ui.common.ChartTooltipLine
+import com.activa73.evdata.ui.common.detectChartSelectionGesture
+import com.activa73.evdata.ui.common.drawChartTooltip
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -568,57 +567,19 @@ private fun DailyBarChart(
                         fun hasData(index: Int): Boolean =
                             positiveValues.getOrElse(index) { 0.0 } > 0.0 ||
                                 negativeValues.getOrElse(index) { 0.0 } > 0.0
-                        fun targetAt(x: Float): Int? = statsBarIndexAt(
-                            x = x,
-                            width = size.width.toFloat(),
-                            count = positiveValues.size,
-                            horizontalPaddingPx = horizontalPaddingPx,
-                            spacingPx = spacingPx,
-                        )?.takeIf(::hasData)
-
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            down.consume()
-                            val pointerId = down.id
-                            var dragging = false
-                            var totalDx = 0f
-                            var totalDy = 0f
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes
-                                    .firstOrNull { it.id == pointerId }
-                                    ?: break
-                                if (!change.pressed) {
-                                    change.consume()
-                                    if (dragging) {
-                                        currentOnSelectedIndexChange(null)
-                                    } else {
-                                        currentOnSelectedIndexChange(
-                                            statsBarSelectionAfterTap(
-                                                currentSelectedIndex,
-                                                targetAt(change.position.x),
-                                            ),
-                                        )
-                                    }
-                                    break
-                                }
-                                totalDx += change.positionChange().x
-                                totalDy += change.positionChange().y
-                                if (!dragging) {
-                                    val absDx = abs(totalDx)
-                                    val absDy = abs(totalDy)
-                                    if (absDx > viewConfiguration.touchSlop && absDx > absDy) {
-                                        dragging = true
-                                    } else if (absDy > viewConfiguration.touchSlop && absDy > absDx) {
-                                        break
-                                    }
-                                }
-                                if (dragging) {
-                                    change.consume()
-                                    currentOnSelectedIndexChange(targetAt(change.position.x))
-                                }
-                            }
-                        }
+                        detectChartSelectionGesture(
+                            currentSelection = { currentSelectedIndex },
+                            onSelectionChange = { currentOnSelectedIndexChange(it) },
+                            targetAt = { x, width ->
+                                statsBarIndexAt(
+                                    x = x,
+                                    width = width,
+                                    count = positiveValues.size,
+                                    horizontalPaddingPx = horizontalPaddingPx,
+                                    spacingPx = spacingPx,
+                                )?.takeIf(::hasData)
+                            },
+                        )
                     },
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -831,48 +792,23 @@ private fun DailyBarChart(
                             end = Offset(barCenter, size.height),
                             strokeWidth = 1.dp.toPx(),
                         )
-                        val layouts = lines.mapIndexed { lineIndex, line ->
-                            textMeasurer.measure(
-                                text = line,
-                                style = if (lineIndex == 0) tooltipTitleStyle else tooltipTextStyle,
-                            )
-                        }
-                        val padding = 6.dp.toPx()
-                        val lineGap = 1.dp.toPx()
-                        val textWidth = layouts.maxOf { it.size.width }.toFloat()
-                        val textHeight = layouts.sumOf { it.size.height } +
-                            lineGap * (layouts.size - 1).coerceAtLeast(0)
-                        val tooltipWidth = textWidth + padding * 2f
-                        val tooltipHeight = textHeight + padding * 2f
-                        val edge = 2.dp.toPx()
-                        val tooltipX = (barCenter - tooltipWidth / 2f).coerceIn(
-                            edge,
-                            (size.width - tooltipWidth - edge).coerceAtLeast(edge),
+                        drawChartTooltip(
+                            content = ChartTooltipContent(
+                                title = lines.first(),
+                                lines = lines.drop(1).map { ChartTooltipLine(it) },
+                            ),
+                            textMeasurer = textMeasurer,
+                            titleStyle = tooltipTitleStyle,
+                            lineStyle = tooltipTextStyle,
+                            textColor = tooltipTextColor,
+                            surfaceColor = surfaceColor,
+                            outlineColor = outlineColor,
+                            anchorX = barCenter,
+                            anchorMode = ChartTooltipAnchor.CENTERED,
+                            minX = 2.dp.toPx(),
+                            maxX = size.width - 2.dp.toPx(),
+                            topY = 2.dp.toPx(),
                         )
-                        val tooltipY = edge
-                        val radius = 6.dp.toPx()
-                        drawRoundRect(
-                            color = surfaceColor.copy(alpha = 0.95f),
-                            topLeft = Offset(tooltipX, tooltipY),
-                            size = Size(tooltipWidth, tooltipHeight),
-                            cornerRadius = CornerRadius(radius, radius),
-                        )
-                        drawRoundRect(
-                            color = outlineColor,
-                            topLeft = Offset(tooltipX, tooltipY),
-                            size = Size(tooltipWidth, tooltipHeight),
-                            cornerRadius = CornerRadius(radius, radius),
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
-                        var lineTop = tooltipY + padding
-                        layouts.forEach { layout ->
-                            drawText(
-                                textLayoutResult = layout,
-                                color = tooltipTextColor,
-                                topLeft = Offset(tooltipX + padding, lineTop),
-                            )
-                            lineTop += layout.size.height + lineGap
-                        }
                     }
                 }
             }
@@ -956,12 +892,6 @@ internal fun statsBarIndexAt(
     if (!slotWidth.isFinite() || slotWidth <= 0f) return null
     val step = slotWidth + spacingPx
     return floor((x - horizontalPaddingPx) / step).toInt().coerceIn(0, count - 1)
-}
-
-internal fun statsBarSelectionAfterTap(current: Int?, target: Int?): Int? = when {
-    target == null -> null
-    current == target -> null
-    else -> target
 }
 
 private val TooltipDateFormatter =
