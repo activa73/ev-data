@@ -51,7 +51,8 @@ fun NoticeScreen(
                 body = "Il affiche les informations du véhicule (statut, batterie, autonomie, kilométrage), " +
                     "la fraîcheur des données et le dernier trajet enregistré. " +
                     "L’icône Actualiser relance une lecture de la télémétrie, et la carte du véhicule ouvre ses détails. " +
-                    "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; les Réglages et la Notice sont accessibles par l’icône Réglages.",
+                    "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; l’icône Réglages ouvre les Réglages et la Notice. " +
+                    "Un widget Android peut aussi afficher les informations essentielles sur l’écran d’accueil.",
             )
             NoticeCard(
                 title = "Enregistrer un trajet",
@@ -62,31 +63,57 @@ fun NoticeScreen(
                     "L’enregistrement nécessite la localisation précise et affiche une notification permanente.",
             )
             NoticeCard(
-                title = "Journal des trajets",
+                title = "Journal des trajets et carte",
                 body = "Les trajets sont classés du plus récent au plus ancien. Filtrez par période " +
                     "(Semaine, Mois, Année, Total) et par catégorie (Tous, PERSO, PRO). " +
                     "Le total en haut résume la distance, la durée, la consommation moyenne et le coût. " +
-                    "Un appui sur une carte ouvre le détail (carte, vitesses, dénivelé, énergie, catégorie) ; " +
-                    "un appui long permet de supprimer un trajet.",
+                    "Un appui sur une carte ouvre le détail : carte du parcours avec modes Vitesse, Dénivelé " +
+                    "et Conso / Regen, dégradés de couleurs et légende compacte, ainsi que les courbes vitesse, " +
+                    "puissance et altitude. Sur la carte, touchez un point pour le retrouver sur le graphique ; " +
+                    "sur le graphique, pincez à deux doigts pour zoomer, déplacez à deux doigts pour parcourir " +
+                    "le trajet et utilisez « Réinitialiser » pour revenir à la vue complète. " +
+                    "Un appui long sur un trajet permet de le supprimer.",
             )
             NoticeCard(
                 title = "Recharges",
                 body = "Les recharges enregistrées sont listées dans le journal des recharges. " +
                     "Vous pouvez filtrer par période et par lieu, puis modifier la catégorie " +
                     "(DOMICILE, TRAVAIL, texte libre ou Non catégorisée) et le coût. " +
-                    "Le total en haut affiche l’énergie et le coût.",
+                    "Le total en haut affiche l’énergie et le coût. Un appui sur une recharge ouvre le détail " +
+                    "avec la courbe de niveau de charge et de puissance : pincez à deux doigts pour zoomer, " +
+                    "déplacez à deux doigts pour parcourir la courbe et touchez un point pour afficher ses valeurs.",
             )
             NoticeCard(
                 title = "Statistiques & bilans",
                 body = "Les statistiques permettent de comparer vos usages sur la semaine, le mois, l’année ou tout l’historique : " +
-                    "distance, consommation, énergie, coûts et répartition des recharges.",
+                    "distance, consommation, énergie, coûts et répartition des recharges. Filtrez par conducteur ou par lieu " +
+                    "et choisissez la métrique affichée (trajets, distance, durée, consommation avec part de traction estimée, " +
+                    "énergie brute / récupérée, recharges, énergie rechargée, coût). Utilisez « Exporter en Excel » " +
+                    "pour enregistrer, ouvrir ou partager un classeur contenant les trajets et les recharges.",
+            )
+            NoticeCard(
+                title = "Graphiques et info-bulles",
+                body = "Sur les graphiques Stats, Trajet et Recharge, touchez une barre ou un point pour afficher une info-bulle " +
+                    "avec les valeurs détaillées. Faites glisser le doigt pour suivre les barres ou les points, " +
+                    "touchez à nouveau le même élément ou touchez ailleurs pour fermer l’info-bulle. " +
+                    "Le défilement vertical de l’écran reste disponible.",
             )
             NoticeCard(
                 title = "Données, confidentialité et synchronisation",
                 body = "Les trajets et recharges sont enregistrés d’abord localement sur le téléphone (mode hors-ligne), " +
                     "puis synchronisés avec votre espace Supabase lorsqu’une connexion est disponible. " +
                     "Le statut de synchronisation est indiqué sur les cartes et dans les journaux. " +
-                    "Les réglages (source de télémétrie, tarifs électricité, couleur de l’interface) sont accessibles dans « Réglages ».",
+                    "La sauvegarde et la restauration permettent d’exporter ou d’importer les trajets, recharges et réglages " +
+                    "(sans les identifiants Renault ni le compte partagé).",
+            )
+            NoticeCard(
+                title = "Réglages et personnalisation",
+                body = "Dans « Réglages », choisissez la couleur de l’interface, le prénom du conducteur, le compte partagé, " +
+                    "les identifiants My Renault, les tarifs d’électricité et les notifications. " +
+                    "Dans « Avancé », configurez la source de télémétrie (Mock de démonstration ou Renault Kamereon), " +
+                    "les paramètres Renault avancés, le diagnostic Kamereon avec résumé lisible des erreurs, " +
+                    "l’adresse MAC Bluetooth du véhicule, le démarrage automatique des trajets et les autorisations " +
+                    "ou l’optimisation batterie nécessaires.",
             )
             Card(
                 modifier = Modifier.fillMaxWidth(),
