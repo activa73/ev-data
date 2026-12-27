@@ -36,6 +36,8 @@ fun TripHighlights(
     modifier: Modifier = Modifier,
     showCategory: Boolean = true,
     extended: Boolean = false,
+    showConsumptionSparkline: Boolean = false,
+    consumptionReferenceKwh100Km: Double? = null,
     onCategoryClick: (() -> Unit)? = null,
     onDriverClick: (() -> Unit)? = null,
 ) {
@@ -61,6 +63,15 @@ fun TripHighlights(
                     text = "${trip.summary.category}$driverSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (showConsumptionSparkline) {
+            item.consumptionSeries?.let { series ->
+                ConsumptionSparkline(
+                    series = series,
+                    referenceKwh100Km = consumptionReferenceKwh100Km,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
         }

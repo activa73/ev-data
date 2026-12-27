@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.geocoding.TripAddressResolver
 import com.activa73.evdata.data.geocoding.TripAddresses
 import com.activa73.evdata.data.worker.SyncScheduling
+import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.Trip
+import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.MergeTripsPreview
 import com.activa73.evdata.domain.usecase.MergeTripsResult
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +31,7 @@ data class TripItem(
     val trip: Trip,
     val startAddress: String,
     val endAddress: String,
+    val consumptionSeries: ConsumptionSeries? = null,
 )
 
 data class TripJournalUiState(
@@ -36,6 +40,8 @@ data class TripJournalUiState(
     val period: Period = Period.TOUT,
     val category: TripCategoryFilter = TripCategoryFilter.TOUS,
     val hasAnyTrips: Boolean = false,
+    val referenceConsumptionKwh100Km: Double? = null,
+    val sinceLastCharge: SinceLastChargeSummary? = null,
 )
 
 data class TripActionError(
@@ -58,12 +64,20 @@ data class TripMergeUiState(
 @HiltViewModel
 class TripsViewModel @Inject constructor(
     private val tripRepository: TripRepository,
+    private val chargeRepository: ChargeRepository,
     private val tripAddressResolver: TripAddressResolver,
     private val mergeTripsUseCase: MergeTripsUseCase,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    private val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -86,6 +100,7 @@ class TripsViewModel @Inject constructor(
                 trip = trip,
                 startAddress = resolved.start,
                 endAddress = resolved.end,
+                consumptionSeries = computeConsumptionSeries(trip.points),
             )
         }
     }.stateIn(
@@ -94,11 +109,32 @@ class TripsViewModel @Inject constructor(
         initialValue = emptyList(),
     )
 
+    private val referenceConsumption: StateFlow<Double?> = tripItems
+        .map { items -> computeReferenceConsumptionKwh100Km(items.map { it.trip }) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    private val sinceLastCharge: StateFlow<SinceLastChargeSummary?> = combine(
+        tripItems,
+        charges,
+    ) { items, charges ->
+        computeSinceLastCharge(items, charges)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+
     val journalState: StateFlow<TripJournalUiState> = combine(
         tripItems,
         _period,
         _category,
-    ) { items, period, category ->
+        referenceConsumption,
+        sinceLastCharge,
+    ) { items, period, category, reference, sinceLastCharge ->
         val filtered = filterTripItems(items, period, category)
         TripJournalUiState(
             items = filtered,
@@ -106,6 +142,8 @@ class TripsViewModel @Inject constructor(
             period = period,
             category = category,
             hasAnyTrips = items.isNotEmpty(),
+            referenceConsumptionKwh100Km = reference,
+            sinceLastCharge = sinceLastCharge,
         )
     }.stateIn(
         scope = viewModelScope,

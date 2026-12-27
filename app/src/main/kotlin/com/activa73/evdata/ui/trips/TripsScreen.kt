@@ -156,6 +156,24 @@ fun TripsScreen(
                 item {
                     TripJournalTotalCard(totals = state.totals)
                 }
+                state.sinceLastCharge?.let { since ->
+                    item(key = "since-last-charge") {
+                        SinceLastChargeCard(
+                            summary = since,
+                            referenceKwh100Km = state.referenceConsumptionKwh100Km,
+                        )
+                    }
+                }
+                if (
+                    state.sinceLastCharge?.series != null ||
+                    state.items.any { it.consumptionSeries != null }
+                ) {
+                    item(key = "consumption-legend") {
+                        ConsumptionLegend(
+                            referenceKwh100Km = state.referenceConsumptionKwh100Km,
+                        )
+                    }
+                }
                 if (state.items.isEmpty()) {
                     item {
                         Box(
@@ -173,6 +191,7 @@ fun TripsScreen(
                             item = item,
                             selectionMode = selectionMode,
                             selected = tripId in mergeState.selectedIds,
+                            referenceConsumptionKwh100Km = state.referenceConsumptionKwh100Km,
                             onClick = {
                                 if (selectionMode) {
                                     viewModel.toggleMergeSelection(tripId)
@@ -365,6 +384,7 @@ private fun TripRow(
     item: TripItem,
     selectionMode: Boolean,
     selected: Boolean,
+    referenceConsumptionKwh100Km: Double?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -399,7 +419,11 @@ private fun TripRow(
                     text = formatFrenchDateTime(trip.summary.startTime),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                TripHighlights(item = item)
+                TripHighlights(
+                    item = item,
+                    showConsumptionSparkline = true,
+                    consumptionReferenceKwh100Km = referenceConsumptionKwh100Km,
+                )
             }
             SyncStatusDot(
                 isSynced = trip.summary.isSynced,
