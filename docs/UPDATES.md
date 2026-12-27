@@ -3,6 +3,10 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
+Version actuelle publiée : **0.2.82** (versionCode 83). Seule la dernière version
+est conservée dans les releases GitHub (les anciennes releases et tags sont
+supprimés à la publication).
+
 ## 1. Construire une release
 
 `version.properties` contient `VERSION_CODE` et `VERSION_NAME`. Le script de release
@@ -10,19 +14,21 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.2.0
+./scripts/release.sh 0.2.82
 ```
 
-Résultat :
+Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.2.0-2.apk
-  ev-data-0.2.0-2.apk.sha256
+  ev-data-0.2.82-83.apk
+  ev-data-0.2.82-83.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
 ```
+
+`dist/` est ignoré par Git ; seuls `version.properties` et le code sont commités.
 
 ## 2. Signature
 
@@ -84,28 +90,30 @@ Sur le Pixel, Obtainium 1.7.6 est déjà installé. Pour un autre téléphone
 
 Le script télécharge l’APK officiel arm64, vérifie son SHA-256 et l’installe via ADB.
 
-### GitHub Releases
+### Publication GitHub automatisée
 
-Avec GitHub CLI connecté (`gh auth login`, déjà installé dans `~/.local/bin/gh`) :
-
-```bash
-./scripts/publish-github.sh <compte>/ev-data --public
-```
-
-Le script crée le dépôt si besoin, pousse le code, puis publie la release
-`v<versionName>` avec l’APK et son SHA-256. Il est aussi possible de le faire
-manuellement :
+Avec GitHub CLI connecté (`gh auth login`, déjà installé dans `~/.local/bin/gh`),
+après avoir construit la release et commité le code (dont `version.properties`) :
 
 ```bash
-gh release create v0.2.0 \
-  dist/ev-data-0.2.0-2.apk \
-  dist/ev-data-0.2.0-2.apk.sha256 \
-  --prerelease \
-  --title "EV Data 0.2.0 (pré-release — NON MATURE)" \
-  --notes "⚠️ PROJET EN PHASE DE DÉVELOPPEMENT / DEBUG — NON MATURE. Ne pas installer pour le moment."
+./scripts/publish-github.sh --dry-run   # vérifie tout sans publier
+./scripts/publish-github.sh             # publie
 ```
 
-Dans Obtainium, ajouter l’URL du dépôt GitHub (`https://github.com/<compte>/<repo>`).
+Le script :
+
+1. vérifie la cohérence entre `version.properties`, `dist/latest.json`, l’APK
+   versionné et son SHA-256 (et `ev-data-latest.apk` si présent) ;
+2. refuse de publier si `version.properties` n’est pas commité ou si le tag existe
+   déjà sur un autre commit ;
+3. pousse la branche courante et crée/pousse le tag `v<versionName>` ;
+4. crée ou met à jour la pré-release GitHub avec l’APK et son `.sha256` ;
+5. supprime les anciennes releases et tags versionnés (sauf avec `--keep-old`).
+
+Options utiles : `--repo owner/repo`, `--public`/`--private` (si le dépôt doit être
+créé), `--tag TAG`, `--notes-file FICHIER`, `--keep-old`, `--dry-run`.
+
+Dans Obtainium, ajouter l’URL du dépôt GitHub (`https://github.com/activa73/ev-data`).
 Obtainium suivra les releases et téléchargera le nouvel APK. Pour un dépôt privé,
 il faudra renseigner un jeton GitHub dans Obtainium ; un dépôt public est plus simple.
 
@@ -137,3 +145,17 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
+
+## 7. Historique récent (jusqu’à la 0.2.82)
+
+- **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
+  `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
+- **0.2.72–0.2.74** : info-bulle interactive sur les graphiques Stats et résumé
+  lisible des erreurs du diagnostic Kamereon (statut HTTP, type, message).
+- **0.2.76** : boutons des Réglages avancés regroupés par deux sur une ligne.
+- **0.2.77** : info-bulles harmonisées sur les graphiques Stats, Trajet et Recharge.
+- **0.2.78–0.2.79** : zoom par pincement et panoramique sur le graphique Trajet.
+- **0.2.80** : dégradés de vitesse et d’altitude à 12 couleurs sur la carte.
+- **0.2.81** : légende des dégradés sur la carte, zoom sur le graphique Recharge,
+  indicateur et bouton de réinitialisation du zoom sur le graphique Trajet.
+- **0.2.82** : légende de carte compacte (sans titre).
