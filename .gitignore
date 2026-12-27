@@ -13,3 +13,6 @@ keystore.properties
 *.keystore
 dist/
 kamereon_diag.txt
+.kotlin/
+Example tesla/
+OBD_TODO.md
