@@ -3,7 +3,7 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.2.84** (versionCode 85). Seule la dernière version
+Version actuelle publiée : **0.2.85** (versionCode 86). Seule la dernière version
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
@@ -14,15 +14,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.2.84
+./scripts/release.sh 0.2.85
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.2.84-85.apk
-  ev-data-0.2.84-85.apk.sha256
+  ev-data-0.2.85-86.apk
+  ev-data-0.2.85-86.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
@@ -146,7 +146,7 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
 
-## 7. Historique récent (jusqu’à la 0.2.84)
+## 7. Historique récent (jusqu’à la 0.2.85)
 
 - **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
   `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
@@ -161,3 +161,4 @@ Kamereon par défaut, sans repli Mock.
 - **0.2.82** : légende de carte compacte (sans titre).
 - **0.2.83** : publication GitHub automatisée et notice d’utilisation mise à jour.
 - **0.2.84** : nettoyage du code mort et suppression d’un warning compilateur.
+- **0.2.85** : nettoyage des fichiers de travail locaux (`.gitignore`).
