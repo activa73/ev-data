@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +86,7 @@ fun StatsScreen(
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<WorkbookExport?>(null) }
     var pendingSavePath by remember { mutableStateOf<String?>(null) }
+    var selectedMetric by rememberSaveable { mutableStateOf(StatsMetric.TRIPS) }
 
     val saveExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument(XLSX_MIME_TYPE),
@@ -216,10 +218,26 @@ fun StatsScreen(
             }
 
             when (selectedPeriod) {
-                Period.SEMAINE -> WeeklyStatsChart(stats = weeklyStats)
-                Period.MOIS -> MonthlyStatsChart(stats = monthlyStats)
-                Period.ANNEE -> YearlyStatsChart(stats = yearlyStats)
-                Period.TOUT -> AllTimeStatsChart(stats = allTimeStats)
+                Period.SEMAINE -> WeeklyStatsChart(
+                    stats = weeklyStats,
+                    selectedMetric = selectedMetric,
+                    onMetricSelected = { selectedMetric = it },
+                )
+                Period.MOIS -> MonthlyStatsChart(
+                    stats = monthlyStats,
+                    selectedMetric = selectedMetric,
+                    onMetricSelected = { selectedMetric = it },
+                )
+                Period.ANNEE -> YearlyStatsChart(
+                    stats = yearlyStats,
+                    selectedMetric = selectedMetric,
+                    onMetricSelected = { selectedMetric = it },
+                )
+                Period.TOUT -> AllTimeStatsChart(
+                    stats = allTimeStats,
+                    selectedMetric = selectedMetric,
+                    onMetricSelected = { selectedMetric = it },
+                )
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
