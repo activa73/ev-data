@@ -2,6 +2,8 @@ package com.activa73.evdata.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,7 @@ import com.activa73.evdata.domain.usecase.YearPeriodStats
 import com.activa73.evdata.domain.usecase.YearlyStats
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -147,6 +149,8 @@ fun WeeklyStatsChart(
     stats: WeeklyStats,
     selectedMetric: StatsMetric,
     onMetricSelected: (StatsMetric) -> Unit,
+    selectedBarIndex: Int?,
+    onBarSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     DailyStatsChart(
@@ -155,6 +159,8 @@ fun WeeklyStatsChart(
         dayLabels = listOf("L", "M", "M", "J", "V", "S", "D"),
         selectedMetric = selectedMetric,
         onMetricSelected = onMetricSelected,
+        selectedBarIndex = selectedBarIndex,
+        onBarSelected = onBarSelected,
         modifier = modifier,
     )
 }
@@ -164,6 +170,8 @@ fun MonthlyStatsChart(
     stats: MonthlyStats,
     selectedMetric: StatsMetric,
     onMetricSelected: (StatsMetric) -> Unit,
+    selectedBarIndex: Int?,
+    onBarSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val lastIndex = stats.days.lastIndex
@@ -180,6 +188,8 @@ fun MonthlyStatsChart(
         dayLabels = dayLabels,
         selectedMetric = selectedMetric,
         onMetricSelected = onMetricSelected,
+        selectedBarIndex = selectedBarIndex,
+        onBarSelected = onBarSelected,
         modifier = modifier,
     )
 }
@@ -189,6 +199,8 @@ fun YearlyStatsChart(
     stats: YearlyStats,
     selectedMetric: StatsMetric,
     onMetricSelected: (StatsMetric) -> Unit,
+    selectedBarIndex: Int?,
+    onBarSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val lastIndex = stats.weeks.lastIndex
@@ -205,6 +217,8 @@ fun YearlyStatsChart(
         dayLabels = weekLabels,
         selectedMetric = selectedMetric,
         onMetricSelected = onMetricSelected,
+        selectedBarIndex = selectedBarIndex,
+        onBarSelected = onBarSelected,
         modifier = modifier,
     )
 }
@@ -214,6 +228,8 @@ fun AllTimeStatsChart(
     stats: AllTimeStats,
     selectedMetric: StatsMetric,
     onMetricSelected: (StatsMetric) -> Unit,
+    selectedBarIndex: Int?,
+    onBarSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val lastIndex = stats.years.lastIndex
@@ -230,6 +246,8 @@ fun AllTimeStatsChart(
         dayLabels = yearLabels,
         selectedMetric = selectedMetric,
         onMetricSelected = onMetricSelected,
+        selectedBarIndex = selectedBarIndex,
+        onBarSelected = onBarSelected,
         modifier = modifier,
     )
 }
@@ -242,6 +260,8 @@ private fun DailyStatsChart(
     dayLabels: List<String>,
     selectedMetric: StatsMetric,
     onMetricSelected: (StatsMetric) -> Unit,
+    selectedBarIndex: Int?,
+    onBarSelected: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val positiveValues = days.map { selectedMetric.positiveValue(it) ?: 0.0 }
@@ -270,8 +290,15 @@ private fun DailyStatsChart(
     }
     val colors = MaterialTheme.colorScheme
     val labelColor = colors.onSurfaceVariant
+    val currentOnBarSelected by rememberUpdatedState(onBarSelected)
 
-    Card(modifier = modifier.fillMaxWidth()) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures { currentOnBarSelected(null) }
+            },
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -303,6 +330,8 @@ private fun DailyStatsChart(
                 averageColor = colors.error,
                 gridColor = colors.outlineVariant,
                 labelColor = labelColor,
+                selectedIndex = selectedBarIndex,
+                onSelectedIndexChange = onBarSelected,
                 powerValues = powerValues,
                 powerAverage = powerAverage,
                 showAverage = showAverage,
@@ -447,6 +476,8 @@ private fun DailyBarChart(
     averageColor: Color,
     gridColor: Color,
     labelColor: Color,
+    selectedIndex: Int?,
+    onSelectedIndexChange: (Int?) -> Unit,
     powerValues: List<Double?> = emptyList(),
     powerAverage: Double? = null,
     showAverage: Boolean = true,
@@ -465,9 +496,8 @@ private fun DailyBarChart(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val tooltipTextColor = MaterialTheme.colorScheme.onSurface
-    var selectedIndex by remember(positiveValues, negativeValues, metric, buckets) {
-        mutableStateOf<Int?>(null)
-    }
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnSelectedIndexChange by rememberUpdatedState(onSelectedIndexChange)
     val zeroFraction = if (metric.isBidirectional) {
         bidirectionalZeroFraction(positiveChartMax, negativeChartMax)
     } else {
@@ -533,18 +563,60 @@ private fun DailyBarChart(
                     .weight(1f)
                     .fillMaxHeight()
                     .pointerInput(positiveValues, negativeValues, barSpacing) {
-                        detectTapGestures { offset ->
-                            val horizontalPaddingPx = 2.dp.toPx()
-                            val index = statsBarIndexAt(
-                                x = offset.x,
-                                width = size.width.toFloat(),
-                                count = positiveValues.size,
-                                horizontalPaddingPx = horizontalPaddingPx,
-                                spacingPx = barSpacing.toPx(),
-                            )
-                            selectedIndex = index?.takeIf { candidate ->
-                                positiveValues.getOrElse(candidate) { 0.0 } > 0.0 ||
-                                    negativeValues.getOrElse(candidate) { 0.0 } > 0.0
+                        val horizontalPaddingPx = 2.dp.toPx()
+                        val spacingPx = barSpacing.toPx()
+                        fun hasData(index: Int): Boolean =
+                            positiveValues.getOrElse(index) { 0.0 } > 0.0 ||
+                                negativeValues.getOrElse(index) { 0.0 } > 0.0
+                        fun targetAt(x: Float): Int? = statsBarIndexAt(
+                            x = x,
+                            width = size.width.toFloat(),
+                            count = positiveValues.size,
+                            horizontalPaddingPx = horizontalPaddingPx,
+                            spacingPx = spacingPx,
+                        )?.takeIf(::hasData)
+
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            val pointerId = down.id
+                            var dragging = false
+                            var totalDx = 0f
+                            var totalDy = 0f
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes
+                                    .firstOrNull { it.id == pointerId }
+                                    ?: break
+                                if (!change.pressed) {
+                                    change.consume()
+                                    if (dragging) {
+                                        currentOnSelectedIndexChange(null)
+                                    } else {
+                                        currentOnSelectedIndexChange(
+                                            statsBarSelectionAfterTap(
+                                                currentSelectedIndex,
+                                                targetAt(change.position.x),
+                                            ),
+                                        )
+                                    }
+                                    break
+                                }
+                                totalDx += change.positionChange().x
+                                totalDy += change.positionChange().y
+                                if (!dragging) {
+                                    val absDx = abs(totalDx)
+                                    val absDy = abs(totalDy)
+                                    if (absDx > viewConfiguration.touchSlop && absDx > absDy) {
+                                        dragging = true
+                                    } else if (absDy > viewConfiguration.touchSlop && absDy > absDx) {
+                                        break
+                                    }
+                                }
+                                if (dragging) {
+                                    change.consume()
+                                    currentOnSelectedIndexChange(targetAt(change.position.x))
+                                }
                             }
                         }
                     },
@@ -884,6 +956,12 @@ internal fun statsBarIndexAt(
     if (!slotWidth.isFinite() || slotWidth <= 0f) return null
     val step = slotWidth + spacingPx
     return floor((x - horizontalPaddingPx) / step).toInt().coerceIn(0, count - 1)
+}
+
+internal fun statsBarSelectionAfterTap(current: Int?, target: Int?): Int? = when {
+    target == null -> null
+    current == target -> null
+    else -> target
 }
 
 private val TooltipDateFormatter =

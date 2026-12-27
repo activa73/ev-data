@@ -39,6 +39,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +94,23 @@ fun StatsScreen(
     var pendingExport by remember { mutableStateOf<WorkbookExport?>(null) }
     var pendingSavePath by remember { mutableStateOf<String?>(null) }
     var selectedMetric by rememberSaveable { mutableStateOf(StatsMetric.TRIPS) }
+    var selectedBarIndex by remember { mutableStateOf<Int?>(null) }
+    val chartBounds = remember { mutableStateOf(Rect.Zero) }
+    val screenOrigin = remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(
+        selectedPeriod,
+        selectedMetric,
+        selectedDriver,
+        selectedLocation,
+        referenceDate,
+        weeklyStats,
+        monthlyStats,
+        yearlyStats,
+        allTimeStats,
+    ) {
+        selectedBarIndex = null
+    }
 
     val saveExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument(XLSX_MIME_TYPE),
@@ -153,6 +177,23 @@ fun StatsScreen(
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { screenOrigin.value = it.localToRoot(Offset.Zero) }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press) {
+                            val position = event.changes.firstOrNull()?.position ?: continue
+                            val rootPosition = screenOrigin.value + position
+                            if (!chartBounds.value.contains(rootPosition)) {
+                                selectedBarIndex = null
+                            }
+                        }
+                    }
+                }
+            },
         topBar = {
             TopAppBar(
                 title = { Text("Statistiques & bilans") },
@@ -217,26 +258,42 @@ fun StatsScreen(
                 )
             }
 
+            val chartModifier = Modifier.onGloballyPositioned {
+                chartBounds.value = it.boundsInRoot()
+            }
+            val onBarSelected: (Int?) -> Unit = { selectedBarIndex = it }
             when (selectedPeriod) {
                 Period.SEMAINE -> WeeklyStatsChart(
                     stats = weeklyStats,
                     selectedMetric = selectedMetric,
                     onMetricSelected = { selectedMetric = it },
+                    selectedBarIndex = selectedBarIndex,
+                    onBarSelected = onBarSelected,
+                    modifier = chartModifier,
                 )
                 Period.MOIS -> MonthlyStatsChart(
                     stats = monthlyStats,
                     selectedMetric = selectedMetric,
                     onMetricSelected = { selectedMetric = it },
+                    selectedBarIndex = selectedBarIndex,
+                    onBarSelected = onBarSelected,
+                    modifier = chartModifier,
                 )
                 Period.ANNEE -> YearlyStatsChart(
                     stats = yearlyStats,
                     selectedMetric = selectedMetric,
                     onMetricSelected = { selectedMetric = it },
+                    selectedBarIndex = selectedBarIndex,
+                    onBarSelected = onBarSelected,
+                    modifier = chartModifier,
                 )
                 Period.TOUT -> AllTimeStatsChart(
                     stats = allTimeStats,
                     selectedMetric = selectedMetric,
                     onMetricSelected = { selectedMetric = it },
+                    selectedBarIndex = selectedBarIndex,
+                    onBarSelected = onBarSelected,
+                    modifier = chartModifier,
                 )
             }
 

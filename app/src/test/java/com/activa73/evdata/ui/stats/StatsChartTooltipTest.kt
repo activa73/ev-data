@@ -62,6 +62,14 @@ class StatsChartTooltipTest {
     }
 
     @Test
+    fun `tap toggles active bar and clears on empty area`() {
+        assertEquals(2, statsBarSelectionAfterTap(current = null, target = 2))
+        assertEquals(2, statsBarSelectionAfterTap(current = 1, target = 2))
+        assertNull(statsBarSelectionAfterTap(current = 2, target = 2))
+        assertNull(statsBarSelectionAfterTap(current = 2, target = null))
+    }
+
+    @Test
     fun `tooltip labels week and year buckets`() {
         assertEquals(
             "Semaine 52",
