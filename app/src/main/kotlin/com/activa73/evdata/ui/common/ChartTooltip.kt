@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 internal enum class ChartTooltipAnchor {
     CENTERED,
@@ -115,6 +116,110 @@ internal suspend fun PointerInputScope.detectChartSelectionGesture(
             }
         }
     }
+}
+
+internal suspend fun PointerInputScope.detectChartSelectionAndZoomGesture(
+    currentSelection: () -> Int?,
+    onSelectionChange: (Int?) -> Unit,
+    targetAt: (x: Float, width: Float) -> Int?,
+    onTransformStart: () -> Unit,
+    onTransform: (
+        centroidX: Float,
+        distance: Float,
+        previousCentroidX: Float,
+        previousDistance: Float,
+        width: Float,
+    ) -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        down.consume()
+        val primaryId = down.id
+        var dragging = false
+        var transforming = false
+        var totalDx = 0f
+        var totalDy = 0f
+        var previousCentroidX = 0f
+        var previousDistance = 0f
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.isEmpty()) {
+                val change = event.changes.firstOrNull { it.id == primaryId }
+                    ?: event.changes.lastOrNull()
+                if (change != null) {
+                    change.consume()
+                    if (!transforming) {
+                        if (dragging) {
+                            onSelectionChange(null)
+                        } else {
+                            onSelectionChange(
+                                chartSelectionAfterTap(
+                                    current = currentSelection(),
+                                    target = targetAt(change.position.x, size.width.toFloat()),
+                                ),
+                            )
+                        }
+                    }
+                }
+                break
+            }
+            if (pressed.size >= 2) {
+                if (!transforming) {
+                    transforming = true
+                    dragging = false
+                    onTransformStart()
+                }
+                val first = pressed[0]
+                val second = pressed[1]
+                val centroidX = (first.position.x + second.position.x) / 2f
+                val distance = pointerDistance(first.position, second.position)
+                onTransform(
+                    centroidX,
+                    distance,
+                    previousCentroidX,
+                    previousDistance,
+                    size.width.toFloat(),
+                )
+                previousCentroidX = centroidX
+                previousDistance = distance
+                event.changes.forEach { it.consume() }
+                continue
+            }
+            if (transforming) {
+                event.changes.forEach { it.consume() }
+                continue
+            }
+            val change = event.changes.firstOrNull { it.id == primaryId }
+                ?: event.changes.firstOrNull { it.pressed }
+                ?: continue
+            if (!change.pressed) {
+                change.consume()
+                continue
+            }
+            totalDx += change.positionChange().x
+            totalDy += change.positionChange().y
+            if (!dragging) {
+                val absDx = abs(totalDx)
+                val absDy = abs(totalDy)
+                if (absDx > viewConfiguration.touchSlop && absDx > absDy) {
+                    dragging = true
+                } else if (absDy > viewConfiguration.touchSlop && absDy > absDx) {
+                    break
+                }
+            }
+            if (dragging) {
+                change.consume()
+                onSelectionChange(targetAt(change.position.x, size.width.toFloat()))
+            }
+        }
+    }
+}
+
+private fun pointerDistance(first: Offset, second: Offset): Float {
+    val dx = first.x - second.x
+    val dy = first.y - second.y
+    return sqrt(dx * dx + dy * dy)
 }
 
 @Composable

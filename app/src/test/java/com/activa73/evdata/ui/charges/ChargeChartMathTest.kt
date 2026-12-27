@@ -101,6 +101,18 @@ class ChargeChartMathTest {
             fractions = fractions,
         )
         assertEquals(1, index)
+        assertEquals(
+            2,
+            nearestChargePointIndex(
+                x = 1000f,
+                width = 1000,
+                leftMarginPx = 100f,
+                rightMarginPx = 100f,
+                fractions = fractions,
+                viewStart = 0.5f,
+                viewEnd = 1f,
+            ),
+        )
     }
 
     @Test

@@ -6,13 +6,16 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,8 +40,13 @@ import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.ui.common.ChartTooltipAnchor
 import com.activa73.evdata.ui.common.ChartTooltipContent
 import com.activa73.evdata.ui.common.ChartTooltipLine
-import com.activa73.evdata.ui.common.detectChartSelectionGesture
+import com.activa73.evdata.ui.common.ChartViewport
+import com.activa73.evdata.ui.common.chartZoomLabel
+import com.activa73.evdata.ui.common.detectChartSelectionAndZoomGesture
 import com.activa73.evdata.ui.common.drawChartTooltip
+import com.activa73.evdata.ui.common.nearestChartPointIndex
+import com.activa73.evdata.ui.common.panChartViewport
+import com.activa73.evdata.ui.common.zoomChartViewport
 import com.activa73.evdata.ui.trips.formatAxisTick
 import com.activa73.evdata.ui.trips.powerAxisScale
 import kotlinx.datetime.Instant
@@ -109,6 +118,9 @@ fun ChargeChart(
             powerAxisScale(0.0, 10.0)
         }
     }
+    val viewportState = remember(points) { mutableStateOf(ChartViewport()) }
+    val viewport by viewportState
+    val zoomLabel = chartZoomLabel(viewport)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
@@ -153,25 +165,73 @@ fun ChargeChart(
                 )
             }
         }
+        if (zoomLabel != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = zoomLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor,
+                )
+                TextButton(
+                    onClick = { viewportState.value = ChartViewport() },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = "Réinitialiser",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(220.dp)
                 .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
-                    detectChartSelectionGesture(
+                    fun targetAt(x: Float, width: Float): Int? {
+                        if (x < leftMarginPx || x > (width - rightMarginPx)) return null
+                        val currentViewport = viewportState.value
+                        return nearestChartPointIndex(
+                            x = x,
+                            width = width.toInt(),
+                            leftMarginPx = leftMarginPx,
+                            rightMarginPx = rightMarginPx,
+                            fractions = geometry.xFractions,
+                            viewStart = currentViewport.startFraction,
+                            viewEnd = currentViewport.endFraction,
+                        )
+                    }
+
+                    detectChartSelectionAndZoomGesture(
                         currentSelection = { currentSelectedIndex },
                         onSelectionChange = { currentOnSelectedIndexChange(it) },
-                        targetAt = { x, width ->
-                            if (x < leftMarginPx || x > (width - rightMarginPx)) {
-                                null
-                            } else {
-                                nearestChargePointIndex(
-                                    x = x,
-                                    width = width.toInt(),
-                                    leftMarginPx = leftMarginPx,
-                                    rightMarginPx = rightMarginPx,
-                                    fractions = geometry.xFractions,
+                        targetAt = { x, width -> targetAt(x, width) },
+                        onTransformStart = { currentOnSelectedIndexChange(null) },
+                        onTransform = { centroidX, distance, previousCentroidX,
+                            previousDistance, width ->
+                            if (previousDistance > 0f) {
+                                val plotWidth =
+                                    (width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
+                                val currentViewport = viewportState.value
+                                val focusFraction =
+                                    currentViewport.startFraction +
+                                        ((centroidX - leftMarginPx) / plotWidth)
+                                            .coerceIn(0f, 1f) * currentViewport.span
+                                val zoomFactor = (distance / previousDistance)
+                                    .takeIf { it.isFinite() && it > 0f }
+                                    ?: 1f
+                                val zoomed = zoomChartViewport(
+                                    viewport = currentViewport,
+                                    zoomFactor = zoomFactor,
+                                    focusFraction = focusFraction,
                                 )
+                                val panDelta =
+                                    -((centroidX - previousCentroidX) / plotWidth) * zoomed.span
+                                viewportState.value = panChartViewport(zoomed, panDelta)
                             }
                         },
                     )
@@ -183,9 +243,14 @@ fun ChargeChart(
             val plotBottom = (size.height - bottomPaddingPx).coerceAtLeast(plotTop + 1f)
             val plotWidth = plotRight - plotLeft
             val plotHeight = plotBottom - plotTop
+            val viewStart = viewport.startFraction
+            val viewSpan = viewport.span
+
+            fun xAtFraction(fraction: Float): Float =
+                plotLeft + ((fraction - viewStart) / viewSpan) * plotWidth
 
             fun xAt(index: Int): Float =
-                plotLeft + geometry.xFractions.getOrElse(index) { 0f } * plotWidth
+                xAtFraction(geometry.xFractions.getOrElse(index) { 0f })
 
             fun socY(pct: Int): Float =
                 plotBottom - (pct.coerceIn(0, 100) / 100f) * plotHeight
@@ -246,7 +311,7 @@ fun ChargeChart(
                 strokeWidth = 1.5f,
             )
 
-            // Abscisse : temps écoulé
+            // Abscisse : temps écoulé sur la plage zoomée
             TimeFractions.forEach { fraction ->
                 val x = plotLeft + fraction * plotWidth
                 drawLine(
@@ -255,7 +320,8 @@ fun ChargeChart(
                     end = Offset(x, plotBottom),
                     strokeWidth = 1f,
                 )
-                val label = formatChargeElapsed((geometry.totalDurationMs * fraction).toLong())
+                val dataFraction = viewStart + fraction * viewSpan
+                val label = formatChargeElapsed((geometry.totalDurationMs * dataFraction).toLong())
                 xPaint.textAlign = when (fraction) {
                     0f -> Paint.Align.LEFT
                     1f -> Paint.Align.RIGHT
@@ -281,28 +347,58 @@ fun ChargeChart(
                 )
             }
 
-            // Courbe puissance (axe droit)
-            if (hasPower) {
-                val powerPath = Path()
+            clipRect(left = plotLeft, top = plotTop, right = plotRight, bottom = plotBottom) {
+                // Courbe puissance (axe droit)
+                if (hasPower) {
+                    val powerPath = Path()
+                    var started = false
+                    points.forEachIndexed { index, _ ->
+                        val power = powerValues.getOrNull(index)
+                        if (power == null) {
+                            started = false
+                            return@forEachIndexed
+                        }
+                        val x = xAt(index)
+                        val y = powerY(power, powerScale)
+                        if (!started) {
+                            powerPath.moveTo(x, y)
+                            started = true
+                        } else {
+                            powerPath.lineTo(x, y)
+                        }
+                    }
+                    drawPath(
+                        path = powerPath,
+                        color = PowerColor,
+                        style = Stroke(
+                            width = curveStrokePx,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+
+                // Courbe niveau de charge (axe gauche)
+                val socPath = Path()
                 var started = false
-                points.forEachIndexed { index, _ ->
-                    val power = powerValues.getOrNull(index)
-                    if (power == null) {
+                points.forEachIndexed { index, point ->
+                    val pct = point.batteryPct
+                    if (pct == null) {
                         started = false
                         return@forEachIndexed
                     }
                     val x = xAt(index)
-                    val y = powerY(power, powerScale)
+                    val y = socY(pct)
                     if (!started) {
-                        powerPath.moveTo(x, y)
+                        socPath.moveTo(x, y)
                         started = true
                     } else {
-                        powerPath.lineTo(x, y)
+                        socPath.lineTo(x, y)
                     }
                 }
                 drawPath(
-                    path = powerPath,
-                    color = PowerColor,
+                    path = socPath,
+                    color = SocColor,
                     style = Stroke(
                         width = curveStrokePx,
                         cap = StrokeCap.Round,
@@ -311,39 +407,12 @@ fun ChargeChart(
                 )
             }
 
-            // Courbe niveau de charge (axe gauche)
-            val socPath = Path()
-            var started = false
-            points.forEachIndexed { index, point ->
-                val pct = point.batteryPct
-                if (pct == null) {
-                    started = false
-                    return@forEachIndexed
-                }
-                val x = xAt(index)
-                val y = socY(pct)
-                if (!started) {
-                    socPath.moveTo(x, y)
-                    started = true
-                } else {
-                    socPath.lineTo(x, y)
-                }
-            }
-            drawPath(
-                path = socPath,
-                color = SocColor,
-                style = Stroke(
-                    width = curveStrokePx,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
-
             // Curseur sélectionné
             val index = selectedIndex
             if (index != null && index in points.indices) {
                 val point = points[index]
                 val x = xAt(index)
+                if (x >= plotLeft && x <= plotRight) {
                 drawLine(
                     color = SelectionColor,
                     start = Offset(x, plotTop),
@@ -406,6 +475,7 @@ fun ChargeChart(
                     maxX = plotRight - 2.dp.toPx(),
                     topY = plotTop + 2.dp.toPx(),
                 )
+                }
             }
         }
     }

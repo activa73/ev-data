@@ -2,16 +2,16 @@ package com.activa73.evdata.ui.trips
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -39,12 +38,15 @@ import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.ui.common.ChartTooltipAnchor
 import com.activa73.evdata.ui.common.ChartTooltipContent
 import com.activa73.evdata.ui.common.ChartTooltipLine
-import com.activa73.evdata.ui.common.chartSelectionAfterTap
+import com.activa73.evdata.ui.common.ChartViewport
+import com.activa73.evdata.ui.common.chartZoomLabel
+import com.activa73.evdata.ui.common.detectChartSelectionAndZoomGesture
 import com.activa73.evdata.ui.common.drawChartTooltip
+import com.activa73.evdata.ui.common.nearestChartPointIndex
+import com.activa73.evdata.ui.common.panChartViewport
+import com.activa73.evdata.ui.common.zoomChartViewport
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.sqrt
 
 private val SpeedColor = Color(0xFF1E88E5)
 private val PowerColor = Color(0xFFF57C00)
@@ -71,7 +73,9 @@ fun TripChart(
     if (points.isEmpty()) return
 
     val geometry = remember(points) { computeTripChartGeometry(points) }
-    val viewportState = remember(points) { mutableStateOf(TripChartViewport()) }
+    val viewportState = remember(points) { mutableStateOf(ChartViewport()) }
+    val viewport by viewportState
+    val zoomLabel = chartZoomLabel(viewport)
     val speedScale = remember(points) {
         speedAxisScale(points.maxOfOrNull { it.speedKmh } ?: 0.0)
     }
@@ -130,6 +134,28 @@ fun TripChart(
                 )
             }
         }
+        if (zoomLabel != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = zoomLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor,
+                )
+                TextButton(
+                    onClick = { viewportState.value = ChartViewport() },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = "Réinitialiser",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -137,120 +163,47 @@ fun TripChart(
                 .pointerInput(points.size, geometry, leftMarginPx, rightMarginPx) {
                     fun targetAt(x: Float, width: Float): Int? {
                         if (x < leftMarginPx || x > (width - rightMarginPx)) return null
-                        val viewport = viewportState.value
-                        return nearestTripPointIndex(
+                        val currentViewport = viewportState.value
+                        return nearestChartPointIndex(
                             x = x,
                             width = width.toInt(),
                             leftMarginPx = leftMarginPx,
                             rightMarginPx = rightMarginPx,
                             fractions = geometry.xFractions,
-                            viewStart = viewport.startFraction,
-                            viewEnd = viewport.endFraction,
+                            viewStart = currentViewport.startFraction,
+                            viewEnd = currentViewport.endFraction,
                         )
                     }
 
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        val primaryId = down.id
-                        var dragging = false
-                        var transforming = false
-                        var totalDx = 0f
-                        var totalDy = 0f
-                        var previousCentroidX = 0f
-                        var previousDistance = 0f
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val pressed = event.changes.filter { it.pressed }
-                            if (pressed.isEmpty()) {
-                                val change = event.changes
-                                    .firstOrNull { it.id == primaryId }
-                                    ?: event.changes.lastOrNull()
-                                if (change != null) {
-                                    change.consume()
-                                    if (!transforming) {
-                                        if (dragging) {
-                                            currentOnPointSelected(null)
-                                        } else {
-                                            currentOnPointSelected(
-                                                chartSelectionAfterTap(
-                                                    current = currentSelectedIndex,
-                                                    target = targetAt(
-                                                        change.position.x,
-                                                        size.width.toFloat(),
-                                                    ),
-                                                ),
-                                            )
-                                        }
-                                    }
-                                }
-                                break
-                            }
-                            if (pressed.size >= 2) {
-                                if (!transforming) {
-                                    transforming = true
-                                    dragging = false
-                                    currentOnPointSelected(null)
-                                }
-                                val first = pressed[0]
-                                val second = pressed[1]
-                                val centroidX = (first.position.x + second.position.x) / 2f
-                                val distance = pointerDistance(first.position, second.position)
-                                if (previousDistance > 0f) {
-                                    val plotWidth =
-                                        (size.width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
-                                    val currentViewport = viewportState.value
-                                    val focusFraction =
-                                        currentViewport.startFraction +
-                                            ((centroidX - leftMarginPx) / plotWidth)
-                                                .coerceIn(0f, 1f) * currentViewport.span
-                                    val zoomFactor = (distance / previousDistance)
-                                        .takeIf { it.isFinite() && it > 0f }
-                                        ?: 1f
-                                    val zoomed = zoomTripChartViewport(
-                                        viewport = currentViewport,
-                                        zoomFactor = zoomFactor,
-                                        focusFraction = focusFraction,
-                                    )
-                                    val panDelta =
-                                        -((centroidX - previousCentroidX) / plotWidth) * zoomed.span
-                                    viewportState.value = panTripChartViewport(zoomed, panDelta)
-                                }
-                                previousCentroidX = centroidX
-                                previousDistance = distance
-                                event.changes.forEach { it.consume() }
-                                continue
-                            }
-                            if (transforming) {
-                                event.changes.forEach { it.consume() }
-                                continue
-                            }
-                            val change = event.changes.firstOrNull { it.id == primaryId }
-                                ?: event.changes.firstOrNull { it.pressed }
-                                ?: continue
-                            if (!change.pressed) {
-                                change.consume()
-                                continue
-                            }
-                            totalDx += change.positionChange().x
-                            totalDy += change.positionChange().y
-                            if (!dragging) {
-                                val absDx = abs(totalDx)
-                                val absDy = abs(totalDy)
-                                if (absDx > viewConfiguration.touchSlop && absDx > absDy) {
-                                    dragging = true
-                                } else if (absDy > viewConfiguration.touchSlop && absDy > absDx) {
-                                    break
-                                }
-                            }
-                            if (dragging) {
-                                change.consume()
-                                currentOnPointSelected(
-                                    targetAt(change.position.x, size.width.toFloat()),
+                    detectChartSelectionAndZoomGesture(
+                        currentSelection = { currentSelectedIndex },
+                        onSelectionChange = { currentOnPointSelected(it) },
+                        targetAt = { x, width -> targetAt(x, width) },
+                        onTransformStart = { currentOnPointSelected(null) },
+                        onTransform = { centroidX, distance, previousCentroidX,
+                            previousDistance, width ->
+                            if (previousDistance > 0f) {
+                                val plotWidth =
+                                    (width - leftMarginPx - rightMarginPx).coerceAtLeast(1f)
+                                val currentViewport = viewportState.value
+                                val focusFraction =
+                                    currentViewport.startFraction +
+                                        ((centroidX - leftMarginPx) / plotWidth)
+                                            .coerceIn(0f, 1f) * currentViewport.span
+                                val zoomFactor = (distance / previousDistance)
+                                    .takeIf { it.isFinite() && it > 0f }
+                                    ?: 1f
+                                val zoomed = zoomChartViewport(
+                                    viewport = currentViewport,
+                                    zoomFactor = zoomFactor,
+                                    focusFraction = focusFraction,
                                 )
+                                val panDelta =
+                                    -((centroidX - previousCentroidX) / plotWidth) * zoomed.span
+                                viewportState.value = panChartViewport(zoomed, panDelta)
                             }
-                        }
-                    }
+                        },
+                    )
                 },
         ) {
             val plotLeft = leftMarginPx
@@ -259,7 +212,6 @@ fun TripChart(
             val plotBottom = (size.height - bottomPaddingPx).coerceAtLeast(plotTop + 1f)
             val plotWidth = plotRight - plotLeft
             val plotHeight = plotBottom - plotTop
-            val viewport = viewportState.value
             val viewStart = viewport.startFraction
             val viewSpan = viewport.span
 
@@ -499,8 +451,4 @@ fun TripChart(
     }
 }
 
-private fun pointerDistance(first: Offset, second: Offset): Float {
-    val dx = first.x - second.x
-    val dy = first.y - second.y
-    return sqrt(dx * dx + dy * dy)
-}
+

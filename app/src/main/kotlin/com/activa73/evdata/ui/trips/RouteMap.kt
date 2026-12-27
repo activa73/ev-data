@@ -1,8 +1,15 @@
 package com.activa73.evdata.ui.trips
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,15 +22,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.unit.dp
 import com.activa73.evdata.domain.model.TripPoint
 import kotlinx.coroutines.delay
+import java.util.Locale
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -192,6 +203,11 @@ fun RouteMap(
                 }
             },
         )
+        MapGradientLegend(
+            points = points,
+            mode = mode,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
         Text(
             text = "© OpenStreetMap contributors",
             modifier = Modifier
@@ -204,6 +220,94 @@ fun RouteMap(
         )
     }
 }
+
+private data class MapGradientLegendData(
+    val title: String,
+    val colors: List<Color>,
+    val minLabel: String,
+    val maxLabel: String,
+)
+
+@Composable
+private fun MapGradientLegend(
+    points: List<TripPoint>,
+    mode: MapMode,
+    modifier: Modifier = Modifier,
+) {
+    val legend = remember(points, mode) { buildMapGradientLegend(points, mode) } ?: return
+    Column(
+        modifier = modifier
+            .padding(6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = legend.title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Canvas(modifier = Modifier.width(128.dp).height(8.dp)) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(legend.colors),
+                cornerRadius = CornerRadius(4.dp.toPx()),
+            )
+        }
+        Row(
+            modifier = Modifier.width(128.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = legend.minLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = legend.maxLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+private fun buildMapGradientLegend(
+    points: List<TripPoint>,
+    mode: MapMode,
+): MapGradientLegendData? {
+    if (points.isEmpty()) return null
+    return when (mode) {
+        MapMode.VITESSE -> {
+            val speeds = points.map { it.speedKmh }.filter { it.isFinite() }
+            if (speeds.isEmpty()) return null
+            val minSpeed = speeds.minOrNull() ?: 0.0
+            val maxSpeed = speeds.maxOrNull() ?: 0.0
+            MapGradientLegendData(
+                title = "Vitesse",
+                colors = MapStylePalette.SPEED_COLORS.map(::parseMapColor),
+                minLabel = String.format(Locale.FRENCH, "%.0f km/h", minSpeed),
+                maxLabel = String.format(Locale.FRENCH, "%.0f km/h", maxSpeed),
+            )
+        }
+        MapMode.DENIVELE -> {
+            val altitudes = points.mapNotNull { it.altitudeMeters }.filter { it.isFinite() }
+            if (altitudes.isEmpty()) return null
+            val minAltitude = altitudes.minOrNull() ?: 0.0
+            val maxAltitude = altitudes.maxOrNull() ?: 0.0
+            MapGradientLegendData(
+                title = "Altitude",
+                colors = MapStylePalette.ELEV_COLORS.map(::parseMapColor),
+                minLabel = String.format(Locale.FRENCH, "%.0f m", minAltitude),
+                maxLabel = String.format(Locale.FRENCH, "%.0f m", maxAltitude),
+            )
+        }
+        MapMode.CONSO -> null
+    }
+}
+
+private fun parseMapColor(hex: String): Color =
+    Color(("FF" + hex.removePrefix("#")).toLong(16))
 
 private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
     style.getLayer(LEGACY_LAYER_ID)?.let { style.removeLayer(it) }
