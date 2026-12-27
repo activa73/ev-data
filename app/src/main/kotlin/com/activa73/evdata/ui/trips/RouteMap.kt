@@ -222,7 +222,6 @@ fun RouteMap(
 }
 
 private data class MapGradientLegendData(
-    val title: String,
     val colors: List<Color>,
     val minLabel: String,
     val maxLabel: String,
@@ -237,25 +236,20 @@ private fun MapGradientLegend(
     val legend = remember(points, mode) { buildMapGradientLegend(points, mode) } ?: return
     Column(
         modifier = modifier
-            .padding(6.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .padding(4.dp)
+            .clip(RoundedCornerShape(5.dp))
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 5.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Text(
-            text = legend.title,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Canvas(modifier = Modifier.width(128.dp).height(8.dp)) {
+        Canvas(modifier = Modifier.width(104.dp).height(6.dp)) {
             drawRoundRect(
                 brush = Brush.horizontalGradient(legend.colors),
-                cornerRadius = CornerRadius(4.dp.toPx()),
+                cornerRadius = CornerRadius(3.dp.toPx()),
             )
         }
         Row(
-            modifier = Modifier.width(128.dp),
+            modifier = Modifier.width(104.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
@@ -284,7 +278,6 @@ private fun buildMapGradientLegend(
             val minSpeed = speeds.minOrNull() ?: 0.0
             val maxSpeed = speeds.maxOrNull() ?: 0.0
             MapGradientLegendData(
-                title = "Vitesse",
                 colors = MapStylePalette.SPEED_COLORS.map(::parseMapColor),
                 minLabel = String.format(Locale.FRENCH, "%.0f km/h", minSpeed),
                 maxLabel = String.format(Locale.FRENCH, "%.0f km/h", maxSpeed),
@@ -296,7 +289,6 @@ private fun buildMapGradientLegend(
             val minAltitude = altitudes.minOrNull() ?: 0.0
             val maxAltitude = altitudes.maxOrNull() ?: 0.0
             MapGradientLegendData(
-                title = "Altitude",
                 colors = MapStylePalette.ELEV_COLORS.map(::parseMapColor),
                 minLabel = String.format(Locale.FRENCH, "%.0f m", minAltitude),
                 maxLabel = String.format(Locale.FRENCH, "%.0f m", maxAltitude),
