@@ -2,7 +2,6 @@ package com.activa73.evdata.ui.charges
 
 import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.ui.common.formatDurationHhMm
-import com.activa73.evdata.ui.common.nearestChartPointIndex
 import kotlinx.datetime.Instant
 
 internal data class ChargeChartPoint(
@@ -82,24 +81,6 @@ internal fun computeChargeChartGeometry(
         totalDurationMs = totalDurationMs,
     )
 }
-
-internal fun nearestChargePointIndex(
-    x: Float,
-    width: Int,
-    leftMarginPx: Float,
-    rightMarginPx: Float,
-    fractions: List<Float>,
-    viewStart: Float = 0f,
-    viewEnd: Float = 1f,
-): Int? = nearestChartPointIndex(
-    x = x,
-    width = width,
-    leftMarginPx = leftMarginPx,
-    rightMarginPx = rightMarginPx,
-    fractions = fractions,
-    viewStart = viewStart,
-    viewEnd = viewEnd,
-)
 
 internal fun formatChargeElapsed(elapsedMs: Long): String =
     formatDurationHhMm(elapsedMs.coerceAtLeast(0L) / 1_000L)

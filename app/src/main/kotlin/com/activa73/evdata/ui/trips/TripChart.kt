@@ -308,7 +308,7 @@ fun TripChart(
 
             clipRect(left = plotLeft, top = plotTop, right = plotRight, bottom = plotBottom) {
                 // Profil d'altitude en arrière-plan
-                if (hasElevation && altitudeMin != null && altitudeMax != null && points.size > 1) {
+                if (hasElevation && points.size > 1) {
                     val altRange = altitudeMax - altitudeMin
                     val profile = Path()
                     profile.moveTo(xAt(0), plotBottom)

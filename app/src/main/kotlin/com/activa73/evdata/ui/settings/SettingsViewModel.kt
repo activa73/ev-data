@@ -454,8 +454,4 @@ class SettingsViewModel @Inject constructor(
             )
         }
     }
-
-    fun clearScanState() {
-        _scanState.value = BluetoothScanUiState()
-    }
 }

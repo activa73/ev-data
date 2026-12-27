@@ -1,6 +1,7 @@
 package com.activa73.evdata.ui.charges
 
 import com.activa73.evdata.domain.model.ChargeSample
+import com.activa73.evdata.ui.common.nearestChartPointIndex
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,7 +94,7 @@ class ChargeChartMathTest {
     @Test
     fun `selectionne le point le plus proche du toucher`() {
         val fractions = listOf(0f, 0.5f, 1f)
-        val index = nearestChargePointIndex(
+        val index = nearestChartPointIndex(
             x = 600f,
             width = 1000,
             leftMarginPx = 100f,
@@ -103,7 +104,7 @@ class ChargeChartMathTest {
         assertEquals(1, index)
         assertEquals(
             2,
-            nearestChargePointIndex(
+            nearestChartPointIndex(
                 x = 1000f,
                 width = 1000,
                 leftMarginPx = 100f,

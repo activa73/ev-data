@@ -54,8 +54,6 @@ import org.maplibre.geojson.Point
 import kotlin.math.cos
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val LEGACY_SOURCE_ID = "r5-route-source"
-private const val LEGACY_LAYER_ID = "r5-route-layer"
 private val ROUTE_COLORS = (
     MapStylePalette.SPEED_COLORS +
         MapStylePalette.ELEV_COLORS +
@@ -302,8 +300,6 @@ private fun parseMapColor(hex: String): Color =
     Color(("FF" + hex.removePrefix("#")).toLong(16))
 
 private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
-    style.getLayer(LEGACY_LAYER_ID)?.let { style.removeLayer(it) }
-    style.getSource(LEGACY_SOURCE_ID)?.let { style.removeSource(it) }
     ROUTE_COLORS.indices.forEach { index ->
         style.getLayer(routeLayerId(index))?.let { style.removeLayer(it) }
         style.getSource(routeSourceId(index))?.let { style.removeSource(it) }

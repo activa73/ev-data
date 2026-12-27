@@ -1,7 +1,6 @@
 package com.activa73.evdata.domain.usecase
 
 import com.activa73.evdata.domain.model.Trip
-import javax.inject.Inject
 import kotlin.math.abs
 
 data class TripEnergy(
@@ -21,10 +20,6 @@ data class TripEnergy(
  * - Sinon, l'énergie nette vaut traction modèle − régénération estimée.
  * - La traction brute vaut nette + récupérée ; la consommation est nette / distance.
  */
-class ResolveTripEnergyUseCase @Inject constructor() {
-    operator fun invoke(trip: Trip): TripEnergy = resolveTripEnergy(trip)
-}
-
 fun resolveTripEnergy(trip: Trip): TripEnergy {
     val summary = trip.summary
     val metrics = trip.metrics
