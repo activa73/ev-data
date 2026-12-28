@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -254,5 +255,68 @@ class ObdTelemetryProviderTest {
 
         assertEquals(TelemetrySource.OBD, snapshot.source)
         assertEquals(50, snapshot.batteryPct)
+    }
+
+    @Test
+    fun `diagnostic local diag_all ne lit que les did autorises`() = runBlocking {
+        val responses = mapOf(
+            "22012C" to "62 01 2C 03\r\r>",
+            "229002" to "62 90 02 13 88\r\r>",
+        )
+        val transport = FakeObdTransport(elmResponses(responses))
+        val provider = provider(transport)
+
+        val diagnostic = provider.runLocalDiagnostic()
+
+        val allowed = ObdPollingProfiles.build(ObdPollingProfileId.DIAG_ALL).pids
+            .filterNot { ObdPrivacyPolicy.isBlocked(it.did) }
+        assertTrue(diagnostic.isSuccess)
+        assertEquals(allowed.size, diagnostic.totalCount)
+        assertEquals(allowed.size, diagnostic.lines.size)
+        assertEquals(2, diagnostic.readCount)
+        assertTrue(diagnostic.lines.any { it.contains("012C") && it.contains("DA 012C: 03") })
+        assertTrue(diagnostic.lines.any { it.contains("9002") && it.contains("50.0") })
+
+        val sent = transport.commands
+            .filter { it.startsWith("22") }
+            .map { it.removePrefix("22").toInt(16) }
+        assertEquals(allowed.map { it.did }, sent)
+        assertTrue(sent.none { ObdPrivacyPolicy.isBlocked(it) })
+        assertTrue(sent.none { it == 0xF802 || it == 0xF190 || it == 0x01C5 })
+        assertTrue(diagnostic.lines.none { it.contains("F802") || it.contains("F190") })
+    }
+
+    @Test
+    fun `diagnostic local sans mac retourne un motif sans contacter le transport`() = runBlocking {
+        val transport = FakeObdTransport(elmResponses(drivingResponses()))
+        val provider = provider(transport, enabled = true, macAddress = null)
+
+        val diagnostic = provider.runLocalDiagnostic()
+
+        assertFalse(diagnostic.isSuccess)
+        assertTrue(diagnostic.unavailableReason.orEmpty().contains("MAC"))
+        assertEquals(0, transport.connectCalls)
+    }
+
+    @Test
+    fun `passerelle expose etat superviseur et reset circuit`() = runBlocking {
+        val transport = FakeObdTransport(elmResponses(drivingResponses()))
+        transport.connectFailures += ObdTransportException(
+            ObdTransportFailure.CONNECT_FAILED,
+            "dongle absent",
+        )
+        val provider = provider(transport)
+
+        provider.currentTelemetry()
+        assertEquals(ObdConnectionIssue.CONNECT_FAILED, provider.connectionState.value.issue)
+
+        provider.resetCircuitBreaker()
+        assertEquals(ObdConnectionStatus.DISCONNECTED, provider.connectionState.value.status)
+        assertEquals(ObdConnectionIssue.NONE, provider.connectionState.value.issue)
+
+        val snapshot = provider.currentTelemetry()
+        assertEquals(TelemetrySource.OBD, snapshot.source)
+        assertEquals(2, transport.connectCalls)
+        assertEquals(ObdConnectionStatus.CONNECTED, provider.connectionState.value.status)
     }
 }

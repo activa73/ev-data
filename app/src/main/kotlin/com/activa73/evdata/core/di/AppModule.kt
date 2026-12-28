@@ -31,6 +31,7 @@ import com.activa73.evdata.data.telemetry.VehicleInfoProviderImpl
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.telemetry.obd.BluetoothSppObdTransport
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionSupervisor
+import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
 import com.activa73.evdata.data.telemetry.obd.ObdTelemetryProvider
 import com.activa73.evdata.data.telemetry.obd.ObdTransportFactory
 import com.activa73.evdata.data.telemetry.obd.ObdTransportTimeouts
@@ -76,6 +77,10 @@ abstract class AppModule {
     @Singleton
     @Named("obd")
     abstract fun bindObdTelemetryProvider(impl: ObdTelemetryProvider): TelemetryProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindObdDiagnosticsGateway(impl: ObdTelemetryProvider): ObdDiagnosticsGateway
 
     @Binds
     @Singleton

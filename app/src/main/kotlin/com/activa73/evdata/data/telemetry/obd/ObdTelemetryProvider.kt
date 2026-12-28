@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -34,7 +35,7 @@ class ObdTelemetryProvider(
     private val supervisor: ObdConnectionSupervisor,
     private val nowProvider: () -> Instant,
     private val pollIntervalMs: Long,
-) : TelemetryProvider {
+) : TelemetryProvider, ObdDiagnosticsGateway {
 
     @Inject
     constructor(
@@ -57,6 +58,97 @@ class ObdTelemetryProvider(
     }.flowOn(Dispatchers.IO)
 
     override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot = pollOnce()
+
+    override val connectionState: StateFlow<ObdConnectionState> = supervisor.state
+
+    override suspend fun resetCircuitBreaker() {
+        supervisor.resetCircuitBreaker()
+    }
+
+    override suspend fun runLocalDiagnostic(): ObdLocalDiagnostic {
+        val mac = try {
+            settingsRepository.settings.first()
+                .obdDeviceMacAddress
+                ?.trim()
+                ?.uppercase()
+                ?.takeIf { it.isNotEmpty() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        } ?: return ObdLocalDiagnostic(
+            lines = emptyList(),
+            readCount = 0,
+            totalCount = 0,
+            unavailableReason = "Adresse MAC du dongle OBD manquante.",
+        )
+
+        val profile = ObdPollingProfiles.build(ObdPollingProfileId.DIAG_ALL)
+        val allowedPids = profile.pids.filterNot { ObdPrivacyPolicy.isBlocked(it.did) }
+        if (allowedPids.isEmpty()) {
+            return ObdLocalDiagnostic(
+                lines = emptyList(),
+                readCount = 0,
+                totalCount = 0,
+                unavailableReason = "Aucun DID autorisé pour le diagnostic.",
+            )
+        }
+
+        val result = supervisor.withConnection(mac) { session ->
+            val lines = mutableListOf<String>()
+            var readCount = 0
+            for (group in profile.groups) {
+                for (pid in group.pids) {
+                    if (ObdPrivacyPolicy.isBlocked(pid.did)) continue
+                    val response = session.query(pid.ecu, pid.did)
+                    val raw = ObdDiagnosticFormatter.formatRawResponse(pid.ecu, response)
+                    val decoded = if (response is ObdUdsResponse.Data) {
+                        readCount += 1
+                        ObdDiagnosticFormatter.formatDecoded(
+                            ObdPidRegistry.decode(pid.ecu, pid.did, response.payload),
+                        )
+                    } else {
+                        null
+                    }
+                    lines += buildString {
+                        append(pid.ecu.code)
+                        append(' ')
+                        append(ObdDiagnosticFormatter.hex4(pid.did))
+                        append(" [")
+                        append(pid.status.name)
+                        append("] ")
+                        append(pid.labelFr)
+                        append(" — ")
+                        append(raw)
+                        if (decoded != null) {
+                            append(" | ")
+                            append(decoded)
+                        }
+                    }
+                }
+            }
+            ObdLocalDiagnostic(
+                lines = lines,
+                readCount = readCount,
+                totalCount = allowedPids.size,
+            )
+        }
+        return when (result) {
+            is ObdSupervisorResult.Success -> result.value
+            ObdSupervisorResult.Occupied -> ObdLocalDiagnostic(
+                lines = emptyList(),
+                readCount = 0,
+                totalCount = allowedPids.size,
+                unavailableReason = "Dongle OBD occupé par une autre utilisation.",
+            )
+            is ObdSupervisorResult.Unavailable -> ObdLocalDiagnostic(
+                lines = emptyList(),
+                readCount = 0,
+                totalCount = allowedPids.size,
+                unavailableReason = result.reason,
+            )
+        }
+    }
 
     private suspend fun pollOnce(): TelemetrySnapshot {
         val settings = try {

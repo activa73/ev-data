@@ -1,5 +1,7 @@
 package com.activa73.evdata.ui.settings
 
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionIssue
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionStatus
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -24,4 +26,26 @@ internal fun formatObdRetryDelay(retryAfterMs: Long?): String? {
         seconds == 0L -> "$minutes min"
         else -> "$minutes min $seconds s"
     }
+}
+
+internal fun formatObdConnectionStatus(status: ObdConnectionStatus): String = when (status) {
+    ObdConnectionStatus.DISCONNECTED -> "Déconnecté"
+    ObdConnectionStatus.CONNECTING -> "Connexion en cours"
+    ObdConnectionStatus.CONNECTED -> "Connecté"
+    ObdConnectionStatus.OCCUPIED -> "Occupé par un autre appareil"
+    ObdConnectionStatus.UNAVAILABLE -> "Indisponible"
+}
+
+internal fun formatObdConnectionIssue(issue: ObdConnectionIssue): String? = when (issue) {
+    ObdConnectionIssue.NONE -> null
+    ObdConnectionIssue.DEVICE_NOT_FOUND -> "Dongle OBD introuvable"
+    ObdConnectionIssue.CONNECT_FAILED -> "Échec de connexion au dongle OBD"
+    ObdConnectionIssue.OCCUPIED -> "Dongle OBD occupé par un autre appareil"
+    ObdConnectionIssue.BACKOFF -> "Reconnexion OBD différée"
+    ObdConnectionIssue.CIRCUIT_OPEN -> "Circuit OBD ouvert après plusieurs échecs"
+    ObdConnectionIssue.PERMISSION_DENIED -> "Permission Bluetooth manquante"
+    ObdConnectionIssue.BLUETOOTH_DISABLED -> "Bluetooth désactivé"
+    ObdConnectionIssue.TIMEOUT -> "Délai OBD dépassé"
+    ObdConnectionIssue.IO_ERROR -> "Erreur d'entrée/sortie Bluetooth"
+    ObdConnectionIssue.PROTOCOL_ERROR -> "Réponse ELM327 invalide"
 }

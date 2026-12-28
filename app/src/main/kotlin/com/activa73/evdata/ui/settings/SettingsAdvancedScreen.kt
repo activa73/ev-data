@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.BuildConfig
 import com.activa73.evdata.data.bluetooth.isLikelyVehicleName
 import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticIssueOrigin
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionStatus
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.service.tripAutoStartFailureMessage
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,10 @@ fun SettingsAdvancedScreen(
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
+    val obdConnectionState by viewModel.obdConnectionState.collectAsStateWithLifecycle()
+    val obdMessage by viewModel.obdMessage.collectAsStateWithLifecycle()
+    val obdDiagnostic by viewModel.obdDiagnostic.collectAsStateWithLifecycle()
+    val obdDiagnosticRunning by viewModel.obdDiagnosticRunning.collectAsStateWithLifecycle()
     val renaultConfigured = renaultCredentials.isConfigured
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -237,16 +243,19 @@ fun SettingsAdvancedScreen(
                             TelemetrySource.MOCK ->
                                 "Mode démo local : données simulées, sans synchronisation cloud " +
                                     "ni détection automatique de trajets/recharges."
-                            else -> "Source non implémentée : télémétrie indisponible."
+                            TelemetrySource.OBD ->
+                                "Télémétrie temps réel via dongle OBD2 (vLinker MC) si activé et " +
+                                    "adresse MAC renseignée ; repli Kamereon sinon."
+                            TelemetrySource.MQTT ->
+                                "Source MQTT non implémentée : télémétrie indisponible."
+                            null -> "Chargement des réglages…"
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
 
                     TelemetrySource.entries
                         .filter { source ->
-                            (source != TelemetrySource.MOCK || BuildConfig.USE_MOCK_TELEMETRY) &&
-                                // OBD ne sera sélectionnable qu'après le branchement du provider (étape 3).
-                                source != TelemetrySource.OBD
+                            source != TelemetrySource.MOCK || BuildConfig.USE_MOCK_TELEMETRY
                         }
                         .forEach { source ->
                         val selected = settings?.telemetrySource == source
@@ -263,6 +272,113 @@ fun SettingsAdvancedScreen(
                             )
                             Text(sourceLabel(source))
                         }
+                    }
+                    Text(
+                        "OBD2 est prioritaire lorsqu'il est activé avec une adresse MAC de dongle ; " +
+                            "Kamereon reste le repli sans repli automatique vers Mock.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("OBD2 (dongle Bluetooth SPP)", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Lecture seule UDS 0x22 via Vgate vLinker MC (Bluetooth Classic, sans BLE). " +
+                            "Les données OBD2 restent complémentaires de Kamereon.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Activer la télémétrie OBD2",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = settings?.obdEnabled == true,
+                            onCheckedChange = viewModel::setObdEnabled,
+                        )
+                    }
+                    var obdMac by remember(settings?.obdDeviceMacAddress) {
+                        mutableStateOf(settings?.obdDeviceMacAddress.orEmpty())
+                    }
+                    OutlinedTextField(
+                        value = obdMac,
+                        onValueChange = { obdMac = it },
+                        label = { Text("Adresse MAC du dongle OBD") },
+                        placeholder = { Text("AA:BB:CC:DD:EE:FF") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = { viewModel.saveObdDeviceMac(obdMac) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Enregistrer MAC", textAlign = TextAlign.Center)
+                        }
+                        Button(
+                            onClick = viewModel::resetObdConnection,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Réinitialiser OBD", textAlign = TextAlign.Center)
+                        }
+                    }
+                    Text(
+                        text = "État de connexion : " +
+                            formatObdConnectionStatus(obdConnectionState.status),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (obdConnectionState.status == ObdConnectionStatus.CONNECTED) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                    formatObdConnectionIssue(obdConnectionState.issue)?.let { issueLabel ->
+                        Text(
+                            text = issueLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    formatObdRetryDelay(obdConnectionState.retryAfterMs)?.let { delayLabel ->
+                        Text(
+                            text = "Nouvelle tentative dans $delayLabel.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = viewModel::runObdDiagnostic,
+                        enabled = !obdDiagnosticRunning,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = if (obdDiagnosticRunning) {
+                                "Diagnostic OBD en cours…"
+                            } else {
+                                "Diagnostic OBD complet (local)"
+                            },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    Text(
+                        "DIAG_ALL lit uniquement les DIDs autorisés, sans persistance ni envoi cloud.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    obdMessage?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -558,6 +674,44 @@ fun SettingsAdvancedScreen(
             },
             confirmButton = {
                 TextButton(onClick = viewModel::dismissDiagnosticReport) {
+                    Text("Fermer")
+                }
+            },
+        )
+    }
+
+    obdDiagnostic?.let { diagnostic ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissObdDiagnostic,
+            title = { Text("Diagnostic OBD local") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val reason = diagnostic.unavailableReason
+                    if (reason != null) {
+                        Text(reason)
+                    } else {
+                        Text("${diagnostic.readCount}/${diagnostic.totalCount} DID lus (DIAG_ALL).")
+                        Text(
+                            "Résultat en mémoire uniquement : ni fichier, ni partage, ni envoi cloud.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            diagnostic.lines.forEach { line ->
+                                Text(text = line, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissObdDiagnostic) {
                     Text("Fermer")
                 }
             },

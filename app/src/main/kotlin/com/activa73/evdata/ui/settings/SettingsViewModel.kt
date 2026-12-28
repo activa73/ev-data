@@ -9,6 +9,9 @@ import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticSummary
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.telemetry.kamereon.buildKamereonDiagnosticSummary
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionState
+import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
+import com.activa73.evdata.data.telemetry.obd.ObdLocalDiagnostic
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -33,6 +36,7 @@ import com.activa73.evdata.domain.util.Geo
 import com.activa73.evdata.service.TripAutoStartPermissionState
 import com.activa73.evdata.service.TripAutoStartRequirements
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +81,7 @@ class SettingsViewModel @Inject constructor(
     private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     private val telemetryRepository: TelemetryRepository,
+    private val obdDiagnosticsGateway: ObdDiagnosticsGateway,
     private val chargeRepository: ChargeRepository,
     private val detectionStore: TripDetectionStore,
     @ApplicationContext private val appContext: Context,
@@ -96,6 +101,17 @@ class SettingsViewModel @Inject constructor(
 
     private val _diagnosticReport = MutableStateFlow<DiagnosticReportFile?>(null)
     val diagnosticReport: StateFlow<DiagnosticReportFile?> = _diagnosticReport.asStateFlow()
+
+    private val _obdMessage = MutableStateFlow<String?>(null)
+    val obdMessage: StateFlow<String?> = _obdMessage.asStateFlow()
+
+    private val _obdDiagnostic = MutableStateFlow<ObdLocalDiagnostic?>(null)
+    val obdDiagnostic: StateFlow<ObdLocalDiagnostic?> = _obdDiagnostic.asStateFlow()
+
+    private val _obdDiagnosticRunning = MutableStateFlow(false)
+    val obdDiagnosticRunning: StateFlow<Boolean> = _obdDiagnosticRunning.asStateFlow()
+
+    val obdConnectionState: StateFlow<ObdConnectionState> = obdDiagnosticsGateway.connectionState
 
     val cloudAccount: StateFlow<CloudAccountState> = cloudAccountRepository.state
         .stateIn(
@@ -433,6 +449,71 @@ class SettingsViewModel @Inject constructor(
 
     fun saveBluetoothMac(mac: String) {
         viewModelScope.launch { settingsRepository.setBluetoothMacAddress(mac) }
+    }
+
+    fun setObdEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setObdEnabled(enabled)
+            _obdMessage.value = if (enabled) "OBD2 activé." else "OBD2 désactivé."
+        }
+    }
+
+    fun saveObdDeviceMac(mac: String) {
+        viewModelScope.launch {
+            settingsRepository.setObdDeviceMacAddress(mac)
+            obdDiagnosticsGateway.resetCircuitBreaker()
+            _obdMessage.value = if (mac.trim().isNotEmpty()) {
+                "Adresse MAC du dongle OBD enregistrée."
+            } else {
+                "Adresse MAC du dongle OBD effacée."
+            }
+        }
+    }
+
+    fun resetObdConnection() {
+        viewModelScope.launch {
+            obdDiagnosticsGateway.resetCircuitBreaker()
+            _obdMessage.value = "Connexion OBD réinitialisée."
+        }
+    }
+
+    fun runObdDiagnostic() {
+        if (_obdDiagnosticRunning.value) return
+        viewModelScope.launch {
+            _obdDiagnosticRunning.value = true
+            _obdMessage.value = "Diagnostic OBD local en cours…"
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    try {
+                        Result.success(obdDiagnosticsGateway.runLocalDiagnostic())
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Result.failure(error)
+                    }
+                }
+                result.fold(
+                    onSuccess = { diagnostic ->
+                        _obdDiagnostic.value = diagnostic
+                        _obdMessage.value = if (diagnostic.isSuccess) {
+                            "Diagnostic OBD terminé : ${diagnostic.readCount}/${diagnostic.totalCount} DID lus."
+                        } else {
+                            "Diagnostic OBD impossible : ${diagnostic.unavailableReason}"
+                        }
+                    },
+                    onFailure = { error ->
+                        _obdMessage.value =
+                            "Échec diagnostic OBD : ${error.message ?: "erreur inconnue"}"
+                    },
+                )
+            } finally {
+                _obdDiagnosticRunning.value = false
+            }
+        }
+    }
+
+    fun dismissObdDiagnostic() {
+        _obdDiagnostic.value = null
     }
 
     fun scanBluetoothDevices() {

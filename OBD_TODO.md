@@ -165,13 +165,13 @@ par `DIAG_ALL`, en local.
 
 ## Étape 4 — UI et diagnostic
 
-- [ ] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
+- [x] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
       état de connexion (`status` + `issue` + `retryAfterMs` formaté via
       `formatObdRetryDelay`, sans ticker ni recomposition par milliseconde),
       bouton de reset manuel du circuit breaker.
-- [ ] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
-- [ ] Badge de provenance OBD / Kamereon dans l’UI.
-- [ ] Vérifier l’absence de `F802`, historique de charges et données sensibles
+- [x] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
+- [x] Badge de provenance OBD / Kamereon dans l’UI.
+- [x] Vérifier l’absence de `F802`, historique de charges et données sensibles
       dans logs, sauvegardes, exports et Supabase.
 
 ## Étape 5 — Persistance optionnelle (phase 2)
@@ -244,3 +244,14 @@ par `DIAG_ALL`, en local.
   `formatObdRetryDelay` (« 45 s », « 1 min 30 s ») prêt pour l’UI sans ticker
   milliseconde, testé JVM. Vérification complète Gradle verte. Commit local,
   aucun push ni publication.
+- 2026-12-28 : Étape 4 terminée — carte OBD dans `SettingsAdvancedScreen`
+  (activation `obdEnabled`, MAC dongle, état superviseur `status`/`issue`/
+  `retryAfterMs` formaté sans ticker, reset circuit breaker), sélecteur de
+  source ouvrant `TelemetrySource.OBD`, diagnostic `DIAG_ALL` local via une
+  passerelle `ObdDiagnosticsGateway` implémentée par `ObdTelemetryProvider`
+  (sans exposer superviseur/transport au ViewModel, résultat en mémoire
+  uniquement, DIDs bloqués jamais interrogés ni affichés), badge de provenance
+  dans le tableau de bord. Tests JVM ajoutés (formatage états/motifs,
+  diagnostic sans DID bloqué, état superviseur + reset). Vérification complète
+  Gradle verte et `check_privacy.py` sur les fichiers modifiés : 0 alerte.
+  Commit local, aucun push ni publication.

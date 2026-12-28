@@ -115,7 +115,19 @@ internal fun VehicleStatusCard(
                     maxLines = 1,
                 )
             }
-            Text(text = "Statut : ${vehicleStatusLabel(telemetry, tripActive)}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Statut : ${vehicleStatusLabel(telemetry, tripActive)}",
+                    modifier = Modifier.weight(1f),
+                )
+                telemetry?.source?.let { source ->
+                    TelemetryProvenanceBadge(source = source)
+                }
+            }
             dashboardPlugAndBatteryLine(telemetry)?.let { line ->
                 Text(
                     text = line,
