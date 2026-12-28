@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -23,15 +24,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
-internal const val PHONE_GPS_START_SPEED_KMH = 10.0
-internal const val PHONE_LOCATION_MAX_AGE_MS = 20_000L
+private const val TAG = "PhoneMotionSampler"
 private const val CURRENT_LOCATION_TIMEOUT_MS = 8_000L
 
-internal fun isPhoneGpsMoving(speedKmh: Double?): Boolean =
-    speedKmh != null && speedKmh >= PHONE_GPS_START_SPEED_KMH
-
 /**
- * Fournit une vitesse GPS ponctuelle pour détecter un démarrage de trajet
+ * Fournit un relevé GPS frais et fiable pour détecter un démarrage de trajet
  * sans dépendre de la fraîcheur ou du statut de Kamereon.
  */
 @Singleton
@@ -39,7 +36,7 @@ class PhoneMotionSampler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     @SuppressLint("MissingPermission")
-    suspend fun currentSpeedKmh(): Double? {
+    internal suspend fun currentSample(minElapsedRealtimeNanos: Long? = null): PhoneMotionSample? {
         if (ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.ACCESS_FINE_LOCATION,
@@ -47,31 +44,38 @@ class PhoneMotionSampler @Inject constructor(
         ) {
             return null
         }
+        if (isBootGraceActive(SystemClock.elapsedRealtime())) {
+            Log.d(TAG, "Relevé GPS ignoré pendant le délai de grâce après démarrage")
+            return null
+        }
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE)
             as? LocationManager ?: return null
-        val lastKnown = freshestLastKnown(locationManager)
-        if (lastKnown != null && lastKnown.ageMs() <= PHONE_LOCATION_MAX_AGE_MS) {
-            lastKnown.speedKmhOrNull()?.let { return it }
-        }
-        val current = requestCurrentSpeed(locationManager)
-        if (current != null) return current
-        return lastKnown
-            ?.takeIf { it.ageMs() <= PHONE_LOCATION_MAX_AGE_MS }
-            ?.speedKmhOrNull()
+
+        val lastKnown = freshestLastKnownGps(locationManager)
+            ?.toPhoneMotionSample(SystemClock.elapsedRealtimeNanos())
+            ?.takeIf { sample ->
+                minElapsedRealtimeNanos == null ||
+                    sample.elapsedRealtimeNanos > minElapsedRealtimeNanos
+            }
+        if (lastKnown?.speedKmh != null) return lastKnown
+
+        val current = requestCurrentSample(locationManager)
+            ?.takeIf { sample ->
+                minElapsedRealtimeNanos == null ||
+                    sample.elapsedRealtimeNanos > minElapsedRealtimeNanos
+            }
+        return current ?: lastKnown
     }
 
     @SuppressLint("MissingPermission")
-    private fun freshestLastKnown(locationManager: LocationManager): Location? =
-        listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER,
-        ).mapNotNull { provider ->
-            runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
-        }.maxByOrNull { it.elapsedRealtimeNanos }
+    private fun freshestLastKnownGps(locationManager: LocationManager): Location? =
+        runCatching { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) }
+            .getOrNull()
 
     @SuppressLint("MissingPermission")
-    private suspend fun requestCurrentSpeed(locationManager: LocationManager): Double? =
+    private suspend fun requestCurrentSample(
+        locationManager: LocationManager,
+    ): PhoneMotionSample? =
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(CURRENT_LOCATION_TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
@@ -79,7 +83,11 @@ class PhoneMotionSampler @Inject constructor(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         val listener = Consumer<Location?> { location ->
                             if (continuation.isActive) {
-                                continuation.resume(location?.speedKmhOrNull())
+                                continuation.resume(
+                                    location?.toPhoneMotionSample(
+                                        SystemClock.elapsedRealtimeNanos(),
+                                    ),
+                                )
                             }
                         }
                         continuation.invokeOnCancellation { cancellationSignal.cancel() }
@@ -98,7 +106,11 @@ class PhoneMotionSampler @Inject constructor(
                         val listener = object : LocationListener {
                             override fun onLocationChanged(location: Location) {
                                 if (continuation.isActive) {
-                                    continuation.resume(location?.speedKmhOrNull())
+                                    continuation.resume(
+                                        location.toPhoneMotionSample(
+                                            SystemClock.elapsedRealtimeNanos(),
+                                        ),
+                                    )
                                 }
                             }
 
@@ -130,9 +142,33 @@ class PhoneMotionSampler @Inject constructor(
             }
         }
 
-    private fun Location.speedKmhOrNull(): Double? =
-        if (hasSpeed() && speed >= 0f) speed * 3.6 else null
-
-    private fun Location.ageMs(): Long =
-        (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 1_000_000L
+    private fun Location.toPhoneMotionSample(nowElapsedRealtimeNanos: Long): PhoneMotionSample? {
+        val ageMs = (nowElapsedRealtimeNanos - elapsedRealtimeNanos) / 1_000_000L
+        if (!isPhoneLocationAgeAcceptable(ageMs)) {
+            Log.d(
+                TAG,
+                "Localisation GPS ignorée : provider=$provider âge=${ageMs}ms",
+            )
+            return null
+        }
+        val speedAccuracy = if (hasSpeedAccuracy()) speedAccuracyMetersPerSecond else null
+        if (!isPhoneSpeedAccuracyAcceptable(speedAccuracy)) {
+            Log.d(
+                TAG,
+                "Localisation GPS ignorée : précision vitesse=$speedAccuracy m/s",
+            )
+            return null
+        }
+        val speedKmh = if (hasSpeed() && speed >= 0f) speed * 3.6 else null
+        return PhoneMotionSample(
+            provider = provider,
+            speedKmh = speedKmh,
+            speedAccuracyMps = speedAccuracy,
+            accuracyMeters = if (hasAccuracy()) accuracy else null,
+            latitude = latitude.takeIf { it.isFinite() },
+            longitude = longitude.takeIf { it.isFinite() },
+            ageMs = ageMs,
+            elapsedRealtimeNanos = elapsedRealtimeNanos,
+        )
+    }
 }

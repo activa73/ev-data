@@ -8,7 +8,10 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.activa73.evdata.data.datastore.TripDetectionStore
+import com.activa73.evdata.data.location.PHONE_MOVEMENT_CONFIRMATION_DELAY_MS
+import com.activa73.evdata.data.location.PhoneMotionSample
 import com.activa73.evdata.data.location.PhoneMotionSampler
+import com.activa73.evdata.data.location.isConfirmedPhoneMovement
 import com.activa73.evdata.data.location.isPhoneGpsMoving
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.TripAutoStartFailureReason
@@ -21,6 +24,7 @@ import com.activa73.evdata.service.TripRecordingService
 import com.activa73.evdata.service.postTripAutoStartFailureNotification
 import com.activa73.evdata.service.tripAutoStartFailureMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,16 +49,39 @@ class TripAutoDetectionManager @Inject constructor(
         val activeTrip = runCatching { tripRepository.findActiveTrip() }.getOrNull() != null
         if (activeTrip) return TripDetectionDecision.NONE
 
-        val gpsSpeed = phoneMotionSampler.currentSpeedKmh()
-        if (isPhoneGpsMoving(gpsSpeed)) {
-            Log.d(
-                TAG,
-                "Mouvement GPS détecté (${"%.1f".format(gpsSpeed)} km/h), démarrage automatique",
-            )
-            startRecording()
-            return TripDetectionDecision.START
+        val firstSample = phoneMotionSampler.currentSample() ?: return TripDetectionDecision.NONE
+        logSample("premier relevé", firstSample)
+        if (!isPhoneGpsMoving(firstSample.speedKmh)) return TripDetectionDecision.NONE
+
+        delay(PHONE_MOVEMENT_CONFIRMATION_DELAY_MS)
+        val secondSample = phoneMotionSampler.currentSample(
+            minElapsedRealtimeNanos = firstSample.elapsedRealtimeNanos,
+        ) ?: run {
+            Log.d(TAG, "Mouvement GPS non confirmé : second relevé indisponible")
+            return TripDetectionDecision.NONE
         }
-        return TripDetectionDecision.NONE
+        logSample("confirmation", secondSample)
+        if (!isConfirmedPhoneMovement(firstSample, secondSample)) {
+            Log.d(TAG, "Mouvement GPS non confirmé, pas de démarrage")
+            return TripDetectionDecision.NONE
+        }
+
+        Log.d(
+            TAG,
+            "Mouvement GPS confirmé (${"%.1f".format(firstSample.speedKmh)} km/h), démarrage automatique",
+        )
+        startRecording()
+        return TripDetectionDecision.START
+    }
+
+    private fun logSample(label: String, sample: PhoneMotionSample) {
+        Log.d(
+            TAG,
+            "Relevé GPS ($label) : provider=${sample.provider} " +
+                "âge=${sample.ageMs}ms accuracy=${sample.accuracyMeters} " +
+                "speed=${sample.speedKmh?.let { "%.1f".format(it) } ?: "?"} km/h " +
+                "speedAccuracy=${sample.speedAccuracyMps} m/s",
+        )
     }
 
     private suspend fun startRecording() {
