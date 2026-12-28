@@ -153,11 +153,21 @@ par `DIAG_ALL`, en local.
 - [x] `TripBluetoothLinkMonitor.kt` : contention SPP non bloquante.
 - [x] Brancher le snapshot fusionné dans `TelemetryRepositoryImpl`,
       widget et notifications sans créer de chemin parallèle.
+- [x] TTL anti-snapshot figé : `OBD_SNAPSHOT_MAX_AGE_MS = 60_000L` (6 cycles
+      de polling par défaut, > cycles `DRIVE_FAST`/`CHARGE`) ; à expiration
+      sans nouvelle lecture, repli Kamereon/indisponible même si le flux OBD
+      cesse d’émettre.
+- [x] État superviseur structuré : `ObdConnectionState` expose `status`,
+      `issue` (`ObdConnectionIssue` : `DEVICE_NOT_FOUND`, `OCCUPIED`,
+      `BACKOFF`, `CIRCUIT_OPEN`, `PERMISSION_DENIED`, `BLUETOOTH_DISABLED`,
+      `TIMEOUT`, etc.) et `retryAfterMs`, pour distinguer dongle absent,
+      dongle occupé et circuit ouvert dans la carte réglages.
 
 ## Étape 4 — UI et diagnostic
 
 - [ ] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
-      état de connexion.
+      état de connexion (`status` + `issue` + `retryAfterMs`), bouton de
+      reset manuel du circuit breaker.
 - [ ] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
 - [ ] Badge de provenance OBD / Kamereon dans l’UI.
 - [ ] Vérifier l’absence de `F802`, historique de charges et données sensibles
@@ -220,3 +230,10 @@ par `DIAG_ALL`, en local.
   dans le suivi Bluetooth du trajet. Vérification complète Gradle verte et
   détecteur de confidentialité upstream sans alerte. Commit local, aucun
   push ni publication.
+- 2026-12-28 : Vigilances avant étape 4 — TTL OBD explicite de 60 s avec
+  repli déclenché à expiration même sur flux figé (test JVM) ; état
+  superviseur enrichi de `ObdConnectionIssue` et `retryAfterMs` pour
+  distinguer dongle introuvable, occupé et circuit ouvert (tests JVM
+  `OCCUPIED`/`BACKOFF`/`CIRCUIT_OPEN`/`DEVICE_NOT_FOUND`). Vérification
+  complète Gradle verte et détecteur de confidentialité sans alerte. Commit
+  local, aucun push ni publication.

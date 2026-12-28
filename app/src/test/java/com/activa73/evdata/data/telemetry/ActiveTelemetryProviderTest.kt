@@ -13,12 +13,15 @@ import com.activa73.evdata.domain.model.VehicleProfilePreset
 import com.activa73.evdata.domain.model.VehicleSpecs
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.Clock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -158,15 +161,17 @@ class ActiveTelemetryProviderTest {
         configured: Boolean,
         mock: FakeTelemetryProvider,
         kamereon: FakeTelemetryProvider,
-        obd: FakeTelemetryProvider = FakeTelemetryProvider(obdSnapshot()),
+        obd: TelemetryProvider = FakeTelemetryProvider(obdSnapshot()),
         obdEnabled: Boolean = false,
         obdMac: String? = null,
+        obdMaxAgeMs: Long = OBD_SNAPSHOT_MAX_AGE_MS,
     ) = ActiveTelemetryProvider(
         settingsRepository = FakeSettingsRepository(source, obdEnabled, obdMac),
         renaultCredentialsRepository = FakeCredentialsRepository(configured),
         mockProvider = mock,
         kamereonProvider = kamereon,
         obdProvider = obd,
+        obdMaxAgeMs = obdMaxAgeMs,
     )
 
     @Test
@@ -364,6 +369,40 @@ class ActiveTelemetryProviderTest {
         )
         assertEquals(TelemetrySource.KAMEREON, macMissing.currentTelemetry().source)
         assertEquals(0, obd.currentCalls)
+    }
+
+    @Test
+    fun `ttl obd bascule sur kamereon meme si le flux obd reste fige`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val frozenObd = object : TelemetryProvider {
+            override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
+                emit(obdSnapshot(batteryPct = 81))
+                delay(60_000L)
+            }
+            override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot =
+                obdSnapshot(batteryPct = 81)
+        }
+        val active = provider(
+            TelemetrySource.KAMEREON,
+            configured = true,
+            mock,
+            kamereon,
+            obd = frozenObd,
+            obdEnabled = true,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+            obdMaxAgeMs = 100L,
+        )
+
+        val first = active.observeTelemetry().first()
+        assertEquals(TelemetrySource.OBD, first.source)
+        assertEquals(81, first.batteryPct)
+
+        val fallback = withTimeout(2_000L) {
+            active.observeTelemetry().drop(1).first()
+        }
+        assertEquals(TelemetrySource.KAMEREON, fallback.source)
+        assertEquals(100, fallback.batteryPct)
     }
 
     @Test

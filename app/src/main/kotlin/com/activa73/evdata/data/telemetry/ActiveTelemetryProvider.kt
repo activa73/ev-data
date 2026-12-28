@@ -7,6 +7,7 @@ import com.activa73.evdata.domain.model.hasMeasurement
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,13 +31,30 @@ import javax.inject.Singleton
  * - aucun repli silencieux vers Mock.
  */
 @Singleton
-class ActiveTelemetryProvider @Inject constructor(
+class ActiveTelemetryProvider(
     private val settingsRepository: SettingsRepository,
     private val renaultCredentialsRepository: RenaultCredentialsRepository,
-    @Named("mock") private val mockProvider: TelemetryProvider,
-    @Named("kamereon") private val kamereonProvider: TelemetryProvider,
-    @Named("obd") private val obdProvider: TelemetryProvider,
+    private val mockProvider: TelemetryProvider,
+    private val kamereonProvider: TelemetryProvider,
+    private val obdProvider: TelemetryProvider,
+    private val obdMaxAgeMs: Long = OBD_SNAPSHOT_MAX_AGE_MS,
 ) : TelemetryProvider {
+
+    @Inject
+    constructor(
+        settingsRepository: SettingsRepository,
+        renaultCredentialsRepository: RenaultCredentialsRepository,
+        @Named("mock") mockProvider: TelemetryProvider,
+        @Named("kamereon") kamereonProvider: TelemetryProvider,
+        @Named("obd") obdProvider: TelemetryProvider,
+    ) : this(
+        settingsRepository = settingsRepository,
+        renaultCredentialsRepository = renaultCredentialsRepository,
+        mockProvider = mockProvider,
+        kamereonProvider = kamereonProvider,
+        obdProvider = obdProvider,
+        obdMaxAgeMs = OBD_SNAPSHOT_MAX_AGE_MS,
+    )
 
     private data class Selection(
         val source: TelemetrySource,
@@ -79,7 +97,7 @@ class ActiveTelemetryProvider @Inject constructor(
             selection.source == TelemetrySource.MQTT -> unavailableSnapshot(selection.source)
             selection.obdRequested && selection.obdMac != null -> {
                 val obdSnapshot = obdProvider.currentTelemetry(mode)
-                if (obdSnapshot.isFreshValidObd(Clock.System.now().toEpochMilliseconds())) {
+                if (obdSnapshot.isFreshValidObd(Clock.System.now().toEpochMilliseconds(), obdMaxAgeMs)) {
                     obdSnapshot
                 } else if (renaultConfigured) {
                     kamereonProvider.currentTelemetry(mode)
@@ -99,9 +117,15 @@ class ActiveTelemetryProvider @Inject constructor(
         selection.source == TelemetrySource.MQTT -> flowOf(unavailableSnapshot(selection.source))
         selection.obdRequested && selection.obdMac != null ->
             obdProvider.observeTelemetry().transformLatest { obdSnapshot ->
-                if (obdSnapshot.isFreshValidObd(Clock.System.now().toEpochMilliseconds())) {
+                val nowMs = Clock.System.now().toEpochMilliseconds()
+                if (obdSnapshot.isFreshValidObd(nowMs, obdMaxAgeMs)) {
                     emit(obdSnapshot)
-                } else if (renaultConfigured) {
+                    // Même si le flux OBD cesse d'émettre, le TTL déclenche le repli.
+                    val expiresAtMs = obdSnapshot.timestamp.toEpochMilliseconds() + obdMaxAgeMs
+                    val remainingMs = expiresAtMs - nowMs
+                    if (remainingMs > 0L) delay(remainingMs)
+                }
+                if (renaultConfigured) {
                     emitAll(kamereonProvider.observeTelemetry())
                 } else {
                     emit(unavailableSnapshot(selection.source))
@@ -128,6 +152,11 @@ class ActiveTelemetryProvider @Inject constructor(
     )
 }
 
+/**
+ * TTL explicite d'un snapshot OBD : 60 s, soit 6 cycles du polling par défaut
+ * (10 s) ou davantage que les cycles DRIVE_FAST/CHARGE, pour absorber un cycle
+ * lent sans masquer Kamereon en cas de coupure SPP prolongée.
+ */
 internal const val OBD_SNAPSHOT_MAX_AGE_MS = 60_000L
 
 /**

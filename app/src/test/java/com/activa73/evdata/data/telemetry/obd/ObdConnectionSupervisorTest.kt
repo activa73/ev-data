@@ -106,11 +106,14 @@ class ObdConnectionSupervisorTest {
         assertTrue(first is ObdSupervisorResult.Unavailable)
         assertEquals(1_000L, (first as ObdSupervisorResult.Unavailable).retryAfterMs)
         assertEquals(ObdConnectionStatus.UNAVAILABLE, supervisor.state.value.status)
+        assertEquals(ObdConnectionIssue.CONNECT_FAILED, supervisor.state.value.issue)
         assertEquals(1, transport.connectCalls)
 
         val tooEarly = supervisor.withConnection(mac) { "jamais" }
         assertTrue(tooEarly is ObdSupervisorResult.Unavailable)
         assertEquals(1_000L, (tooEarly as ObdSupervisorResult.Unavailable).retryAfterMs)
+        assertEquals(ObdConnectionIssue.BACKOFF, supervisor.state.value.issue)
+        assertEquals(1_000L, supervisor.state.value.retryAfterMs)
         assertEquals(1, transport.connectCalls)
 
         now = 1_000L
@@ -122,6 +125,8 @@ class ObdConnectionSupervisorTest {
         val third = supervisor.withConnection(mac) { "jamais" }
         assertTrue(third is ObdSupervisorResult.Unavailable)
         assertEquals(60_000L, (third as ObdSupervisorResult.Unavailable).retryAfterMs)
+        assertEquals(ObdConnectionIssue.CIRCUIT_OPEN, supervisor.state.value.issue)
+        assertEquals(60_000L, supervisor.state.value.retryAfterMs)
         assertEquals(3, transport.connectCalls)
 
         now = 10_000L
@@ -129,6 +134,8 @@ class ObdConnectionSupervisorTest {
         assertTrue(circuitOpen is ObdSupervisorResult.Unavailable)
         assertEquals(53_000L, (circuitOpen as ObdSupervisorResult.Unavailable).retryAfterMs)
         assertEquals(3, transport.connectCalls)
+        assertEquals(ObdConnectionIssue.CIRCUIT_OPEN, supervisor.state.value.issue)
+        assertEquals(53_000L, supervisor.state.value.retryAfterMs)
         assertTrue(supervisor.state.value.detail.orEmpty().contains("Circuit"))
 
         now = 63_000L
@@ -136,6 +143,7 @@ class ObdConnectionSupervisorTest {
         assertTrue(recovered is ObdSupervisorResult.Success)
         assertEquals(4, transport.connectCalls)
         assertEquals(ObdConnectionStatus.CONNECTED, supervisor.state.value.status)
+        assertEquals(ObdConnectionIssue.NONE, supervisor.state.value.issue)
 
         // Après succès, le compteur d'échecs est remis à zéro (backoff de base).
         transport.connectFailures += ObdTransportException(
@@ -170,15 +178,44 @@ class ObdConnectionSupervisorTest {
         assertEquals(1_000L, (failed as ObdSupervisorResult.Unavailable).retryAfterMs)
         assertTrue(failed.reason.contains("occupé"))
         assertEquals(ObdConnectionStatus.OCCUPIED, supervisor.state.value.status)
+        assertEquals(ObdConnectionIssue.OCCUPIED, supervisor.state.value.issue)
+        assertEquals(1_000L, supervisor.state.value.retryAfterMs)
         assertEquals(1, transport.disconnectCalls)
         assertFalse(transport.connected)
+
+        // Pendant le backoff, l'état reste lisible comme occupé.
+        val duringBackoff = supervisor.withConnection(mac) { "jamais" }
+        assertTrue(duringBackoff is ObdSupervisorResult.Unavailable)
+        assertEquals(ObdConnectionStatus.OCCUPIED, supervisor.state.value.status)
+        assertEquals(ObdConnectionIssue.OCCUPIED, supervisor.state.value.issue)
 
         now = 1_000L
         val ok = supervisor.withConnection(mac) { session -> session.query(ObdEcu.DA, 0x012C) }
         assertTrue(ok is ObdSupervisorResult.Success)
         assertEquals(ObdConnectionStatus.CONNECTED, supervisor.state.value.status)
+        assertEquals(ObdConnectionIssue.NONE, supervisor.state.value.issue)
         assertEquals(2, transport.connectCalls)
         supervisor.disconnect()
+    }
+
+    @Test
+    fun `dongle introuvable expose un motif distinct`() = runBlocking {
+        val transport = FakeObdTransport()
+        transport.connectFailures += ObdTransportException(
+            ObdTransportFailure.DEVICE_NOT_FOUND,
+            "Adaptateur OBD introuvable",
+        )
+        val supervisor = ObdConnectionSupervisor(
+            transportFactory = ObdTransportFactory { transport },
+            policy = policy,
+            timeProvider = ObdTimeProvider { 0L },
+            sleep = {},
+        )
+
+        val result = supervisor.withConnection(mac) { "jamais" }
+        assertTrue(result is ObdSupervisorResult.Unavailable)
+        assertEquals(ObdConnectionIssue.DEVICE_NOT_FOUND, supervisor.state.value.issue)
+        assertEquals(ObdConnectionStatus.UNAVAILABLE, supervisor.state.value.status)
     }
 
     @Test

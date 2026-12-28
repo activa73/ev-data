@@ -19,10 +19,28 @@ enum class ObdConnectionStatus {
     UNAVAILABLE,
 }
 
+/** Motif lisible de l'état courant, indépendant du texte de l'erreur. */
+enum class ObdConnectionIssue {
+    NONE,
+    DEVICE_NOT_FOUND,
+    CONNECT_FAILED,
+    OCCUPIED,
+    BACKOFF,
+    CIRCUIT_OPEN,
+    PERMISSION_DENIED,
+    BLUETOOTH_DISABLED,
+    TIMEOUT,
+    IO_ERROR,
+    PROTOCOL_ERROR,
+}
+
 data class ObdConnectionState(
     val status: ObdConnectionStatus,
     val macAddress: String? = null,
     val detail: String? = null,
+    val issue: ObdConnectionIssue = ObdConnectionIssue.NONE,
+    /** Délai avant nouvelle tentative lorsque l'état est différé. */
+    val retryAfterMs: Long? = null,
 )
 
 data class ObdBackoffPolicy(
@@ -127,12 +145,35 @@ class ObdConnectionSupervisor(
                         status = ObdConnectionStatus.UNAVAILABLE,
                         macAddress = normalizedMac,
                         detail = reason,
+                        issue = ObdConnectionIssue.CIRCUIT_OPEN,
+                        retryAfterMs = circuitRemaining,
                     )
                     return ObdSupervisorResult.Unavailable(reason, circuitRemaining)
                 }
                 val backoffRemaining = nextAttemptAtMillis - now
                 if (backoffRemaining > 0) {
-                    val reason = "Reconnexion OBD différée (backoff)"
+                    val current = _state.value
+                    val occupied = current.status == ObdConnectionStatus.OCCUPIED &&
+                        current.issue == ObdConnectionIssue.OCCUPIED
+                    val reason = if (occupied) {
+                        current.detail ?: "Dongle OBD occupé par un autre appareil"
+                    } else {
+                        "Reconnexion OBD différée (backoff)"
+                    }
+                    _state.value = if (occupied) {
+                        current.copy(
+                            macAddress = normalizedMac,
+                            retryAfterMs = backoffRemaining,
+                        )
+                    } else {
+                        ObdConnectionState(
+                            status = ObdConnectionStatus.UNAVAILABLE,
+                            macAddress = normalizedMac,
+                            detail = reason,
+                            issue = ObdConnectionIssue.BACKOFF,
+                            retryAfterMs = backoffRemaining,
+                        )
+                    }
                     return ObdSupervisorResult.Unavailable(reason, backoffRemaining)
                 }
 
@@ -167,16 +208,9 @@ class ObdConnectionSupervisor(
                     throw error
                 } catch (error: ObdTransportException) {
                     disconnectQuietly(transport)
-                    val retryAfter = recordFailure(timeProvider.nowMillis())
-                    _state.value = ObdConnectionState(
-                        status = if (error.failure == ObdTransportFailure.OCCUPIED) {
-                            ObdConnectionStatus.OCCUPIED
-                        } else {
-                            ObdConnectionStatus.UNAVAILABLE
-                        },
-                        macAddress = normalizedMac,
-                        detail = error.message,
-                    )
+                    val nowMs = timeProvider.nowMillis()
+                    val retryAfter = recordFailure(nowMs)
+                    _state.value = failureState(error, normalizedMac, retryAfter, nowMs)
                     return ObdSupervisorResult.Unavailable(
                         reason = error.message ?: "Connexion OBD indisponible",
                         retryAfterMs = retryAfter,
@@ -188,12 +222,9 @@ class ObdConnectionSupervisor(
                         "Échec de connexion OBD : ${error.message ?: "erreur inconnue"}",
                         error,
                     )
-                    val retryAfter = recordFailure(timeProvider.nowMillis())
-                    _state.value = ObdConnectionState(
-                        status = ObdConnectionStatus.UNAVAILABLE,
-                        macAddress = normalizedMac,
-                        detail = wrapped.message,
-                    )
+                    val nowMs = timeProvider.nowMillis()
+                    val retryAfter = recordFailure(nowMs)
+                    _state.value = failureState(wrapped, normalizedMac, retryAfter, nowMs)
                     return ObdSupervisorResult.Unavailable(
                         reason = wrapped.message ?: "Connexion OBD indisponible",
                         retryAfterMs = retryAfter,
@@ -213,16 +244,9 @@ class ObdConnectionSupervisor(
                 throw error
             } catch (error: ObdTransportException) {
                 closeActive()
-                val retryAfter = recordFailure(timeProvider.nowMillis())
-                _state.value = ObdConnectionState(
-                    status = if (error.failure == ObdTransportFailure.OCCUPIED) {
-                        ObdConnectionStatus.OCCUPIED
-                    } else {
-                        ObdConnectionStatus.UNAVAILABLE
-                    },
-                    macAddress = normalizedMac,
-                    detail = error.message,
-                )
+                val nowMs = timeProvider.nowMillis()
+                val retryAfter = recordFailure(nowMs)
+                _state.value = failureState(error, normalizedMac, retryAfter, nowMs)
                 ObdSupervisorResult.Unavailable(
                     reason = error.message ?: "Lien OBD interrompu",
                     retryAfterMs = retryAfter,
@@ -272,6 +296,32 @@ class ObdConnectionSupervisor(
         return maxOf(nextAttemptAtMillis, circuitOpenUntilMillis) - nowMillis
     }
 
+    private fun failureState(
+        error: ObdTransportException,
+        macAddress: String,
+        retryAfterMs: Long,
+        nowMillis: Long,
+    ): ObdConnectionState {
+        val circuitRemaining = circuitOpenUntilMillis - nowMillis
+        if (circuitRemaining > 0) {
+            return ObdConnectionState(
+                status = ObdConnectionStatus.UNAVAILABLE,
+                macAddress = macAddress,
+                detail = "Circuit OBD ouvert après $consecutiveFailures échec(s)",
+                issue = ObdConnectionIssue.CIRCUIT_OPEN,
+                retryAfterMs = circuitRemaining,
+            )
+        }
+        val occupied = error.failure == ObdTransportFailure.OCCUPIED
+        return ObdConnectionState(
+            status = if (occupied) ObdConnectionStatus.OCCUPIED else ObdConnectionStatus.UNAVAILABLE,
+            macAddress = macAddress,
+            detail = error.message,
+            issue = error.failure.toIssue(),
+            retryAfterMs = retryAfterMs,
+        )
+    }
+
     private suspend fun closeActive() {
         val transport = activeTransport
         activeTransport = null
@@ -289,4 +339,15 @@ class ObdConnectionSupervisor(
             }
         }
     }
+}
+
+private fun ObdTransportFailure.toIssue(): ObdConnectionIssue = when (this) {
+    ObdTransportFailure.PERMISSION_DENIED -> ObdConnectionIssue.PERMISSION_DENIED
+    ObdTransportFailure.BLUETOOTH_DISABLED -> ObdConnectionIssue.BLUETOOTH_DISABLED
+    ObdTransportFailure.DEVICE_NOT_FOUND -> ObdConnectionIssue.DEVICE_NOT_FOUND
+    ObdTransportFailure.CONNECT_FAILED -> ObdConnectionIssue.CONNECT_FAILED
+    ObdTransportFailure.OCCUPIED -> ObdConnectionIssue.OCCUPIED
+    ObdTransportFailure.TIMEOUT -> ObdConnectionIssue.TIMEOUT
+    ObdTransportFailure.IO_ERROR -> ObdConnectionIssue.IO_ERROR
+    ObdTransportFailure.PROTOCOL_ERROR -> ObdConnectionIssue.PROTOCOL_ERROR
 }
