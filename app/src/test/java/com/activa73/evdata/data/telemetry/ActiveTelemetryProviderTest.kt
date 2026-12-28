@@ -13,6 +13,8 @@ import com.activa73.evdata.domain.model.VehicleProfilePreset
 import com.activa73.evdata.domain.model.VehicleSpecs
 import com.activa73.evdata.domain.repository.RenaultCredentialsRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.Clock
@@ -406,6 +409,54 @@ class ActiveTelemetryProviderTest {
     }
 
     @Test
+    fun `changement de source annule le minuteur ttl en cours`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val obd = object : TelemetryProvider {
+            override fun observeTelemetry(): Flow<TelemetrySnapshot> = flow {
+                emit(obdSnapshot(batteryPct = 81))
+                awaitCancellation()
+            }
+            override suspend fun currentTelemetry(mode: TelemetryFetchMode): TelemetrySnapshot =
+                obdSnapshot(batteryPct = 81)
+        }
+        val settings = FakeSettingsRepository(
+            source = TelemetrySource.KAMEREON,
+            obdEnabled = true,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+        )
+        val active = ActiveTelemetryProvider(
+            settingsRepository = settings,
+            renaultCredentialsRepository = FakeCredentialsRepository(configured = true),
+            mockProvider = mock,
+            kamereonProvider = kamereon,
+            obdProvider = obd,
+            obdMaxAgeMs = 60_000L,
+        )
+        val emitted = mutableListOf<TelemetrySnapshot>()
+        val collector = launch {
+            active.observeTelemetry().collect { emitted += it }
+        }
+        try {
+            withTimeout(2_000L) {
+                while (emitted.isEmpty()) delay(10L)
+            }
+            assertEquals(TelemetrySource.OBD, emitted.first().source)
+
+            settings.setTelemetrySource(TelemetrySource.MOCK)
+
+            withTimeout(2_000L) {
+                while (emitted.none { it.source == TelemetrySource.MOCK }) delay(10L)
+            }
+            assertEquals(TelemetrySource.MOCK, emitted.last().source)
+            assertEquals(78, emitted.last().batteryPct)
+            assertEquals(0, kamereon.observeCalls)
+        } finally {
+            collector.cancelAndJoin()
+        }
+    }
+
+    @Test
     fun `fraicheur obd rejette les snapshots perimes ou sans mesure`() {
         val now = 1_700_000_000_000L
         val valid = TelemetrySnapshot(
@@ -427,5 +478,25 @@ class ActiveTelemetryProviderTest {
                 ),
             ).isFreshValidObd(now),
         )
+    }
+
+    @Test
+    fun `temps restant ttl est calcule sur la meme base que la fraicheur`() {
+        val now = 1_700_000_000_000L
+        val snapshot = TelemetrySnapshot(
+            timestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(now),
+            source = TelemetrySource.OBD,
+            obd = ObdTelemetry(
+                updatedAt = kotlinx.datetime.Instant.fromEpochMilliseconds(now),
+                packVoltageV = 400.0,
+            ),
+        )
+        val maxAgeMs = OBD_SNAPSHOT_MAX_AGE_MS
+
+        assertEquals(maxAgeMs, snapshot.obdFreshnessRemainingMs(now, maxAgeMs))
+        assertEquals(1_000L, snapshot.obdFreshnessRemainingMs(now + maxAgeMs - 1_000L, maxAgeMs))
+        assertEquals(0L, snapshot.obdFreshnessRemainingMs(now + maxAgeMs, maxAgeMs))
+        assertNull(snapshot.obdFreshnessRemainingMs(now + maxAgeMs + 1L, maxAgeMs))
+        assertNull(snapshot.copy(obd = null).obdFreshnessRemainingMs(now, maxAgeMs))
     }
 }

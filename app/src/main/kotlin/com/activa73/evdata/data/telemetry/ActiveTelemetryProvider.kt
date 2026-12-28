@@ -117,12 +117,12 @@ class ActiveTelemetryProvider(
         selection.source == TelemetrySource.MQTT -> flowOf(unavailableSnapshot(selection.source))
         selection.obdRequested && selection.obdMac != null ->
             obdProvider.observeTelemetry().transformLatest { obdSnapshot ->
+                // Même base temporelle pour la validité et le minuteur TTL.
                 val nowMs = Clock.System.now().toEpochMilliseconds()
-                if (obdSnapshot.isFreshValidObd(nowMs, obdMaxAgeMs)) {
+                val remainingMs = obdSnapshot.obdFreshnessRemainingMs(nowMs, obdMaxAgeMs)
+                if (remainingMs != null) {
                     emit(obdSnapshot)
                     // Même si le flux OBD cesse d'émettre, le TTL déclenche le repli.
-                    val expiresAtMs = obdSnapshot.timestamp.toEpochMilliseconds() + obdMaxAgeMs
-                    val remainingMs = expiresAtMs - nowMs
                     if (remainingMs > 0L) delay(remainingMs)
                 }
                 if (renaultConfigured) {
@@ -166,13 +166,24 @@ internal const val OBD_SNAPSHOT_MAX_AGE_MS = 60_000L
 internal fun TelemetrySnapshot.isFreshValidObd(
     nowMs: Long,
     maxAgeMs: Long = OBD_SNAPSHOT_MAX_AGE_MS,
-): Boolean {
-    if (source != TelemetrySource.OBD) return false
-    val telemetry = obd ?: return false
-    if (!telemetry.hasMeasurement()) return false
+): Boolean = obdFreshnessRemainingMs(nowMs, maxAgeMs) != null
+
+/**
+ * Temps restant avant expiration du TTL, calculé sur l'horodatage du snapshot
+ * et la même horloge `nowMs` que [isFreshValidObd]. `null` si le snapshot
+ * n'est pas exploitable ; `0` s'il expire à cet instant précis.
+ */
+internal fun TelemetrySnapshot.obdFreshnessRemainingMs(
+    nowMs: Long,
+    maxAgeMs: Long = OBD_SNAPSHOT_MAX_AGE_MS,
+): Long? {
+    if (source != TelemetrySource.OBD) return null
+    val telemetry = obd ?: return null
+    if (!telemetry.hasMeasurement()) return null
     val timestampMs = timestamp.toEpochMilliseconds()
-    if (timestampMs > nowMs + OBD_CLOCK_SKEW_TOLERANCE_MS) return false
-    return nowMs - timestampMs <= maxAgeMs
+    if (timestampMs > nowMs + OBD_CLOCK_SKEW_TOLERANCE_MS) return null
+    val remainingMs = maxAgeMs - (nowMs - timestampMs)
+    return if (remainingMs < 0L) null else remainingMs
 }
 
 private const val OBD_CLOCK_SKEW_TOLERANCE_MS = 5_000L

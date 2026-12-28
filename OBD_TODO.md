@@ -166,8 +166,9 @@ par `DIAG_ALL`, en local.
 ## Étape 4 — UI et diagnostic
 
 - [ ] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
-      état de connexion (`status` + `issue` + `retryAfterMs`), bouton de
-      reset manuel du circuit breaker.
+      état de connexion (`status` + `issue` + `retryAfterMs` formaté via
+      `formatObdRetryDelay`, sans ticker ni recomposition par milliseconde),
+      bouton de reset manuel du circuit breaker.
 - [ ] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
 - [ ] Badge de provenance OBD / Kamereon dans l’UI.
 - [ ] Vérifier l’absence de `F802`, historique de charges et données sensibles
@@ -237,3 +238,9 @@ par `DIAG_ALL`, en local.
   `OCCUPIED`/`BACKOFF`/`CIRCUIT_OPEN`/`DEVICE_NOT_FOUND`). Vérification
   complète Gradle verte et détecteur de confidentialité sans alerte. Commit
   local, aucun push ni publication.
+- 2026-12-28 : Micro-vigilances avant étape 4 — base temporelle unique
+  factorisée (`obdFreshnessRemainingMs`) entre validité et minuteur TTL,
+  annulation du minuteur au changement de source testée JVM ; formateur
+  `formatObdRetryDelay` (« 45 s », « 1 min 30 s ») prêt pour l’UI sans ticker
+  milliseconde, testé JVM. Vérification complète Gradle verte. Commit local,
+  aucun push ni publication.
