@@ -126,12 +126,14 @@ par `DIAG_ALL`, en local.
 
 ## Étape 2 — Transport SPP
 
-- [ ] `ObdTransport.kt` : RFCOMM SPP, permission `BLUETOOTH_CONNECT`,
+- [x] `ObdTransport.kt` : RFCOMM SPP, permission `BLUETOOTH_CONNECT`,
       init AT, lecture séquentielle jusqu’à `>`, timeouts et nettoyage tampon.
-- [ ] Superviseur unique : Mutex, backoff exponentiel/circuit breaker,
+- [x] Superviseur unique : Mutex, backoff exponentiel/circuit breaker,
       états `Disconnected`/`Connecting`/`Connected`/`Occupied`/`Unavailable`.
-- [ ] Transport factice pour tests JVM : timeouts, `7F 22 31`, contention.
-- [ ] Vérifier que le socket SPP occupé par un autre téléphone échoue proprement.
+- [x] Transport factice pour tests JVM : timeouts, `7F 22 31`, contention.
+- [x] Vérifier que le socket SPP occupé par un autre téléphone échoue proprement
+      (classification RFCOMM et superviseur testés JVM ; essai réel avec deux
+      téléphones reporté à la validation véhicule 26b).
 
 ## Étape 3 — Intégration application
 
@@ -187,3 +189,12 @@ par `DIAG_ALL`, en local.
   `9003`/`3022`/`2D`, tests JVM ajoutés. Vérification complète Gradle verte
   (`testDebugUnitTest`, `assembleDebug`, `compileDebugAndroidTestKotlin`).
   Commit local, aucun push ni publication.
+- 2026-12-28 : Étape 2 terminée — `ObdTransport`/`ObdElm327Session`
+  (initialisation AT 29 bits type upstream, sélection ECU `ATSH`/`ATCRA`/
+  `ATFCSH`, lecture jusqu’à `>`, timeouts, DIDs bloqués jamais envoyés),
+  `BluetoothSppObdTransport` (RFCOMM SPP, `BLUETOOTH_CONNECT`, socket occupé
+  classé proprement), `ObdConnectionSupervisor` (Mutex non bloquant, session
+  persistante par MAC, états explicites, backoff exponentiel et circuit
+  breaker), `FakeObdTransport` + tests JVM. Vérification complète Gradle verte
+  et détecteur de confidentialité upstream sans alerte. Commit local, aucun
+  push ni publication.
