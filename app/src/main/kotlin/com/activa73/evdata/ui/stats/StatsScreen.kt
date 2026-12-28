@@ -393,12 +393,12 @@ fun StatsScreen(
                         StatsInfoRow(
                             kind = StatsInfoIconKind.DISTANCE,
                             text = if (remaining != null) {
-                                "Autonomie restante estimée : %.0f km (batterie %d %%)".format(
+                                "Autonomie restante : %.0f km (batterie %d %%)".format(
                                     remaining,
                                     estimate.currentBatteryPct ?: 0,
                                 )
                             } else {
-                                "Autonomie restante estimée : —"
+                                "Autonomie restante : —"
                             },
                         )
                         estimate.displayedRangeKm?.let { displayed ->
