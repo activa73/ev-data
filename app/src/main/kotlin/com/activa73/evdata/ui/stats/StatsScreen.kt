@@ -310,16 +310,18 @@ fun StatsScreen(
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.CONSUMPTION,
-                            text = "Consommation : " + (summary.consumptionKwh100Km
+                            text = "Conso : " + (summary.consumptionKwh100Km
                                 ?.let { "%.1f kWh/100 km".format(it) } ?: "—"),
                             textStyle = compactStyle,
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.ENERGY,
-                            text = "Énergie brute / récupérée : %.1f / %.1f kWh".format(
-                                summary.energyConsumedKwh,
-                                summary.regeneratedKwh,
-                            ),
+                            text = "Énergie brute : %.1f kWh".format(summary.energyConsumedKwh),
+                            textStyle = compactStyle,
+                        )
+                        StatsInfoRow(
+                            kind = StatsInfoIconKind.REGENERATED,
+                            text = "Récupérée : %.1f kWh".format(summary.regeneratedKwh),
                             textStyle = compactStyle,
                         )
                         StatsInfoRow(
@@ -339,7 +341,7 @@ fun StatsScreen(
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.CHARGED_KWH,
-                            text = "Énergie rechargée : %.1f kWh".format(summary.chargedKwh),
+                            text = "Rechargé : %.1f kWh".format(summary.chargedKwh),
                             textStyle = compactStyle,
                         )
                         StatsInfoRow(
@@ -349,14 +351,14 @@ fun StatsScreen(
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.COST,
-                            text = "Coût moyen / recharge : " + (summary.averageChargeCostEur
+                            text = "Coût par recharge : " + (summary.averageChargeCostEur
                                 ?.let { "%.2f €".format(it) } ?: "—"),
                             textStyle = compactStyle,
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.COST,
                             text = "Coût aux 100 km : " + (summary.costPer100KmEur
-                                ?.let { "%.2f €/100 km".format(it) } ?: "—"),
+                                ?.let { "%.2f €".format(it) } ?: "—"),
                             textStyle = compactStyle,
                         )
                     }
@@ -385,7 +387,7 @@ fun StatsScreen(
                         )
                         StatsInfoRow(
                             kind = StatsInfoIconKind.DISTANCE,
-                            text = "Autonomie estimée à 100 %% : %.0f km".format(
+                            text = "Autonomie à 100 %% : %.0f km".format(
                                 estimate.estimatedFullRangeKm,
                             ),
                         )
