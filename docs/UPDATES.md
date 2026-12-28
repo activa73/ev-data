@@ -3,7 +3,7 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.2.89** (versionCode 90). Seule la dernière version
+Version actuelle publiée : **0.3.1** (versionCode 92). Seule la dernière version
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
@@ -14,15 +14,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.2.89
+./scripts/release.sh 0.3.1
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.2.89-90.apk
-  ev-data-0.2.89-90.apk.sha256
+  ev-data-0.3.1-92.apk
+  ev-data-0.3.1-92.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
@@ -146,7 +146,7 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
 
-## 7. Historique récent (jusqu’à la 0.2.89)
+## 7. Historique récent (jusqu’à la 0.3.1)
 
 - **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
   `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
@@ -166,3 +166,4 @@ Kamereon par défaut, sans repli Mock.
 - **0.2.87** : ajout du logo devant « EV Data » dans le widget.
 - **0.2.88** : suppression du retour à la ligne de l’autonomie restante dans les statistiques.
 - **0.2.89** : ajustement des libellés statistiques pour éviter les retours à la ligne, renommage en « Autonomie à 100 % ».
+- **0.3.1** : socle OBD2 en lecture seule (Vgate vLinker MC, Bluetooth SPP), superviseur unique avec backoff/circuit breaker, télémétrie OBD prioritaire avec repli Kamereon et TTL, réglages OBD/MAC dongle, diagnostic local `DIAG_ALL` en mémoire et badge de provenance.

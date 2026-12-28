@@ -13,8 +13,8 @@ Supabase dans un espace partagé.
 
 ## État du projet
 
-- Version actuelle : **EV Data 0.2.89** (versionCode 90), publiée en pré-release :
-  https://github.com/activa73/ev-data/releases/tag/v0.2.89
+- Version actuelle : **EV Data 0.3.1** (versionCode 92), publiée en pré-release :
+  https://github.com/activa73/ev-data/releases/tag/v0.3.1
 - Fonctionnalités en cours de stabilisation et de test.
 - Les API utilisées et le format des données peuvent encore évoluer.
 - Aucune garantie de stabilité, de conservation des données ou de compatibilité
@@ -25,6 +25,9 @@ Supabase dans un espace partagé.
 
 - Télémétrie Renault Kamereon (batterie, charge, climat, localisation, infos
   véhicule et contrats) avec diagnostic détaillé et résumé lisible des erreurs.
+- Télémétrie OBD2 en lecture seule (Vgate vLinker MC, Bluetooth Classic SPP) en
+  complément prioritaire de Kamereon avec repli Kamereon, diagnostic local
+  `DIAG_ALL` et badge de provenance.
 - Trajets et recharges automatiques, carte du trajet avec dégradés vitesse /
   altitude et légende compacte, graphiques Trajet et Recharge avec zoom par
   pincement, info-bulles interactives.
