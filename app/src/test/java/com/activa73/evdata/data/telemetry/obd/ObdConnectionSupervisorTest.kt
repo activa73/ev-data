@@ -271,6 +271,82 @@ class ObdConnectionSupervisorTest {
     }
 
     @Test
+    fun `changement de mac reinitialise le backoff et le circuit breaker`() = runBlocking {
+        val transportA = FakeObdTransport()
+        repeat(3) {
+            transportA.connectFailures += ObdTransportException(
+                ObdTransportFailure.CONNECT_FAILED,
+                "dongle A absent",
+            )
+        }
+        val transportB = FakeObdTransport(elmHandlerWith(emptyMap()))
+        var now = 0L
+        val supervisor = ObdConnectionSupervisor(
+            transportFactory = ObdTransportFactory { mac ->
+                if (mac == "AA:AA:AA:AA:AA:AA") transportA else transportB
+            },
+            policy = policy,
+            timeProvider = ObdTimeProvider { now },
+            sleep = {},
+        )
+
+        supervisor.withConnection("AA:AA:AA:AA:AA:AA") { "jamais" }
+        now = 1_000L
+        supervisor.withConnection("AA:AA:AA:AA:AA:AA") { "jamais" }
+        now = 3_000L
+        supervisor.withConnection("AA:AA:AA:AA:AA:AA") { "jamais" }
+        val circuitOpen = supervisor.withConnection("AA:AA:AA:AA:AA:AA") { "jamais" }
+        assertTrue(circuitOpen is ObdSupervisorResult.Unavailable)
+        assertEquals(3, transportA.connectCalls)
+
+        // Nouveau MAC : nouvelle tentative immédiate malgré le circuit ouvert sur l'ancien.
+        val result = supervisor.withConnection("BB:BB:BB:BB:BB:BB") { session ->
+            session.query(ObdEcu.DA, 0x012C)
+        }
+        assertTrue(result is ObdSupervisorResult.Success)
+        assertEquals(1, transportB.connectCalls)
+        assertEquals(ObdConnectionStatus.CONNECTED, supervisor.state.value.status)
+        assertEquals("BB:BB:BB:BB:BB:BB", supervisor.state.value.macAddress)
+        supervisor.disconnect()
+    }
+
+    @Test
+    fun `reset manuel du circuit breaker autorise une reprise immediate`() = runBlocking {
+        val transport = FakeObdTransport()
+        repeat(3) {
+            transport.connectFailures += ObdTransportException(
+                ObdTransportFailure.CONNECT_FAILED,
+                "dongle absent",
+            )
+        }
+        var now = 0L
+        val supervisor = ObdConnectionSupervisor(
+            transportFactory = ObdTransportFactory { transport },
+            policy = policy,
+            timeProvider = ObdTimeProvider { now },
+            sleep = {},
+        )
+
+        supervisor.withConnection(mac) { "jamais" }
+        now = 1_000L
+        supervisor.withConnection(mac) { "jamais" }
+        now = 3_000L
+        supervisor.withConnection(mac) { "jamais" }
+        val blocked = supervisor.withConnection(mac) { "jamais" }
+        assertTrue(blocked is ObdSupervisorResult.Unavailable)
+        assertEquals(3, transport.connectCalls)
+
+        supervisor.resetCircuitBreaker()
+        assertEquals(ObdConnectionStatus.DISCONNECTED, supervisor.state.value.status)
+
+        val result = supervisor.withConnection(mac) { session -> session.query(ObdEcu.DA, 0x012C) }
+        assertTrue(result is ObdSupervisorResult.Success)
+        assertEquals(4, transport.connectCalls)
+        assertEquals(ObdConnectionStatus.CONNECTED, supervisor.state.value.status)
+        supervisor.disconnect()
+    }
+
+    @Test
     fun `classement des erreurs rfcomm`() {
         assertEquals(
             ObdTransportFailure.OCCUPIED,

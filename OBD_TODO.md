@@ -137,6 +137,13 @@ par `DIAG_ALL`, en local.
 
 ## Étape 3 — Intégration application
 
+- Règle d’accès : seul `TelemetryRepositoryImpl` / `ActiveTelemetryProvider`
+      utilise `ObdConnectionSupervisor` et le transport ; aucun worker
+      (`WidgetUpdateWorker`, `ChargeDetectionWorker`, etc.) ne les appelle
+      directement.
+- Changement de `obdDeviceMacAddress` ou reset manuel depuis les réglages :
+      réinitialiser backoff/circuit (`ObdConnectionSupervisor.resetCircuitBreaker()`
+      ou changement de MAC détecté par le superviseur).
 - [ ] `ObdTelemetryProvider.kt` : implémente `TelemetryProvider`, contrôle
       `DA 012C` avant les états dépendants, timeouts et `7F 22 31` propres.
 - [ ] `ActiveTelemetryProvider.kt` + `core/di/AppModule.kt` : priorité OBD si
@@ -198,3 +205,9 @@ par `DIAG_ALL`, en local.
   breaker), `FakeObdTransport` + tests JVM. Vérification complète Gradle verte
   et détecteur de confidentialité upstream sans alerte. Commit local, aucun
   push ni publication.
+- 2026-12-28 : Vigilances avant étape 3 — ajout du reset automatique
+  backoff/circuit au changement de MAC et de `resetCircuitBreaker()` pour un
+  déclenchement manuel, avec tests JVM ; vérifié qu’aucun worker n’appelle
+  directement le superviseur ou le transport. Concurrence réelle 26b et
+  classement OCCUPIED/UNAVAILABLE sur erreurs SDP/appairage à affiner lors de
+  la validation véhicule.

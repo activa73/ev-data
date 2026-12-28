@@ -90,6 +90,7 @@ class ObdConnectionSupervisor(
     private var activeTransport: ObdTransport? = null
     private var activeSession: ObdElm327Session? = null
     private var activeMac: String? = null
+    private var lastRequestedMac: String? = null
     private var consecutiveFailures = 0
     private var nextAttemptAtMillis = 0L
     private var circuitOpenUntilMillis = 0L
@@ -107,6 +108,11 @@ class ObdConnectionSupervisor(
         }
         try {
             val now = timeProvider.nowMillis()
+            if (lastRequestedMac != normalizedMac) {
+                if (activeSession != null) closeActive()
+                resetFailureState()
+                lastRequestedMac = normalizedMac
+            }
             var session = activeSession
             if (session != null && activeMac != normalizedMac) {
                 closeActive()
@@ -146,9 +152,7 @@ class ObdConnectionSupervisor(
                     activeTransport = transport
                     activeSession = newSession
                     activeMac = normalizedMac
-                    consecutiveFailures = 0
-                    nextAttemptAtMillis = 0L
-                    circuitOpenUntilMillis = 0L
+                    resetFailureState()
                     session = newSession
                     _state.value = ObdConnectionState(
                         status = ObdConnectionStatus.CONNECTED,
@@ -234,6 +238,27 @@ class ObdConnectionSupervisor(
             closeActive()
             _state.value = ObdConnectionState(ObdConnectionStatus.DISCONNECTED)
         }
+    }
+
+    /**
+     * Réinitialise le compteur d'échecs, le backoff et le circuit breaker.
+     * À appeler lors d'un déclenchement manuel depuis les réglages.
+     */
+    suspend fun resetCircuitBreaker() {
+        mutex.withLock {
+            resetFailureState()
+            if (_state.value.status == ObdConnectionStatus.UNAVAILABLE ||
+                _state.value.status == ObdConnectionStatus.OCCUPIED
+            ) {
+                _state.value = ObdConnectionState(ObdConnectionStatus.DISCONNECTED)
+            }
+        }
+    }
+
+    private fun resetFailureState() {
+        consecutiveFailures = 0
+        nextAttemptAtMillis = 0L
+        circuitOpenUntilMillis = 0L
     }
 
     private fun recordFailure(nowMillis: Long): Long {
