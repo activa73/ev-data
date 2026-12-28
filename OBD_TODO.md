@@ -1,0 +1,189 @@
+# OBD EV Data — suivi d’implémentation
+
+## Objectif
+
+Intégrer la télémétrie OBD2 en lecture seule sur Renault 5 E-Tech 26b avec
+Vgate vLinker MC (Bluetooth Classic SPP), en complément de Kamereon.
+L’OBD fournit des mesures temps réel ; Kamereon reste la source cloud et le repli.
+
+## Règle de traçabilité
+
+Chaque fait utilisé dans le code doit avoir une provenance explicite :
+
+- `[UPSTREAM]` : vérifié dans `bchaintreuil/renault-5-e-tech-obd@<SHA>`, avec chemin.
+- `[LOCAL]` : constaté dans le code EV Data.
+- `[PROJET]` : règle issue de `AGENTS.md`, `CAHIER_DES_CHARGES.md` ou de ce fichier.
+- `[A-VALIDER-26B]` : à confirmer sur le véhicule réel.
+
+Statut obligatoire pour chaque DID : `confirmé`, `probable`, `erratique` ou `exclu`.
+Aucun DID ne passe en production sans statut et source vérifiés.
+
+## Hiérarchie des sources
+
+1. **Référence OBD** : `bchaintreuil/renault-5-e-tech-obd`
+   - commit épinglé : `ea656e83665bd3220822ccefd25b4c9c0f3468b5` ;
+   - licence : documentation et données (`docs/`, `data/`) en **CC-BY-SA 4.0**,
+     scripts (`tools/`) en **MIT** — attribution « The renault-5-e-tech-obd
+     contributors » à conserver ;
+   - `docs/fr/04-findings.md`
+     (SHA-256 `7154880336b3a33a9423e73f1a62cdefc1ff2fa0d88ac5f888413a460dac44e7`) ;
+   - `data/pids-29bit.csv`
+     (SHA-256 `23cee075908784d4a72e51fd48051ea76ab0ef9b8de6af8ffe210a118f479e28`),
+     source de vérité si divergence avec les findings ;
+   - garde-fous : `DA 012C`, `DA 3048`, `DB 91CF`, `DD 3022/3036`, `2D` en charge.
+2. **Règles et contraintes projet**
+   - Vgate vLinker MC, Bluetooth Classic SPP sans BLE ;
+   - Renault 5 E-Tech 26b ;
+   - lecture strictement read-only UDS `0x22` ;
+   - unités kWh/100 km, aucune capacité/masse codée en dur ;
+   - exclusions strictes : VIN `F802`, historique des 10 charges ;
+   - contention multi-téléphone : échec propre, pas de boucle d’erreur.
+3. **Architecture EV Data existante**
+   - `TelemetryProvider`, `ActiveTelemetryProvider`, `TelemetrySnapshot` ;
+   - `TelemetryRepositoryImpl`, `WidgetSnapshotStore` ;
+   - `TripRecordingService`, `ChargeDetectionWorker` ;
+   - `SettingsDataStore`, `UserSettings` ;
+   - Room, sauvegarde, Supabase uniquement dans un second temps.
+4. **Protocole matériel et validation terrain**
+   - RFCOMM SPP UUID `00001101-0000-1000-8000-00805F9B34FB` ;
+   - gestion `NO DATA`, `ERROR`, `7F 22 xx`, troncatures et multi-trames ;
+   - validation : endormi, réveil, éveillé à l’arrêt, roulage, AC, DC,
+     fin de charge, endormissement, contention avec un second téléphone.
+
+## Décisions d’architecture
+
+- OBD est une source temps réel complémentaire, jamais un remplacement silencieux.
+- Fusion : `OBD frais et valide` → sinon `Kamereon` → sinon indisponible.
+- Aucun repli automatique vers Mock ; Mock uniquement si sélectionné explicitement.
+- MAC du dongle OBD (`obdDeviceMacAddress`) distinct du MAC véhicule
+  (`bluetoothMacAddress`).
+- `ObdTelemetry` est nullable et porte sa fraîcheur (`updatedAt`, état d’éveil).
+- Les champs OBD inconnus restent `null` ; aucune extrapolation.
+- Le diagnostic brut `DIAG_ALL` reste en mémoire/UI locale uniquement.
+- Pas de SoH ni de rendement de recharge tant que la méthode n’est pas validée.
+
+## Points à trancher avant codage
+
+- [x] Épingler le commit SHA et la licence de la référence OBD.
+- [x] Vérifier l’existence et le contenu de `data/pids-29bit.csv`.
+- [x] Modèle d’activation retenu : `obdEnabled` prioritaire + source réellement
+      active affichée (`OBD` ou `Kamereon`).
+- [x] Repli retenu : OBD frais valide → Kamereon si configuré → télémétrie
+      indisponible ; jamais de repli Mock automatique.
+- [x] MAC du dongle (`obdDeviceMacAddress`) distinct du MAC véhicule
+      (`bluetoothMacAddress`).
+- [x] Persistance trajets/recharges reportée en phase 2.
+
+## Étape 0 — Référence et décisions
+
+- [x] Récupérer la référence upstream et noter le SHA dans ce fichier.
+- [x] Conserver l’attribution et la licence.
+- [x] Relever les DIDs et statuts dans le registre traçable
+      (`ObdPidRegistry.kt`) avec référence upstream par entrée.
+- [x] Vérifier les garde-fous et exclusions dans la source upstream.
+
+### Constats upstream épinglés
+
+- `DA 012C` = état d’éveil (`0` endormi, `1` éveillé, `3` prêt à rouler) ;
+  quand il vaut `0`, certains états du superviseur sont périmés ou faux
+  (frein, etc.). Les états de charge `3050`, `305A`, `F4B3` restent valides
+  superviseur endormi (charge contact coupé) ; le repli vitesse `2D 4B04`
+  n’est pas utilisé pendant une charge (calculateur de frein répond mal).
+- `DA 3048` = puissance de charge **prévue ou permise**, pas la puissance reçue.
+- `DB 91CF` = kilométrage mémorisé par la batterie (`probable`), pas l’odomètre.
+- `DB 9003` = SoH (`source seule, non mesuré`) : jamais exposé en production.
+- Loi expérimentale de charge affichée (remplace l’ancienne `(u-2,9)/0,95`) :
+  `round((utilisateur - 3,45) / 0,94)`, plafonnée à 100 %, `[A-VALIDER-26B]`.
+- Exclusions strictes : VIN `F802` / `F190`, identifiants batteries
+  (`DB 901B`, `901C`, `901D`, etc.), historique des 10 charges (`DA` `01C5`,
+  `01C7`, `01CE`, `01D0`, `01D3`, `01D5`, `01D7`, `01DB`, `3063`–`306E`,
+  `3070`, `308D`, `30C4`, `5003`, `5005`–`5009`) et identifiants listés dans
+  `tools/check_privacy.py` du dépôt upstream.
+
+### Statuts retenus dans le registre
+
+- `CONFIRME` : upstream `identified` + preuve `measured`.
+- `PROBABLE` : upstream `probable` ou `identified` + preuve `source` seule.
+- `EXCLU` : DID bloqué par la politique de confidentialité ou non retenu en
+  production.
+
+Les DIDs `PROBABLE` restent hors des profils de production et ne sont lus que
+par `DIAG_ALL`, en local.
+
+## Étape 1 — Socle pur (sans Bluetooth)
+
+- [x] Modèles de lectures brutes/décodées et erreurs de décodage.
+- [x] `ObdUdsDecoder.kt` : `62<DID>`, simple/multi-trame, `NO DATA`/`ERROR`/`7F 22 XX`,
+      helpers big-endian.
+- [x] `ObdPidRegistry.kt` : DIDs, ECU, unité, décodage, groupe, statut, garde-fous.
+- [x] `ObdPollingProfile.kt` : `DRIVE_FAST`, `DRIVE_SLOW`, `CHARGE`, `DIAG_ALL`,
+      groupés par ECU.
+- [x] `ObdTelemetryMapper.kt` : mapping vers `TelemetrySnapshot`, SoC affiché
+      `round(((userSoc - 3.45) / 0.94)).coerceIn(0, 100)` (loi expérimentale
+      upstream `[A-VALIDER-26B]`, remplace l’ancienne `/0,95`).
+- [x] Tests JVM : décodage, registre, exclusions, offsets, polling, mapper,
+      confidentialité (DIDs interdits absents des logs/diagnostics/exports).
+
+## Étape 2 — Transport SPP
+
+- [ ] `ObdTransport.kt` : RFCOMM SPP, permission `BLUETOOTH_CONNECT`,
+      init AT, lecture séquentielle jusqu’à `>`, timeouts et nettoyage tampon.
+- [ ] Superviseur unique : Mutex, backoff exponentiel/circuit breaker,
+      états `Disconnected`/`Connecting`/`Connected`/`Occupied`/`Unavailable`.
+- [ ] Transport factice pour tests JVM : timeouts, `7F 22 31`, contention.
+- [ ] Vérifier que le socket SPP occupé par un autre téléphone échoue proprement.
+
+## Étape 3 — Intégration application
+
+- [ ] `ObdTelemetryProvider.kt` : implémente `TelemetryProvider`, contrôle
+      `DA 012C` avant les états dépendants, timeouts et `7F 22 31` propres.
+- [ ] `ActiveTelemetryProvider.kt` + `core/di/AppModule.kt` : priorité OBD si
+      activé et connecté, repli Kamereon, source réelle affichée.
+- [ ] `SettingsDataStore.kt`, `SettingsRepositoryImpl.kt`, `UserSettings.kt` :
+      `obdEnabled`, `obdDeviceMacAddress`, compatibilité sauvegarde.
+- [ ] `TripBluetoothLinkMonitor.kt` : contention SPP non bloquante.
+- [ ] Brancher le snapshot fusionné dans `TelemetryRepositoryImpl`,
+      widget et notifications sans créer de chemin parallèle.
+
+## Étape 4 — UI et diagnostic
+
+- [ ] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
+      état de connexion.
+- [ ] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
+- [ ] Badge de provenance OBD / Kamereon dans l’UI.
+- [ ] Vérifier l’absence de `F802`, historique de charges et données sensibles
+      dans logs, sauvegardes, exports et Supabase.
+
+## Étape 5 — Persistance optionnelle (phase 2)
+
+- [ ] Décider des seuls champs OBD réellement utiles à conserver.
+- [ ] Migration Room compatible et colonnes Supabase nullables.
+- [ ] Provenance/qualité des valeurs persistées.
+- [ ] Enrichissement éventuel des trajets et recharges.
+- [ ] Toujours pas de SoH ni de rendement de recharge sans validation terrain.
+
+## Validation véhicule 26b
+
+- [ ] Véhicule endormi (`DA 012C = 0`).
+- [ ] Transition réveil → endormissement.
+- [ ] Véhicule éveillé à l’arrêt.
+- [ ] Roulage.
+- [ ] Recharge AC.
+- [ ] Recharge DC.
+- [ ] Fin de charge.
+- [ ] Contention avec un second téléphone.
+- [ ] Comparaison OBD / Kamereon / GPS et cadence réelle.
+
+## Journal d’avancement
+
+- Point de départ : 0.2.89 — aucun code OBD encore implémenté.
+- 2026-12-28 : Étape 0 terminée (upstream épinglé `ea656e8`, licences
+  CC-BY-SA 4.0 / MIT, constats et exclusions consignés).
+- 2026-12-28 : Étape 1 terminée — socle pur OBD sous
+  `com.activa73.evdata.data.telemetry.obd` (`ObdUdsDecoder`, `ObdBytes`,
+  `ObdModels`, `ObdPidRegistry`, `ObdPollingProfile`, `ObdTelemetryMapper`,
+  `ObdPrivacyPolicy`, `ObdDiagnosticFormatter`, `ObdTelemetry`,
+  `TelemetrySource.OBD`), 30 DIDs tracés, garde-fous `012C`/`3048`/`91CF`/
+  `9003`/`3022`/`2D`, tests JVM ajoutés. Vérification complète Gradle verte
+  (`testDebugUnitTest`, `assembleDebug`, `compileDebugAndroidTestKotlin`).
+  Commit local, aucun push ni publication.
