@@ -225,5 +225,7 @@ class MergeTripsUseCaseTest {
             plugReminderMinute: Int,
         ) = Unit
         override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) = Unit
+        override suspend fun setObdEnabled(enabled: Boolean) = Unit
+        override suspend fun setObdDeviceMacAddress(mac: String?) = Unit
     }
 }

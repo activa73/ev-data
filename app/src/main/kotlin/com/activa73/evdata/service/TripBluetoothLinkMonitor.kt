@@ -22,6 +22,10 @@ internal class TripBluetoothLinkMonitor(
     @Volatile
     var vehicleMac: String? = null
 
+    /** MAC du dongle OBD (SPP) : ses événements ACL ne doivent pas toucher le suivi véhicule. */
+    @Volatile
+    var obdDeviceMac: String? = null
+
     @Volatile
     var isConnected: Boolean = false
         private set
@@ -43,12 +47,7 @@ internal class TripBluetoothLinkMonitor(
                 intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
             }
             val mac = runCatching { device?.address }.getOrNull()
-            val configured = vehicleMac
-            if (configured.isNullOrBlank() || mac.isNullOrBlank() ||
-                !configured.equals(mac, ignoreCase = true)
-            ) {
-                return
-            }
+            if (!isVehicleBluetoothEvent(vehicleMac, obdDeviceMac, mac)) return
             when (action) {
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     isConnected = false
@@ -114,4 +113,24 @@ internal class TripBluetoothLinkMonitor(
             }
         }.getOrDefault(false)
     }
+}
+
+/**
+ * Filtre pur des événements ACL : seuls ceux du MAC véhicule comptent.
+ * Un événement du dongle OBD (socket SPP) est ignoré sans bloquer le suivi.
+ */
+internal fun isVehicleBluetoothEvent(
+    vehicleMac: String?,
+    obdDeviceMac: String?,
+    eventMac: String?,
+): Boolean {
+    val vehicle = vehicleMac?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    val event = eventMac?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+    val obd = obdDeviceMac?.trim()?.takeIf { it.isNotEmpty() }
+    if (obd != null && event.equals(obd, ignoreCase = true) &&
+        !event.equals(vehicle, ignoreCase = true)
+    ) {
+        return false
+    }
+    return event.equals(vehicle, ignoreCase = true)
 }

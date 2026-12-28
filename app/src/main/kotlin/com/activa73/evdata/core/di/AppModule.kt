@@ -29,6 +29,11 @@ import com.activa73.evdata.data.telemetry.ActiveTelemetryProvider
 import com.activa73.evdata.data.telemetry.MockTelemetryProvider
 import com.activa73.evdata.data.telemetry.VehicleInfoProviderImpl
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
+import com.activa73.evdata.data.telemetry.obd.BluetoothSppObdTransport
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionSupervisor
+import com.activa73.evdata.data.telemetry.obd.ObdTelemetryProvider
+import com.activa73.evdata.data.telemetry.obd.ObdTransportFactory
+import com.activa73.evdata.data.telemetry.obd.ObdTransportTimeouts
 import com.activa73.evdata.data.trip.TripAutoDetectionManager
 import com.activa73.evdata.data.telemetry.TelemetryProvider
 import com.activa73.evdata.domain.repository.BackupRepository
@@ -66,6 +71,11 @@ abstract class AppModule {
     @Singleton
     @Named("kamereon")
     abstract fun bindKamereonTelemetryProvider(impl: KamereonTelemetryProvider): TelemetryProvider
+
+    @Binds
+    @Singleton
+    @Named("obd")
+    abstract fun bindObdTelemetryProvider(impl: ObdTelemetryProvider): TelemetryProvider
 
     @Binds
     @Singleton
@@ -168,5 +178,24 @@ abstract class AppModule {
         @Singleton
         fun provideChargeSampleDao(database: AppDatabase): ChargeSampleDao =
             database.chargeSampleDao()
+
+        @Provides
+        @Singleton
+        fun provideObdTransportFactory(@ApplicationContext context: Context): ObdTransportFactory {
+            val timeouts = ObdTransportTimeouts()
+            return ObdTransportFactory { macAddress ->
+                BluetoothSppObdTransport(
+                    context = context,
+                    macAddress = macAddress,
+                    timeouts = timeouts,
+                )
+            }
+        }
+
+        @Provides
+        @Singleton
+        fun provideObdConnectionSupervisor(
+            transportFactory: ObdTransportFactory,
+        ): ObdConnectionSupervisor = ObdConnectionSupervisor(transportFactory = transportFactory)
     }
 }

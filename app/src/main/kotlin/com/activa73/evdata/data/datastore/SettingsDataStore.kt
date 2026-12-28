@@ -63,6 +63,8 @@ class SettingsDataStore(private val context: Context) {
             plugReminderMinute = (prefs[PLUG_REMINDER_MINUTE] ?: 0).coerceIn(0, 59),
             homeLatitude = prefs[HOME_LATITUDE],
             homeLongitude = prefs[HOME_LONGITUDE],
+            obdEnabled = prefs[OBD_ENABLED] ?: false,
+            obdDeviceMacAddress = prefs[OBD_DEVICE_MAC],
         )
     }
 
@@ -159,6 +161,17 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun setObdEnabled(enabled: Boolean) {
+        context.r5SettingsDataStore.edit { prefs -> prefs[OBD_ENABLED] = enabled }
+    }
+
+    suspend fun setObdDeviceMacAddress(mac: String?) {
+        context.r5SettingsDataStore.edit { prefs ->
+            val normalized = mac?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+            if (normalized == null) prefs.remove(OBD_DEVICE_MAC) else prefs[OBD_DEVICE_MAC] = normalized
+        }
+    }
+
     private companion object {
         val PROFILE_ID = stringPreferencesKey("profile_id")
         val PROFILE_JSON = stringPreferencesKey("profile_json")
@@ -182,5 +195,7 @@ class SettingsDataStore(private val context: Context) {
         val PLUG_REMINDER_MINUTE = intPreferencesKey("plug_reminder_minute")
         val HOME_LATITUDE = doublePreferencesKey("home_latitude")
         val HOME_LONGITUDE = doublePreferencesKey("home_longitude")
+        val OBD_ENABLED = booleanPreferencesKey("obd_enabled")
+        val OBD_DEVICE_MAC = stringPreferencesKey("obd_device_mac")
     }
 }

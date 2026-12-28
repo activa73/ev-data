@@ -144,14 +144,14 @@ par `DIAG_ALL`, en local.
 - Changement de `obdDeviceMacAddress` ou reset manuel depuis les réglages :
       réinitialiser backoff/circuit (`ObdConnectionSupervisor.resetCircuitBreaker()`
       ou changement de MAC détecté par le superviseur).
-- [ ] `ObdTelemetryProvider.kt` : implémente `TelemetryProvider`, contrôle
+- [x] `ObdTelemetryProvider.kt` : implémente `TelemetryProvider`, contrôle
       `DA 012C` avant les états dépendants, timeouts et `7F 22 31` propres.
-- [ ] `ActiveTelemetryProvider.kt` + `core/di/AppModule.kt` : priorité OBD si
+- [x] `ActiveTelemetryProvider.kt` + `core/di/AppModule.kt` : priorité OBD si
       activé et connecté, repli Kamereon, source réelle affichée.
-- [ ] `SettingsDataStore.kt`, `SettingsRepositoryImpl.kt`, `UserSettings.kt` :
+- [x] `SettingsDataStore.kt`, `SettingsRepositoryImpl.kt`, `UserSettings.kt` :
       `obdEnabled`, `obdDeviceMacAddress`, compatibilité sauvegarde.
-- [ ] `TripBluetoothLinkMonitor.kt` : contention SPP non bloquante.
-- [ ] Brancher le snapshot fusionné dans `TelemetryRepositoryImpl`,
+- [x] `TripBluetoothLinkMonitor.kt` : contention SPP non bloquante.
+- [x] Brancher le snapshot fusionné dans `TelemetryRepositoryImpl`,
       widget et notifications sans créer de chemin parallèle.
 
 ## Étape 4 — UI et diagnostic
@@ -211,3 +211,12 @@ par `DIAG_ALL`, en local.
   directement le superviseur ou le transport. Concurrence réelle 26b et
   classement OCCUPIED/UNAVAILABLE sur erreurs SDP/appairage à affiner lors de
   la validation véhicule.
+- 2026-12-28 : Étape 3 terminée — `ObdTelemetryProvider` (lecture `DA 012C`
+  en premier, charge `DA 3050`, profils adaptés, `7F 22 31`/troncatures
+  ignorées, timeout via superviseur), `ActiveTelemetryProvider` + Hilt
+  (OBD frais et valide prioritaire, repli Kamereon sans Mock, source réelle),
+  réglages `obdEnabled`/`obdDeviceMacAddress` persistés et sauvegardés avec
+  compatibilité ancienne sauvegarde, filtrage des événements ACL du dongle
+  dans le suivi Bluetooth du trajet. Vérification complète Gradle verte et
+  détecteur de confidentialité upstream sans alerte. Commit local, aucun
+  push ni publication.

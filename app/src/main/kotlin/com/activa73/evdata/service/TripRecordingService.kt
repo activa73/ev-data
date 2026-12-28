@@ -230,6 +230,7 @@ class TripRecordingService : Service() {
         lastFixLongitude = null
         lastFixTimestampMs = 0L
         bluetoothMonitor.vehicleMac = null
+        bluetoothMonitor.obdDeviceMac = null
         bluetoothDisconnectJob?.cancel()
         bluetoothDisconnectJob = null
         lastLoggedTraceActive = null
@@ -240,6 +241,7 @@ class TripRecordingService : Service() {
             val specs = settingsRepository.activeProfile()
             val settings = settingsRepository.settings.first()
             bluetoothMonitor.vehicleMac = settings.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
+            bluetoothMonitor.obdDeviceMac = settings.obdDeviceMacAddress?.trim()?.takeIf { it.isNotEmpty() }
             val startBattery = readBatteryPct(preferCache = true)
             liveBatteryPct = startBattery
             val now = Clock.System.now()

@@ -3,6 +3,7 @@ package com.activa73.evdata.data.telemetry
 import com.activa73.evdata.domain.model.ElectricityTariffType
 import com.activa73.evdata.domain.model.HcTimeRange
 import com.activa73.evdata.domain.model.InterfaceColor
+import com.activa73.evdata.domain.model.ObdTelemetry
 import com.activa73.evdata.domain.model.RenaultCredentials
 import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySnapshot
@@ -20,7 +21,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Clock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActiveTelemetryProviderTest {
@@ -36,7 +39,11 @@ class ActiveTelemetryProviderTest {
         maxTractionPowerKw = 110.0,
         maxRegenPowerKw = -60.0,
     )
-    private class FakeSettingsRepository(source: TelemetrySource) : SettingsRepository {
+    private class FakeSettingsRepository(
+        source: TelemetrySource,
+        obdEnabled: Boolean = false,
+        obdMac: String? = null,
+    ) : SettingsRepository {
         private val state = MutableStateFlow(
             UserSettings(
                 activeProfile = VehicleSpecs(
@@ -51,6 +58,8 @@ class ActiveTelemetryProviderTest {
                     maxRegenPowerKw = -60.0,
                 ),
                 telemetrySource = source,
+                obdEnabled = obdEnabled,
+                obdDeviceMacAddress = obdMac,
             ),
         )
         override val settings: Flow<UserSettings> = state
@@ -81,6 +90,8 @@ class ActiveTelemetryProviderTest {
             plugReminderMinute: Int,
         ) = Unit
         override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) = Unit
+        override suspend fun setObdEnabled(enabled: Boolean) = Unit
+        override suspend fun setObdDeviceMacAddress(mac: String?) = Unit
     }
 
     private class FakeCredentialsRepository(configured: Boolean) : RenaultCredentialsRepository {
@@ -122,16 +133,40 @@ class ActiveTelemetryProviderTest {
         source = source,
     )
 
+    private fun obdSnapshot(
+        batteryPct: Int = 80,
+        timestamp: kotlinx.datetime.Instant = Clock.System.now(),
+        withMeasurement: Boolean = true,
+    ) = TelemetrySnapshot(
+        timestamp = timestamp,
+        batteryPct = batteryPct,
+        source = TelemetrySource.OBD,
+        obd = if (withMeasurement) {
+            ObdTelemetry(
+                updatedAt = timestamp,
+                socUserPct = batteryPct.toDouble(),
+                socDisplayPct = batteryPct,
+                packVoltageV = 400.0,
+            )
+        } else {
+            null
+        },
+    )
+
     private fun provider(
         source: TelemetrySource,
         configured: Boolean,
         mock: FakeTelemetryProvider,
         kamereon: FakeTelemetryProvider,
+        obd: FakeTelemetryProvider = FakeTelemetryProvider(obdSnapshot()),
+        obdEnabled: Boolean = false,
+        obdMac: String? = null,
     ) = ActiveTelemetryProvider(
-        settingsRepository = FakeSettingsRepository(source),
+        settingsRepository = FakeSettingsRepository(source, obdEnabled, obdMac),
         renaultCredentialsRepository = FakeCredentialsRepository(configured),
         mockProvider = mock,
         kamereonProvider = kamereon,
+        obdProvider = obd,
     )
 
     @Test
@@ -206,5 +241,152 @@ class ActiveTelemetryProviderTest {
         assertNull(observed.batteryPct)
         assertEquals(0, mock.observeCalls)
         assertEquals(0, kamereon.observeCalls)
+    }
+
+    @Test
+    fun `obd actif frais et valide est prioritaire sur kamereon`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val obd = FakeTelemetryProvider(obdSnapshot(batteryPct = 81))
+        val active = provider(
+            TelemetrySource.KAMEREON,
+            configured = true,
+            mock,
+            kamereon,
+            obd = obd,
+            obdEnabled = true,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+        )
+
+        val current = active.currentTelemetry()
+        assertEquals(TelemetrySource.OBD, current.source)
+        assertEquals(81, current.batteryPct)
+        assertEquals(1, obd.currentCalls)
+        assertEquals(0, kamereon.currentCalls)
+        assertEquals(0, mock.currentCalls)
+
+        val observed = active.observeTelemetry().first()
+        assertEquals(TelemetrySource.OBD, observed.source)
+        assertEquals(81, observed.batteryPct)
+        assertEquals(1, obd.observeCalls)
+        assertEquals(0, kamereon.observeCalls)
+        assertEquals(0, mock.observeCalls)
+    }
+
+    @Test
+    fun `obd invalide ou perime repli sur kamereon sans mock`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val stale = FakeTelemetryProvider(
+            obdSnapshot(
+                batteryPct = 55,
+                timestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(
+                    Clock.System.now().toEpochMilliseconds() - 120_000L,
+                ),
+            ),
+        )
+        val active = provider(
+            TelemetrySource.KAMEREON,
+            configured = true,
+            mock,
+            kamereon,
+            obd = stale,
+            obdEnabled = true,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+        )
+
+        val current = active.currentTelemetry()
+        assertEquals(TelemetrySource.KAMEREON, current.source)
+        assertEquals(100, current.batteryPct)
+        assertEquals(1, kamereon.currentCalls)
+        assertEquals(0, mock.currentCalls)
+
+        val observed = active.observeTelemetry().first()
+        assertEquals(TelemetrySource.KAMEREON, observed.source)
+        assertEquals(100, observed.batteryPct)
+        assertEquals(1, kamereon.observeCalls)
+        assertEquals(0, mock.observeCalls)
+    }
+
+    @Test
+    fun `obd sans mesure et sans kamereon reste indisponible`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val emptyObd = FakeTelemetryProvider(obdSnapshot(withMeasurement = false))
+        val active = provider(
+            TelemetrySource.KAMEREON,
+            configured = false,
+            mock,
+            kamereon,
+            obd = emptyObd,
+            obdEnabled = true,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+        )
+
+        val current = active.currentTelemetry()
+        assertEquals(TelemetrySource.KAMEREON, current.source)
+        assertNull(current.batteryPct)
+        assertEquals(0, kamereon.currentCalls)
+        assertEquals(0, mock.currentCalls)
+
+        val observed = active.observeTelemetry().first()
+        assertEquals(TelemetrySource.KAMEREON, observed.source)
+        assertNull(observed.batteryPct)
+        assertEquals(0, mock.observeCalls)
+    }
+
+    @Test
+    fun `obd desactive ou mac absent laisse kamereon actif`() = runBlocking {
+        val mock = FakeTelemetryProvider(snapshot(TelemetrySource.MOCK, batteryPct = 78))
+        val kamereon = FakeTelemetryProvider(snapshot(TelemetrySource.KAMEREON, batteryPct = 100))
+        val obd = FakeTelemetryProvider(obdSnapshot(batteryPct = 81))
+
+        val disabled = provider(
+            TelemetrySource.KAMEREON,
+            configured = true,
+            mock,
+            kamereon,
+            obd = obd,
+            obdEnabled = false,
+            obdMac = "AA:BB:CC:DD:EE:FF",
+        )
+        assertEquals(TelemetrySource.KAMEREON, disabled.currentTelemetry().source)
+        assertEquals(0, obd.currentCalls)
+
+        val macMissing = provider(
+            TelemetrySource.KAMEREON,
+            configured = true,
+            mock,
+            kamereon,
+            obd = obd,
+            obdEnabled = true,
+            obdMac = null,
+        )
+        assertEquals(TelemetrySource.KAMEREON, macMissing.currentTelemetry().source)
+        assertEquals(0, obd.currentCalls)
+    }
+
+    @Test
+    fun `fraicheur obd rejette les snapshots perimes ou sans mesure`() {
+        val now = 1_700_000_000_000L
+        val valid = TelemetrySnapshot(
+            timestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(now),
+            source = TelemetrySource.OBD,
+            obd = ObdTelemetry(
+                updatedAt = kotlinx.datetime.Instant.fromEpochMilliseconds(now),
+                packVoltageV = 400.0,
+            ),
+        )
+        assertTrue(valid.isFreshValidObd(now))
+        assertTrue(valid.isFreshValidObd(now + OBD_SNAPSHOT_MAX_AGE_MS))
+        assertFalse(valid.isFreshValidObd(now + OBD_SNAPSHOT_MAX_AGE_MS + 1))
+        assertFalse(valid.copy(obd = null).isFreshValidObd(now))
+        assertFalse(
+            valid.copy(
+                obd = ObdTelemetry(
+                    updatedAt = kotlinx.datetime.Instant.fromEpochMilliseconds(now),
+                ),
+            ).isFreshValidObd(now),
+        )
     }
 }

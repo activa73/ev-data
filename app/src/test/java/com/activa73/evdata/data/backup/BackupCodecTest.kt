@@ -14,6 +14,9 @@ import com.activa73.evdata.domain.model.UserSettings
 import com.activa73.evdata.domain.model.VehicleProfilePreset
 import com.activa73.evdata.domain.model.VehicleSpecs
 import kotlinx.datetime.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +55,8 @@ class BackupCodecTest {
         idleTimeoutMin = 12,
         interfaceColor = InterfaceColor.VERT_POP,
         driverName = "Julie",
+        obdEnabled = true,
+        obdDeviceMacAddress = "11:22:33:44:55:66",
     )
 
     private val tripEntity = TripEntity(
@@ -221,6 +226,21 @@ class BackupCodecTest {
         """.trimIndent()
         val decoded = BackupCodec.decode(legacy)
         assertTrue(decoded.chargeSamples.isEmpty())
+    }
+
+    @Test
+    fun `une ancienne sauvegarde sans champs obd reste lisible`() {
+        val root = Json.parseToJsonElement(BackupCodec.encode(envelope())).jsonObject
+        val currentSettings = root["settings"]!!.jsonObject
+        val legacySettings = JsonObject(
+            currentSettings.filterKeys { it != "obdEnabled" && it != "obdDeviceMacAddress" },
+        )
+        val legacyRoot = JsonObject(
+            root.toMutableMap().apply { put("settings", legacySettings) },
+        )
+        val restored = BackupCodec.decode(legacyRoot.toString()).settings!!.toUserSettings()
+        assertFalse(restored.obdEnabled)
+        assertNull(restored.obdDeviceMacAddress)
     }
 
     @Test

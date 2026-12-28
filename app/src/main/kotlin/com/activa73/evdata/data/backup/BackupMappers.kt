@@ -200,6 +200,8 @@ internal fun UserSettings.toBackup(): BackupSettings = BackupSettings(
     plugReminderMinute = plugReminderMinute,
     homeLatitude = homeLatitude,
     homeLongitude = homeLongitude,
+    obdEnabled = obdEnabled,
+    obdDeviceMacAddress = obdDeviceMacAddress,
 )
 
 internal fun BackupSettings.toUserSettings(): UserSettings = UserSettings(
@@ -224,6 +226,8 @@ internal fun BackupSettings.toUserSettings(): UserSettings = UserSettings(
     plugReminderMinute = plugReminderMinute.coerceIn(0, 59),
     homeLatitude = homeLatitude,
     homeLongitude = homeLongitude,
+    obdEnabled = obdEnabled,
+    obdDeviceMacAddress = obdDeviceMacAddress?.trim()?.uppercase()?.takeIf { it.isNotEmpty() },
 )
 
 private fun requireText(value: String, field: String): String =

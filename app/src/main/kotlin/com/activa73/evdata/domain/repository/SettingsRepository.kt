@@ -39,4 +39,6 @@ interface SettingsRepository {
         plugReminderMinute: Int,
     )
     suspend fun setHomeLocation(latitude: Double?, longitude: Double?)
+    suspend fun setObdEnabled(enabled: Boolean)
+    suspend fun setObdDeviceMacAddress(mac: String?)
 }

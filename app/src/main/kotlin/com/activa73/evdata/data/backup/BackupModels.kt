@@ -126,6 +126,8 @@ data class BackupSettings(
     val plugReminderMinute: Int = 0,
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
+    val obdEnabled: Boolean = false,
+    val obdDeviceMacAddress: String? = null,
 )
 
 /** Codec JSON de sauvegarde, volontairement sans aucun secret (identifiants, jetons). */

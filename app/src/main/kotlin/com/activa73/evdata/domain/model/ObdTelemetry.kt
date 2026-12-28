@@ -46,3 +46,30 @@ data class ObdTelemetry(
     val speedKmh: Double? = null,
     val odometerKm: Double? = null,
 )
+
+/** Vrai si au moins une mesure (hors état d'éveil seul) a été lue. */
+fun ObdTelemetry.hasMeasurement(): Boolean =
+    socUserPct != null ||
+        socRealPct != null ||
+        socDisplayPct != null ||
+        packVoltageV != null ||
+        packCurrentA != null ||
+        packPowerKw != null ||
+        cellMinV != null ||
+        cellMaxV != null ||
+        batteryAvgTempC != null ||
+        batteryMinTempC != null ||
+        batteryMaxTempC != null ||
+        coolantTempC != null ||
+        twelveVoltV != null ||
+        availableEnergyKwh != null ||
+        maxChargePowerKw != null ||
+        charging != null ||
+        plugType != null ||
+        chargingPowerKw != null ||
+        dcDcOutputV != null ||
+        dcDcPowerW != null ||
+        chargerTempC != null ||
+        acSupplyVoltageV != null ||
+        speedKmh != null ||
+        odometerKm != null

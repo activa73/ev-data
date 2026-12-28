@@ -81,4 +81,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setHomeLocation(latitude: Double?, longitude: Double?) =
         dataStore.setHomeLocation(latitude, longitude)
+
+    override suspend fun setObdEnabled(enabled: Boolean) =
+        dataStore.setObdEnabled(enabled)
+
+    override suspend fun setObdDeviceMacAddress(mac: String?) =
+        dataStore.setObdDeviceMacAddress(mac)
 }

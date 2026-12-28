@@ -159,6 +159,8 @@ class BackupRepositoryImpl @Inject constructor(
                 plugReminderMinute = restored.plugReminderMinute,
             )
             settingsRepository.setHomeLocation(restored.homeLatitude, restored.homeLongitude)
+            settingsRepository.setObdEnabled(restored.obdEnabled)
+            settingsRepository.setObdDeviceMacAddress(restored.obdDeviceMacAddress)
             settingsRestored = true
         }
 
