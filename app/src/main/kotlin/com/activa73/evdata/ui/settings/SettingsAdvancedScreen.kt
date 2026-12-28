@@ -274,8 +274,9 @@ fun SettingsAdvancedScreen(
                         }
                     }
                     Text(
-                        "OBD2 est prioritaire lorsqu'il est activé avec une adresse MAC de dongle ; " +
-                            "Kamereon reste le repli sans repli automatique vers Mock.",
+                        "OBD2 est prioritaire (repli Kamereon, jamais Mock) si l'interrupteur OBD2 " +
+                            "est activé ou la source OBD2 sélectionnée, avec une MAC de dongle " +
+                            "renseignée. Désactiver OBD2 avec cette source repasse sur Kamereon.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -824,5 +825,5 @@ private fun sourceLabel(source: TelemetrySource) = when (source) {
     TelemetrySource.MOCK -> "Mock (démo locale)"
     TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
     TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
-    TelemetrySource.OBD -> "OBD2 vLinker MC"
+    TelemetrySource.OBD -> "OBD2 vLinker MC (repli Kamereon)"
 }

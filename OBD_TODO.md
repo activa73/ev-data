@@ -173,6 +173,13 @@ par `DIAG_ALL`, en local.
 - [x] Badge de provenance OBD / Kamereon dans l’UI.
 - [x] Vérifier l’absence de `F802`, historique de charges et données sensibles
       dans logs, sauvegardes, exports et Supabase.
+- [x] Points d’attention pré-validation 26b :
+      - sélectionner `OBD2` active `obdEnabled` ; désactiver l’interrupteur
+        avec `OBD2` sélectionné repasse la source sur `Kamereon` ; le repli
+        reste `Kamereon` puis indisponible, jamais `Mock` ;
+      - `DIAG_ALL` reste en mémoire, sans historique multi-sessions ; tout
+        export ponctuel éventuel resterait local et hors sauvegardes/Supabase ;
+      - dump local ignoré `kamereon_diag.txt` supprimé avant archivage.
 
 ## Étape 5 — Persistance optionnelle (phase 2)
 
@@ -255,3 +262,9 @@ par `DIAG_ALL`, en local.
   diagnostic sans DID bloqué, état superviseur + reset). Vérification complète
   Gradle verte et `check_privacy.py` sur les fichiers modifiés : 0 alerte.
   Commit local, aucun push ni publication.
+- 2026-12-28 : Points d’attention avant validation 26b — synchronisation
+  clarifiée entre sélecteur `OBD2` et interrupteur `obdEnabled` (sélection
+  OBD2 active l’interrupteur ; désactivation avec source OBD2 repasse sur
+  Kamereon), tests d’arbitrage explicite OBD → Kamereon → indisponible sans
+  repli Mock ; dump local ignoré `kamereon_diag.txt` supprimé ; aucun
+  historique multi-sessions ajouté pour `DIAG_ALL` (mémoire seule).

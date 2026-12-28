@@ -158,7 +158,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun selectSource(source: TelemetrySource) {
-        viewModelScope.launch { settingsRepository.setTelemetrySource(source) }
+        viewModelScope.launch {
+            settingsRepository.setTelemetrySource(source)
+            if (source == TelemetrySource.OBD) {
+                settingsRepository.setObdEnabled(true)
+            }
+        }
     }
 
     fun selectInterfaceColor(color: InterfaceColor) {
@@ -454,7 +459,16 @@ class SettingsViewModel @Inject constructor(
     fun setObdEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setObdEnabled(enabled)
-            _obdMessage.value = if (enabled) "OBD2 activé." else "OBD2 désactivé."
+            val switchedToKamereon = !enabled &&
+                settings.value?.telemetrySource == TelemetrySource.OBD
+            if (switchedToKamereon) {
+                settingsRepository.setTelemetrySource(TelemetrySource.KAMEREON)
+            }
+            _obdMessage.value = when {
+                enabled -> "OBD2 activé (prioritaire avec repli Kamereon)."
+                switchedToKamereon -> "OBD2 désactivé ; source repassée sur Kamereon."
+                else -> "OBD2 désactivé."
+            }
         }
     }
 
