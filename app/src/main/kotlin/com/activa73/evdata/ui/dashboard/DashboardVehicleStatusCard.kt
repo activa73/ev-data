@@ -128,6 +128,17 @@ internal fun VehicleStatusCard(
                     TelemetryProvenanceBadge(source = source)
                 }
             }
+            dashboardObdSpeedLine(telemetry)?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (telemetry?.obd?.speedKmh != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
             dashboardPlugAndBatteryLine(telemetry)?.let { line ->
                 Text(
                     text = line,

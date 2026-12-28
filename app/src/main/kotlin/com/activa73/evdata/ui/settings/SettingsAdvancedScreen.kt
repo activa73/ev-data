@@ -454,7 +454,9 @@ fun SettingsAdvancedScreen(
                         )
                     }
                     Text(
-                        "DIAG_ALL lit uniquement les DIDs autorisés, sans persistance ni envoi cloud.",
+                        "DIAG_ALL lit uniquement les DIDs autorisés, sans persistance ni envoi cloud. " +
+                            "Pendant le roulage, la vitesse lue (DA 01F0) s'affiche en direct sur l'accueil " +
+                            "lorsque la source active est OBD2.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

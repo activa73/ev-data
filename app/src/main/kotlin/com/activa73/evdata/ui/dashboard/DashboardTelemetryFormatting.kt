@@ -62,6 +62,17 @@ internal fun dashboardFreshnessLine(
 internal fun isCharging(snapshot: TelemetrySnapshot?): Boolean =
     snapshot?.chargingStatus == ChargingStatus.CHARGING
 
+/** Vitesse OBD lue en direct pendant le roulage, ou état d'attente explicite. */
+internal fun dashboardObdSpeedLine(snapshot: TelemetrySnapshot?): String? {
+    if (snapshot?.source != TelemetrySource.OBD) return null
+    val speed = snapshot.obd?.speedKmh?.takeIf { it.isFinite() && it >= 0.0 }
+    return if (speed != null) {
+        "Vitesse OBD : ${"%.0f km/h".format(Locale.FRENCH, speed)}"
+    } else {
+        "Vitesse OBD : — (en attente)"
+    }
+}
+
 /**
  * Statut lisible : Kamereon ne fournit qu'un état de charge, pas un état de conduite.
  * « En route » est donc dérivé du trajet actif (GPS), pas du statut de charge.
