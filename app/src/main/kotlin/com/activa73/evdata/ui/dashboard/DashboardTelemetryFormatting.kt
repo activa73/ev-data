@@ -15,6 +15,7 @@ internal fun telemetrySourceLabel(source: TelemetrySource?): String = when (sour
     TelemetrySource.KAMEREON -> "Kamereon"
     TelemetrySource.MOCK -> "Mock (simulation)"
     TelemetrySource.MQTT -> "MQTT"
+    TelemetrySource.OBD -> "OBD2"
     null -> "—"
 }
 

@@ -20,6 +20,8 @@ class DashboardTelemetryFormattingTest {
         assertEquals("Kamereon", telemetrySourceLabel(TelemetrySource.KAMEREON))
         assertEquals("Mock (simulation)", telemetrySourceLabel(TelemetrySource.MOCK))
         assertEquals("MQTT", telemetrySourceLabel(TelemetrySource.MQTT))
+        assertEquals("OBD2", telemetrySourceLabel(TelemetrySource.OBD))
+        assertEquals("—", telemetrySourceLabel(null))
         assertEquals("—", telemetrySourceLabel(null))
     }
 

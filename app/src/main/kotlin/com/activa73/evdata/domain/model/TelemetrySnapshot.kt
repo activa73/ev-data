@@ -2,7 +2,7 @@ package com.activa73.evdata.domain.model
 
 import kotlinx.datetime.Instant
 
-enum class TelemetrySource { MOCK, KAMEREON, MQTT }
+enum class TelemetrySource { MOCK, KAMEREON, MQTT, OBD }
 
 /** Périmètre des endpoints à interroger selon le contexte. */
 enum class TelemetryFetchMode { FULL, LIGHTWEIGHT, BATTERY_ONLY }
@@ -25,4 +25,5 @@ data class TelemetrySnapshot(
     val hvacStatus: HvacStatus = HvacStatus.UNKNOWN,
     val details: VehicleTelemetryDetails? = null,
     val source: TelemetrySource = TelemetrySource.MOCK,
+    val obd: ObdTelemetry? = null,
 )

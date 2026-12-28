@@ -243,7 +243,11 @@ fun SettingsAdvancedScreen(
                     )
 
                     TelemetrySource.entries
-                        .filter { source -> source != TelemetrySource.MOCK || BuildConfig.USE_MOCK_TELEMETRY }
+                        .filter { source ->
+                            (source != TelemetrySource.MOCK || BuildConfig.USE_MOCK_TELEMETRY) &&
+                                // OBD ne sera sélectionnable qu'après le branchement du provider (étape 3).
+                                source != TelemetrySource.OBD
+                        }
                         .forEach { source ->
                         val selected = settings?.telemetrySource == source
                         Row(
@@ -666,4 +670,5 @@ private fun sourceLabel(source: TelemetrySource) = when (source) {
     TelemetrySource.MOCK -> "Mock (démo locale)"
     TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
     TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
+    TelemetrySource.OBD -> "OBD2 vLinker MC"
 }
