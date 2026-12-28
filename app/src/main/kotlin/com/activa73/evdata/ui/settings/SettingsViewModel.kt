@@ -90,6 +90,9 @@ class SettingsViewModel @Inject constructor(
     private val _scanState = MutableStateFlow(BluetoothScanUiState())
     val scanState: StateFlow<BluetoothScanUiState> = _scanState.asStateFlow()
 
+    private val _obdScanState = MutableStateFlow(BluetoothScanUiState())
+    val obdScanState: StateFlow<BluetoothScanUiState> = _obdScanState.asStateFlow()
+
     private val _renaultMessage = MutableStateFlow<String?>(null)
     val renaultMessage: StateFlow<String?> = _renaultMessage.asStateFlow()
 
@@ -531,7 +534,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun scanBluetoothDevices() {
-        if (_scanState.value.scanning) return
+        if (_scanState.value.scanning || _obdScanState.value.scanning) return
         viewModelScope.launch {
             _scanState.value = BluetoothScanUiState(scanning = true)
             val result = bluetoothMacScanner.scan()
@@ -543,6 +546,26 @@ class SettingsViewModel @Inject constructor(
                 else -> null
             }
             _scanState.value = BluetoothScanUiState(
+                scanning = false,
+                candidates = result.candidates,
+                error = error,
+            )
+        }
+    }
+
+    fun scanObdBluetoothDevices() {
+        if (_obdScanState.value.scanning || _scanState.value.scanning) return
+        viewModelScope.launch {
+            _obdScanState.value = BluetoothScanUiState(scanning = true)
+            val result = bluetoothMacScanner.scan()
+            val error = when {
+                !result.bluetoothEnabled ->
+                    "Bluetooth désactivé : activez-le puis réessayez."
+                result.candidates.isEmpty() ->
+                    "Aucun appareil détecté. Rapprochez-vous du dongle OBD et relancez la recherche."
+                else -> null
+            }
+            _obdScanState.value = BluetoothScanUiState(
                 scanning = false,
                 candidates = result.candidates,
                 error = error,

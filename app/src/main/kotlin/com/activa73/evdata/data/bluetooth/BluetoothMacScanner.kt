@@ -27,6 +27,11 @@ data class BluetoothScanResult(
     val permissionMissing: Boolean = false,
 )
 
+data class LikelyBluetoothMacs(
+    val vehicle: BluetoothDeviceCandidate? = null,
+    val obd: BluetoothDeviceCandidate? = null,
+)
+
 /** Appareils déjà appairés + découverte Bluetooth classique (timeout 15 s). */
 @Singleton
 class BluetoothMacScanner @Inject constructor(
@@ -122,23 +127,34 @@ class BluetoothMacScanner @Inject constructor(
     }
 
     /**
-     * Détecte automatiquement la MAC d'un véhicule probable : d'abord parmi les appareils
-     * déjà appairés (rapide, sans découverte), puis par découverte Bluetooth si nécessaire.
+     * Détecte automatiquement la MAC d'un véhicule probable et/ou d'un dongle OBD :
+     * d'abord parmi les appareils déjà appairés (rapide, sans découverte), puis par
+     * découverte Bluetooth si l'un des deux manque.
      */
-    suspend fun findLikelyVehicleMac(timeoutMs: Long = 10_000L): BluetoothDeviceCandidate? =
+    suspend fun findLikelyBluetoothMacs(timeoutMs: Long = 10_000L): LikelyBluetoothMacs =
         withContext(Dispatchers.IO) {
-            if (!hasBluetoothPermissions()) return@withContext null
-            val bluetoothAdapter = adapter ?: return@withContext null
-            if (!bluetoothAdapter.isEnabled) return@withContext null
+            if (!hasBluetoothPermissions()) return@withContext LikelyBluetoothMacs()
+            val bluetoothAdapter = adapter ?: return@withContext LikelyBluetoothMacs()
+            if (!bluetoothAdapter.isEnabled) return@withContext LikelyBluetoothMacs()
 
-            val bondedCandidate = runCatching {
+            val bonded = runCatching {
                 bluetoothAdapter.bondedDevices.orEmpty().mapNotNull { toCandidate(it) }
             }.getOrDefault(emptyList())
-                .firstOrNull { isLikelyVehicleName(it.name) }
-            if (bondedCandidate != null) return@withContext bondedCandidate
-
-            scan(timeoutMs).candidates.firstOrNull { isLikelyVehicleName(it.name) }
+            var vehicle = bonded.firstOrNull { isLikelyVehicleName(it.name) }
+            var obd = bonded.firstOrNull { isLikelyObdAdapterName(it.name) }
+            if (vehicle == null || obd == null) {
+                val scanned = scan(timeoutMs).candidates
+                vehicle = vehicle ?: scanned.firstOrNull { isLikelyVehicleName(it.name) }
+                obd = obd ?: scanned.firstOrNull { isLikelyObdAdapterName(it.name) }
+            }
+            LikelyBluetoothMacs(vehicle = vehicle, obd = obd)
         }
+
+    suspend fun findLikelyVehicleMac(timeoutMs: Long = 10_000L): BluetoothDeviceCandidate? =
+        findLikelyBluetoothMacs(timeoutMs).vehicle
+
+    suspend fun findLikelyObdMac(timeoutMs: Long = 10_000L): BluetoothDeviceCandidate? =
+        findLikelyBluetoothMacs(timeoutMs).obd
 
     private fun toCandidate(device: BluetoothDevice): BluetoothDeviceCandidate? {
         val address = try {

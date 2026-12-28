@@ -16,3 +16,14 @@ fun isLikelyVehicleName(name: String): Boolean {
     val normalized = name.lowercase()
     return VEHICLE_KEYWORDS.any { normalized.contains(it) }
 }
+
+private val OBD_ADAPTER_KEYWORDS = listOf(
+    "vlinker", "v-linker", "vgate", "obd", "elm327", "elm 327",
+    "obdlink", "veepeak", "icar pro", "icarpro",
+)
+
+/** Heuristique de détection des adaptateurs OBD2 Bluetooth Classic (ex. Vgate vLinker MC). */
+fun isLikelyObdAdapterName(name: String): Boolean {
+    val normalized = name.lowercase()
+    return OBD_ADAPTER_KEYWORDS.any { normalized.contains(it) }
+}

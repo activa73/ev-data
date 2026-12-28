@@ -21,4 +21,21 @@ class BluetoothDeviceCandidateTest {
         assertFalse(isLikelyVehicleName("Pixel 10"))
         assertFalse(isLikelyVehicleName("Casque audio"))
     }
+
+    @Test
+    fun `recognizes obd adapters`() {
+        assertTrue(isLikelyObdAdapterName("vLinker MC"))
+        assertTrue(isLikelyObdAdapterName("Vgate vLinker MC"))
+        assertTrue(isLikelyObdAdapterName("OBDII"))
+        assertTrue(isLikelyObdAdapterName("ELM327"))
+        assertTrue(isLikelyObdAdapterName("OBDLink MX+"))
+    }
+
+    @Test
+    fun `rejects vehicle and unrelated names as obd adapter`() {
+        assertFalse(isLikelyObdAdapterName("RENAULT 5"))
+        assertFalse(isLikelyObdAdapterName("EASYLINK-1234"))
+        assertFalse(isLikelyObdAdapterName("JBL Flip 6"))
+        assertFalse(isLikelyObdAdapterName("Pixel 10"))
+    }
 }

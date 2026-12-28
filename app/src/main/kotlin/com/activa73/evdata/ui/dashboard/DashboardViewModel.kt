@@ -285,13 +285,21 @@ class DashboardViewModel @Inject constructor(
         if (!bluetoothMacScanner.hasBluetoothPermissions()) return
         bluetoothMacDetectionAttempted = true
         viewModelScope.launch {
-            val currentMac = settingsRepository.settings.first().bluetoothMacAddress
-            if (!currentMac.isNullOrBlank()) return@launch
-            val candidate = bluetoothMacScanner.findLikelyVehicleMac()
-            if (candidate != null &&
-                settingsRepository.settings.first().bluetoothMacAddress.isNullOrBlank()
+            val currentSettings = settingsRepository.settings.first()
+            val needVehicleMac = currentSettings.bluetoothMacAddress.isNullOrBlank()
+            val needObdMac = currentSettings.obdDeviceMacAddress.isNullOrBlank()
+            if (!needVehicleMac && !needObdMac) return@launch
+            val likely = bluetoothMacScanner.findLikelyBluetoothMacs()
+            val latestSettings = settingsRepository.settings.first()
+            if (likely.vehicle != null &&
+                latestSettings.bluetoothMacAddress.isNullOrBlank()
             ) {
-                settingsRepository.setBluetoothMacAddress(candidate.address)
+                settingsRepository.setBluetoothMacAddress(likely.vehicle.address)
+            }
+            if (likely.obd != null &&
+                latestSettings.obdDeviceMacAddress.isNullOrBlank()
+            ) {
+                settingsRepository.setObdDeviceMacAddress(likely.obd.address)
             }
         }
     }

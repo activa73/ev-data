@@ -50,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.BuildConfig
+import com.activa73.evdata.data.bluetooth.isLikelyObdAdapterName
 import com.activa73.evdata.data.bluetooth.isLikelyVehicleName
 import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticIssueOrigin
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionStatus
@@ -72,6 +73,7 @@ fun SettingsAdvancedScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
+    val obdScanState by viewModel.obdScanState.collectAsStateWithLifecycle()
     val renaultCredentials by viewModel.renaultCredentials.collectAsStateWithLifecycle()
     val renaultMessage by viewModel.renaultMessage.collectAsStateWithLifecycle()
     val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
@@ -85,6 +87,8 @@ fun SettingsAdvancedScreen(
     var pendingSaveReportPath by remember { mutableStateOf<String?>(null) }
     val autoStartState by viewModel.autoStartState.collectAsStateWithLifecycle()
     var permissionDenied by remember { mutableStateOf(false) }
+    var obdPermissionDenied by remember { mutableStateOf(false) }
+    var pendingObdScan by remember { mutableStateOf(false) }
 
     val saveReportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain"),
@@ -139,9 +143,18 @@ fun SettingsAdvancedScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
+        val scanObd = pendingObdScan
+        pendingObdScan = false
         if (requiredPermissions.all { granted[it] == true }) {
             permissionDenied = false
-            viewModel.scanBluetoothDevices()
+            obdPermissionDenied = false
+            if (scanObd) {
+                viewModel.scanObdBluetoothDevices()
+            } else {
+                viewModel.scanBluetoothDevices()
+            }
+        } else if (scanObd) {
+            obdPermissionDenied = true
         } else {
             permissionDenied = true
         }
@@ -323,16 +336,83 @@ fun SettingsAdvancedScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(
+                            onClick = {
+                                val allGranted = requiredPermissions.all {
+                                    ContextCompat.checkSelfPermission(context, it) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                }
+                                pendingObdScan = false
+                                if (allGranted) {
+                                    obdPermissionDenied = false
+                                    viewModel.scanObdBluetoothDevices()
+                                } else {
+                                    pendingObdScan = true
+                                    permissionLauncher.launch(requiredPermissions)
+                                }
+                            },
+                            enabled = !obdScanState.scanning && !scanState.scanning,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (obdScanState.scanning) {
+                                    "Recherche…"
+                                } else {
+                                    "Recherche MAC OBD"
+                                },
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Button(
                             onClick = { viewModel.saveObdDeviceMac(obdMac) },
                             modifier = Modifier.weight(1f),
                         ) {
                             Text("Enregistrer MAC", textAlign = TextAlign.Center)
                         }
-                        Button(
-                            onClick = viewModel::resetObdConnection,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Réinitialiser OBD", textAlign = TextAlign.Center)
+                    }
+                    TextButton(
+                        onClick = viewModel::resetObdConnection,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Réinitialiser la connexion OBD")
+                    }
+                    if (obdPermissionDenied) {
+                        Text(
+                            "Permissions Bluetooth et localisation requises pour la recherche du dongle OBD.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    obdScanState.error?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
+                    LaunchedEffect(obdScanState.candidates) {
+                        val best = obdScanState.candidates.firstOrNull {
+                            isLikelyObdAdapterName(it.name)
+                        }
+                        if (best != null) obdMac = best.address
+                    }
+                    if (obdScanState.candidates.isNotEmpty()) {
+                        Text(
+                            "Appareils détectés (touchez pour utiliser l'adresse) :",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        obdScanState.candidates.forEach { candidate ->
+                            val likely = isLikelyObdAdapterName(candidate.name)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { obdMac = candidate.address }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Text(
+                                    candidate.name + if (likely) " · dongle OBD probable" else "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    candidate.address,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                     }
                     Text(
@@ -490,6 +570,7 @@ fun SettingsAdvancedScreen(
                                     ContextCompat.checkSelfPermission(context, it) ==
                                         PackageManager.PERMISSION_GRANTED
                                 }
+                                pendingObdScan = false
                                 if (allGranted) {
                                     permissionDenied = false
                                     viewModel.scanBluetoothDevices()
@@ -497,7 +578,7 @@ fun SettingsAdvancedScreen(
                                     permissionLauncher.launch(requiredPermissions)
                                 }
                             },
-                            enabled = !scanState.scanning,
+                            enabled = !scanState.scanning && !obdScanState.scanning,
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
