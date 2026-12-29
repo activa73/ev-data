@@ -3,7 +3,7 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.3.7** (versionCode 98). Seule la dernière version
+Version actuelle publiée : **0.3.8** (versionCode 99). Seule la dernière version
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
@@ -14,15 +14,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.3.7
+./scripts/release.sh 0.3.8
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.3.7-98.apk
-  ev-data-0.3.7-98.apk.sha256
+  ev-data-0.3.8-99.apk
+  ev-data-0.3.8-99.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
@@ -146,7 +146,7 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
 
-## 7. Historique récent (jusqu’à la 0.3.7)
+## 7. Historique récent (jusqu’à la 0.3.8)
 
 - **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
   `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
@@ -173,3 +173,4 @@ Kamereon par défaut, sans repli Mock.
 - **0.3.5** : `OBD capture` sans scan automatique — requêtes manuelles UDS `0x22` avec menu déroulant des ECU connus, et bouton `MAC auto` à côté de `Connecter` pour détecter l’adresse MAC du dongle.
 - **0.3.6** : menu ECU simplifié (`ECU (hex)` avec adresses sans préfixe `0x`) et champ `Nom` en lecture seule affichant le nom du calculateur sélectionné.
 - **0.3.7** : `OBD capture` enrichi — import `.csv` et `.csp` Car Scanner détecté par extension, liste de paramètres sélectionnables, lecture continue UDS `0x22` (200 ms min., trame brute et valeur brute), export série dédié, enregistrement microphone optionnel lié à l’export série, et affichage compact `ECU DID - nom`.
+- **0.3.8** : fiabilisation de la connexion OBD au vLinker MC — repli socket SPP sécurisé/non sécurisé, enregistrement immédiat de la MAC au toucher d’un appareil détecté, `ATFCSM1` tolérée si refusée (`?`), et affichage du détail des erreurs de connexion/initialisation.
