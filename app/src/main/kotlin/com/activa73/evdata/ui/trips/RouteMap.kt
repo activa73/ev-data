@@ -273,11 +273,10 @@ private fun buildMapGradientLegend(
         MapMode.VITESSE -> {
             val speeds = points.map { it.speedKmh }.filter { it.isFinite() }
             if (speeds.isEmpty()) return null
-            val minSpeed = speeds.minOrNull() ?: 0.0
             val maxSpeed = speeds.maxOrNull() ?: 0.0
             MapGradientLegendData(
                 colors = MapStylePalette.SPEED_COLORS.map(::parseMapColor),
-                minLabel = String.format(Locale.FRENCH, "%.0f km/h", minSpeed),
+                minLabel = "",
                 maxLabel = String.format(Locale.FRENCH, "%.0f km/h", maxSpeed),
             )
         }
@@ -313,7 +312,7 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
     val minAlt = altitudes.minOrNull() ?: 0.0
     val maxAlt = altitudes.maxOrNull() ?: 0.0
     val speeds = points.map { it.speedKmh }.filter { it.isFinite() }
-    val minSpeed = speeds.minOrNull() ?: 0.0
+    val minSpeed = 0.0
     val maxSpeed = speeds.maxOrNull() ?: 0.0
 
     val runsByColor = linkedMapOf<String, MutableList<LineString>>()
