@@ -1,5 +1,9 @@
 package com.activa73.evdata.ui.trips
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,7 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +33,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -45,6 +53,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -52,6 +61,7 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.Point
 import kotlin.math.cos
+import kotlin.math.roundToInt
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private val ROUTE_COLORS = (
@@ -65,6 +75,8 @@ private val ROUTE_COLORS = (
     ).distinct()
 private const val SELECTED_SOURCE_ID = "r5-selected-point-source"
 private const val SELECTED_LAYER_ID = "r5-selected-point-layer"
+private const val START_MARKER_IMAGE_ID = "r5-start-flag-image"
+private const val END_MARKER_IMAGE_ID = "r5-end-flag-image"
 
 private fun routeSourceId(index: Int) = "r5-route-source-$index"
 private fun routeLayerId(index: Int) = "r5-route-layer-$index"
@@ -79,6 +91,7 @@ fun RouteMap(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current.density
     val lifecycleOwner = LocalLifecycleOwner.current
     val mapView = remember { MapView(context) }
     var mapInstance by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -116,9 +129,9 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(points, mode, loadedStyle) {
+    LaunchedEffect(points, mode, loadedStyle, density) {
         val style = loadedStyle ?: return@LaunchedEffect
-        renderRoute(style, points, mode)
+        renderRoute(style, points, mode, density)
         updateSelectedPoint(style, points, currentSelectedIndex)
     }
 
@@ -186,7 +199,7 @@ fun RouteMap(
                         mapInstance = map
                         map.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
                             loadedStyle = style
-                            renderRoute(style, currentPoints, mode)
+                            renderRoute(style, currentPoints, mode, density)
                             map.addOnMapClickListener { latLng ->
                                 val index = nearestPointIndex(currentPoints, latLng)
                                 if (index >= 0) {
@@ -219,10 +232,21 @@ fun RouteMap(
     }
 }
 
-private data class MapGradientLegendData(
-    val colors: List<Color>,
-    val minLabel: String,
-    val maxLabel: String,
+private sealed interface MapLegendData {
+    data class Gradient(
+        val colors: List<Color>,
+        val minLabel: String,
+        val maxLabel: String,
+    ) : MapLegendData
+
+    data class Discrete(
+        val items: List<MapLegendItem>,
+    ) : MapLegendData
+}
+
+private data class MapLegendItem(
+    val color: Color,
+    val label: String,
 )
 
 @Composable
@@ -231,50 +255,78 @@ private fun MapGradientLegend(
     mode: MapMode,
     modifier: Modifier = Modifier,
 ) {
-    val legend = remember(points, mode) { buildMapGradientLegend(points, mode) } ?: return
-    Column(
-        modifier = modifier
-            .padding(4.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
-            .padding(horizontal = 5.dp, vertical = 3.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        Canvas(modifier = Modifier.width(104.dp).height(6.dp)) {
-            drawRoundRect(
-                brush = Brush.horizontalGradient(legend.colors),
-                cornerRadius = CornerRadius(3.dp.toPx()),
-            )
-        }
-        Row(
-            modifier = Modifier.width(104.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+    val legend = remember(points, mode) { buildMapLegend(points, mode) } ?: return
+    val containerModifier = modifier
+        .padding(4.dp)
+        .clip(RoundedCornerShape(5.dp))
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+    when (legend) {
+        is MapLegendData.Gradient -> Column(
+            modifier = containerModifier.padding(horizontal = 5.dp, vertical = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            Text(
-                text = legend.minLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = legend.maxLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Canvas(modifier = Modifier.width(104.dp).height(6.dp)) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(legend.colors),
+                    cornerRadius = CornerRadius(3.dp.toPx()),
+                )
+            }
+            Row(
+                modifier = Modifier.width(104.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = legend.minLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = legend.maxLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        is MapLegendData.Discrete -> Row(
+            modifier = containerModifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            legend.items.forEach { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(item.color),
+                    )
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
 
-private fun buildMapGradientLegend(
+private fun buildMapLegend(
     points: List<TripPoint>,
     mode: MapMode,
-): MapGradientLegendData? {
+): MapLegendData? {
     if (points.isEmpty()) return null
     return when (mode) {
         MapMode.VITESSE -> {
             val speeds = points.map { it.speedKmh }.filter { it.isFinite() }
             if (speeds.isEmpty()) return null
             val maxSpeed = speeds.maxOrNull() ?: 0.0
-            MapGradientLegendData(
+            MapLegendData.Gradient(
                 colors = MapStylePalette.SPEED_COLORS.map(::parseMapColor),
                 minLabel = "",
                 maxLabel = String.format(Locale.FRENCH, "%.0f km/h", maxSpeed),
@@ -285,20 +337,31 @@ private fun buildMapGradientLegend(
             if (altitudes.isEmpty()) return null
             val minAltitude = altitudes.minOrNull() ?: 0.0
             val maxAltitude = altitudes.maxOrNull() ?: 0.0
-            MapGradientLegendData(
+            MapLegendData.Gradient(
                 colors = MapStylePalette.ELEV_COLORS.map(::parseMapColor),
                 minLabel = String.format(Locale.FRENCH, "%.0f m", minAltitude),
                 maxLabel = String.format(Locale.FRENCH, "%.0f m", maxAltitude),
             )
         }
-        MapMode.CONSO -> null
+        MapMode.CONSO -> MapLegendData.Discrete(
+            listOf(
+                MapLegendItem(parseMapColor(MapStylePalette.CONSO_POSITIVE), "Conso"),
+                MapLegendItem(parseMapColor(MapStylePalette.CONSO_REGEN), "Regen"),
+                MapLegendItem(parseMapColor(MapStylePalette.CONSO_NEUTRAL), "Roue libre"),
+            ),
+        )
     }
 }
 
 private fun parseMapColor(hex: String): Color =
     Color(("FF" + hex.removePrefix("#")).toLong(16))
 
-private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
+private fun renderRoute(
+    style: Style,
+    points: List<TripPoint>,
+    mode: MapMode,
+    density: Float,
+) {
     ROUTE_COLORS.indices.forEach { index ->
         style.getLayer(routeLayerId(index))?.let { style.removeLayer(it) }
         style.getSource(routeSourceId(index))?.let { style.removeSource(it) }
@@ -366,7 +429,7 @@ private fun renderRoute(style: Style, points: List<TripPoint>, mode: MapMode) {
         )
         addLayerOnTop(style, layer)
     }
-    addEndpointMarkers(style, points.first(), points.last())
+    addEndpointMarkers(style, points.first(), points.last(), density)
     ensureSelectedPointLayer(style)
 }
 
@@ -379,20 +442,26 @@ private fun addLayerOnTop(style: Style, layer: org.maplibre.android.style.layers
     }
 }
 
-private fun addEndpointMarkers(style: Style, start: TripPoint, end: TripPoint) {
+private fun addEndpointMarkers(
+    style: Style,
+    start: TripPoint,
+    end: TripPoint,
+    density: Float,
+) {
+    ensureFlagImages(style, density)
     addEndpointMarker(
         style = style,
         sourceId = "r5-start-marker-source",
         layerId = "r5-start-marker-layer",
         point = start,
-        color = "#2E9E4F",
+        imageId = START_MARKER_IMAGE_ID,
     )
     addEndpointMarker(
         style = style,
         sourceId = "r5-end-marker-source",
         layerId = "r5-end-marker-layer",
         point = end,
-        color = "#C62828",
+        imageId = END_MARKER_IMAGE_ID,
     )
 }
 
@@ -401,7 +470,7 @@ private fun addEndpointMarker(
     sourceId: String,
     layerId: String,
     point: TripPoint,
-    color: String,
+    imageId: String,
 ) {
     style.getLayer(layerId)?.let { style.removeLayer(it) }
     style.getSource(sourceId)?.let { style.removeSource(it) }
@@ -419,13 +488,95 @@ private fun addEndpointMarker(
     )
     addLayerOnTop(
         style,
-        CircleLayer(layerId, sourceId).withProperties(
-            PropertyFactory.circleColor(color),
-            PropertyFactory.circleRadius(7f),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(2f),
+        SymbolLayer(layerId, sourceId).withProperties(
+            PropertyFactory.iconImage(imageId),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconSize(1f),
         ),
     )
+}
+
+private fun ensureFlagImages(style: Style, density: Float) {
+    if (style.getImage(START_MARKER_IMAGE_ID) == null) {
+        style.addImage(START_MARKER_IMAGE_ID, createFlagBitmap(density, checkered = false))
+    }
+    if (style.getImage(END_MARKER_IMAGE_ID) == null) {
+        style.addImage(END_MARKER_IMAGE_ID, createFlagBitmap(density, checkered = true))
+    }
+}
+
+private fun createFlagBitmap(density: Float, checkered: Boolean): Bitmap {
+    val width = (42f * density).roundToInt().coerceAtLeast(42)
+    val height = (54f * density).roundToInt().coerceAtLeast(54)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    val stroke = 2.4f * density
+    val poleX = width / 2f
+    val poleTop = 4f * density
+    val poleBottom = height - 2f * density
+    val polePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = if (checkered) {
+            android.graphics.Color.rgb(85, 85, 85)
+        } else {
+            android.graphics.Color.rgb(55, 71, 79)
+        }
+        strokeWidth = stroke
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    canvas.drawLine(poleX, poleTop, poleX, poleBottom, polePaint)
+
+    if (checkered) {
+        val left = poleX + stroke * 0.5f
+        val top = 4f * density
+        val flagWidth = width - left - 2f * density
+        val flagHeight = 20f * density
+        val cols = 4
+        val rows = 3
+        val cellWidth = flagWidth / cols
+        val cellHeight = flagHeight / rows
+        val dark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(43, 43, 43)
+            style = Paint.Style.FILL
+        }
+        val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.FILL
+        }
+        for (row in 0 until rows) {
+            for (col in 0 until cols) {
+                val cellPaint = if ((row + col) % 2 == 0) light else dark
+                canvas.drawRect(
+                    left + col * cellWidth,
+                    top + row * cellHeight,
+                    left + (col + 1) * cellWidth,
+                    top + (row + 1) * cellHeight,
+                    cellPaint,
+                )
+            }
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(43, 43, 43)
+            strokeWidth = 1.4f * density
+            style = Paint.Style.STROKE
+        }
+        canvas.drawRect(left, top, left + flagWidth, top + flagHeight, borderPaint)
+    } else {
+        val green = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(46, 158, 79)
+            style = Paint.Style.FILL
+        }
+        val flagPath = Path().apply {
+            moveTo(poleX + stroke * 0.4f, poleTop + 1f * density)
+            lineTo(width - 2f * density, poleTop + 9f * density)
+            lineTo(poleX + stroke * 0.4f, poleTop + 17f * density)
+            close()
+        }
+        canvas.drawPath(flagPath, green)
+    }
+    return bitmap
 }
 
 private fun ensureSelectedPointLayer(style: Style) {

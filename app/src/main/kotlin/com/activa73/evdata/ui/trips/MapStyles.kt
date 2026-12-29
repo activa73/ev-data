@@ -37,7 +37,7 @@ object MapStylePalette {
     )
     const val CONSO_POSITIVE = "#C62828"
     const val CONSO_REGEN = "#00A878"
-    const val CONSO_NEUTRAL = "#757575"
+    const val CONSO_NEUTRAL = "#1E88E5"
 
     fun segmentColor(
         start: TripPoint,

@@ -73,5 +73,6 @@ class MapStylePaletteTest {
         assertEquals(MapStylePalette.CONSO_REGEN, MapStylePalette.powerColor(-8.0))
         assertEquals(MapStylePalette.CONSO_NEUTRAL, MapStylePalette.powerColor(0.0))
         assertEquals(MapStylePalette.CONSO_NEUTRAL, MapStylePalette.powerColor(null))
+        assertEquals("#1E88E5", MapStylePalette.CONSO_NEUTRAL)
     }
 }
