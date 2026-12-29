@@ -457,7 +457,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun saveBluetoothMac(mac: String) {
-        viewModelScope.launch { settingsRepository.setBluetoothMacAddress(mac) }
+        viewModelScope.launch {
+            settingsRepository.setBluetoothMacAddress(mac)
+            _scanState.value = BluetoothScanUiState()
+        }
     }
 
     fun setObdEnabled(enabled: Boolean) {
@@ -480,6 +483,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setObdDeviceMacAddress(mac)
             obdConnectionGateway.resetCircuitBreaker()
+            _obdScanState.value = BluetoothScanUiState()
             _obdMessage.value = if (mac.trim().isNotEmpty()) {
                 "Adresse MAC du dongle OBD enregistrée."
             } else {

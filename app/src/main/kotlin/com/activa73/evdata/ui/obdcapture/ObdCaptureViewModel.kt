@@ -14,7 +14,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,21 +47,11 @@ class ObdCaptureViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            _configuredMac.value = manager.readConfiguredMac().orEmpty()
-        }
-    }
-
-    fun connect(mac: String) {
-        viewModelScope.launch { manager.connect(mac) }
-    }
-
-    fun disconnect() {
-        manager.stopContinuous()
-        val job = continuousJob
-        continuousJob = null
-        viewModelScope.launch {
-            job?.cancelAndJoin()
-            manager.disconnect()
+            val mac = manager.readConfiguredMac().orEmpty()
+            _configuredMac.value = mac
+            if (mac.isNotBlank()) {
+                manager.connect(mac)
+            }
         }
     }
 

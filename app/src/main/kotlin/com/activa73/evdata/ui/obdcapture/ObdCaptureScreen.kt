@@ -294,58 +294,26 @@ fun ObdCaptureScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("Dongle OBD (SPP, lecture seule)", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Session isolée de la télémétrie OBD standard. Aucune écriture, " +
-                                "aucune commande AT brute, aucun envoi cloud.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (state.connected) {
-                            Button(
-                                onClick = viewModel::disconnect,
-                                enabled = !state.busy,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Déconnecter", textAlign = TextAlign.Center)
-                            }
-                        } else {
-                            Button(
-                                onClick = { viewModel.connect(configuredMac) },
-                                enabled = !state.busy && configuredMac.isNotBlank(),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    if (state.busy) "Connexion…" else "Connecter",
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                        if (!state.connected && configuredMac.isBlank()) {
-                            Text(
-                                "Aucune adresse MAC OBD configurée dans Réglages avancés → OBD2.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        Text(
-                            text = when {
-                                state.connected -> "État : connecté"
-                                state.busy -> "État : connexion en cours"
-                                else -> "État : déconnecté"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        state.message?.let { message ->
-                            Text(message, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                val statusLine = when {
+                    state.busy -> "OBD : connexion en cours…"
+                    state.connected -> "OBD : connecté"
+                    configuredMac.isBlank() ->
+                        "OBD : déconnecté — aucune MAC configurée dans Réglages avancés → OBD2"
+                    !state.message.isNullOrBlank() ->
+                        "OBD : déconnecté — ${state.message}"
+                    else -> "OBD : déconnecté"
                 }
+                val statusColor = when {
+                    state.connected -> MaterialTheme.colorScheme.primary
+                    state.busy -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.error
+                }
+                Text(
+                    text = statusLine,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = statusColor,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             item {
