@@ -19,6 +19,7 @@ import com.activa73.evdata.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -229,6 +230,162 @@ class ObdCaptureManagerTest {
         assertEquals(ObdCaptureEvent.QUERY, last.event)
         assertEquals("timeout", last.result)
         assertEquals(0xDA, last.ecuAddress)
+    }
+
+    @Test
+    fun `lecture continue lit les parametres selectionnes sans decodage et remplit la serie`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    command == "220001" -> "62 00 01 0B B8\r\r>"
+                    command == "229001" -> "62 90 01 03\r\r>"
+                    else -> "NO DATA\r\r>"
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        lateinit var manager: ObdCaptureManager
+        val waits = mutableListOf<Long>()
+        manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = { wait ->
+                waits += wait
+                if (manager.state.value.seriesCount >= 2) manager.stopContinuous()
+            },
+        )
+        manager.connect(mac)
+        manager.importParametersCsv(
+            "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+                "DB,18DADBF1,9001,2,identified,5,measured,BSOC,Charge réelle\n" +
+                "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n" +
+                "DA,18DADAF1,F802,17,identified,5,measured,VIN,VIN\n",
+        )
+        val stateAfterImport = manager.state.value
+        assertEquals(2, stateAfterImport.parameters.size)
+        assertTrue(stateAfterImport.importMessage?.contains("1 filtré(s)") == true)
+        stateAfterImport.parameters.forEach { manager.toggleParameter(it.key) }
+
+        manager.setIntervalMs(100L)
+        assertEquals(200L, manager.state.value.intervalMs)
+        assertTrue(manager.state.value.message?.contains("200") == true)
+        manager.setIntervalMs(200L)
+
+        manager.runContinuous()
+
+        val state = manager.state.value
+        assertFalse(state.continuous)
+        assertEquals(2, state.seriesCount)
+        assertEquals(listOf(300L, 200L), waits)
+        val entries = manager.seriesSnapshot()
+        assertEquals(listOf("DA", "DB"), entries.map { it.ecuCode })
+        assertEquals("Tension pack", entries[0].parameterName)
+        assertEquals("3000", entries[0].rawValue)
+        assertEquals("62 00 01 0B B8", entries[0].rawFrame)
+        assertEquals("Charge réelle", entries[1].parameterName)
+        assertEquals("3", entries[1].rawValue)
+        assertEquals("62 90 01 03", entries[1].rawFrame)
+        assertEquals("3", state.latestReadings["DB-9001"]?.rawValue)
+        assertEquals("3000", state.latestReadings["DA-0001"]?.rawValue)
+
+        val seriesCsv = ObdCaptureCsv.buildSeries(entries)
+        assertTrue(seriesCsv.contains(";DA;0001;Tension pack;3000;62 00 01 0B B8"))
+        assertTrue(seriesCsv.contains(";DB;9001;Charge réelle;3;62 90 01 03"))
+        assertFalse(seriesCsv.contains("F802"))
+
+        manager.close()
+        assertFalse(access.isCaptureActive())
+    }
+
+    @Test
+    fun `timeout en lecture continue arrete la boucle libere le verrou et journalise`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    else -> throw ObdTransportException(ObdTransportFailure.TIMEOUT, "délai dépassé")
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        val manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {},
+        )
+        manager.connect(mac)
+        manager.importParametersCsv(
+            "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+                "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
+        )
+        manager.toggleParameter(manager.state.value.parameters.single().key)
+
+        manager.runContinuous()
+
+        val state = manager.state.value
+        assertFalse(state.connected)
+        assertFalse(state.continuous)
+        assertFalse(access.isCaptureActive())
+        assertEquals(0, state.seriesCount)
+        val last = state.logs.last()
+        assertEquals(ObdCaptureEvent.QUERY, last.event)
+        assertEquals("timeout", last.result)
+        assertEquals("Lecture continue interrompue : délai dépassé", state.message)
+    }
+
+    @Test
+    fun `requete manuelle refusee pendant la lecture continue`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    command == "220001" -> "62 00 01 03\r\r>"
+                    else -> "NO DATA\r\r>"
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        val releaseSleep = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val sleepEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        lateinit var manager: ObdCaptureManager
+        manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = { waitMs ->
+                if (waitMs != 300L) {
+                    sleepEntered.complete(Unit)
+                    releaseSleep.await()
+                    manager.stopContinuous()
+                }
+            },
+        )
+        manager.connect(mac)
+        manager.importParametersCsv(
+            "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+                "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
+        )
+        manager.toggleParameter(manager.state.value.parameters.single().key)
+        transport.commands.clear()
+
+        val job = launch { manager.runContinuous() }
+        kotlinx.coroutines.withTimeout(5_000L) { sleepEntered.await() }
+        val logsBefore = manager.state.value.logs.size
+        manager.queryManual("DA", "012C")
+        assertEquals(logsBefore, manager.state.value.logs.size)
+        assertEquals("Lecture continue en cours.", manager.state.value.message)
+        releaseSleep.complete(Unit)
+        kotlinx.coroutines.withTimeout(5_000L) { job.join() }
+        assertFalse(manager.state.value.continuous)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.activa73.evdata.data.telemetry.obd.capture
 
 import com.activa73.evdata.data.telemetry.obd.ObdEcu
 import com.activa73.evdata.data.telemetry.obd.ObdUdsResponse
+import java.math.BigInteger
 import java.util.Locale
 
 enum class ObdCaptureEvent(val csvValue: String) {
@@ -31,6 +32,14 @@ data class ObdCaptureState(
     val busy: Boolean = false,
     val logs: List<ObdCaptureLogEntry> = emptyList(),
     val message: String? = null,
+    val parameters: List<ObdCaptureParameter> = emptyList(),
+    val selectedParameterKeys: Set<String> = emptySet(),
+    val importMessage: String? = null,
+    val continuous: Boolean = false,
+    val intervalMs: Long = 200L,
+    val latestReadings: Map<String, ObdCaptureReading> = emptyMap(),
+    val seriesCount: Int = 0,
+    val seriesTruncated: Boolean = false,
 )
 
 data class ObdCaptureEcuOption(
@@ -44,6 +53,11 @@ data class ObdCaptureEcuOption(
 data class ObdCaptureCsvExport(
     val fileName: String,
     val content: String,
+)
+
+data class ObdCaptureAudioExport(
+    val fileName: String,
+    val sourcePath: String,
 )
 
 object ObdCaptureFormatting {
@@ -110,4 +124,12 @@ object ObdCaptureFormatting {
 
     fun nrcOf(response: ObdUdsResponse): Int? =
         (response as? ObdUdsResponse.NegativeResponse)?.nrc
+
+    /** Valeur brute = entier non signé big-endian des octets de données (1 à 8 octets). */
+    fun rawValue(response: ObdUdsResponse): String {
+        val payload = (response as? ObdUdsResponse.Data)?.payload ?: return ""
+        if (payload.isEmpty() || payload.size > 8) return ""
+        val bytes = ByteArray(payload.size) { index -> payload[index].toByte() }
+        return BigInteger(1, bytes).toString()
+    }
 }

@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter
 object ObdCaptureCsv {
     const val HEADER =
         "horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message"
+    const val SERIES_HEADER =
+        "horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute"
 
     private val timestampFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
     private val fileNameFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -15,6 +17,11 @@ object ObdCaptureCsv {
     fun fileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
         return "${fileNameFormatter.format(value)}_OBDCapture.csv"
+    }
+
+    fun seriesFileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
+        val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
+        return "${fileNameFormatter.format(value)}_OBDCaptureSeries.csv"
     }
 
     fun build(
@@ -39,6 +46,28 @@ object ObdCaptureCsv {
                     entry.sentFrame.orEmpty(),
                     entry.receivedFrame.orEmpty(),
                     entry.message.orEmpty(),
+                )
+                append(row.joinToString(";") { escapeCsv(it) })
+                appendLine()
+            }
+    }
+
+    fun buildSeries(
+        entries: List<ObdCaptureSeriesEntry>,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): String = buildString {
+        append('\uFEFF')
+        appendLine(SERIES_HEADER)
+        entries
+            .filterNot { ObdPrivacyPolicy.isBlocked(it.did) }
+            .forEach { entry ->
+                val row = listOf(
+                    timestamp(entry.timestampMillis, zoneId),
+                    entry.ecuCode,
+                    ObdCaptureFormatting.hex4(entry.did),
+                    entry.parameterName,
+                    entry.rawValue,
+                    entry.rawFrame,
                 )
                 append(row.joinToString(";") { escapeCsv(it) })
                 appendLine()

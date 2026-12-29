@@ -132,6 +132,61 @@ class ObdCaptureCsvTest {
     }
 
     @Test
+    fun `nom de fichier serie continue horodate au format attendu`() {
+        assertEquals(
+            "20261229-131415_OBDCaptureSeries.csv",
+            ObdCaptureCsv.seriesFileName(timestamp, utc),
+        )
+    }
+
+    @Test
+    fun `csv serie continue contient timestamp ecu did nom valeur brute et trame brute`() {
+        val entries = listOf(
+            ObdCaptureSeriesEntry(
+                timestampMillis = timestamp,
+                ecuCode = "DB",
+                ecuAddress = 0xDB,
+                did = 0x9001,
+                parameterName = "Charge réelle, pack",
+                rawValue = "3000",
+                rawFrame = "62 90 01 0B B8",
+            ),
+            ObdCaptureSeriesEntry(
+                timestampMillis = timestamp + 500,
+                ecuCode = "DA",
+                ecuAddress = 0xDA,
+                did = 0xF802,
+                parameterName = "VIN",
+                rawValue = "123",
+                rawFrame = "62 F8 02 7B",
+            ),
+            ObdCaptureSeriesEntry(
+                timestampMillis = timestamp + 1_000,
+                ecuCode = "DA",
+                ecuAddress = 0xDA,
+                did = 0x0001,
+                parameterName = "Nom;avec \"guillemets\"",
+                rawValue = "",
+                rawFrame = "NO DATA",
+            ),
+        )
+
+        val csv = ObdCaptureCsv.buildSeries(entries, utc)
+
+        assertTrue(csv.startsWith("\uFEFF${ObdCaptureCsv.SERIES_HEADER}\n"))
+        assertFalse(csv.contains("F802"))
+        assertFalse(csv.contains("VIN"))
+        assertFalse(csv.contains("62 F8 02"))
+        val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
+        assertEquals(3, rows.size)
+        assertEquals(
+            "2026-12-29T13:14:15Z;DB;9001;Charge réelle, pack;3000;62 90 01 0B B8",
+            rows[1],
+        )
+        assertTrue(rows[2].contains(";DA;0001;\"Nom;avec \"\"guillemets\"\"\";;NO DATA"))
+    }
+
+    @Test
     fun `csv neutralise les retours a la ligne dans les messages`() {
         val entry = ObdCaptureLogEntry(
             id = 1,

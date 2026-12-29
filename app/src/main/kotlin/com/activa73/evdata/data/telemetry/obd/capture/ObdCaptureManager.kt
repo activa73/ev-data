@@ -31,6 +31,7 @@ class ObdCaptureManager(
     private var transport: ObdTransport? = null
     private var session: ObdCaptureSession? = null
     private var nextLogId = 1L
+    private val seriesEntries = ArrayDeque<ObdCaptureSeriesEntry>()
 
     suspend fun readConfiguredMac(): String? = try {
         settingsRepository.settings.first()
@@ -98,6 +99,7 @@ class ObdCaptureManager(
     }
 
     suspend fun disconnect(logDisconnect: Boolean = true) {
+        stopContinuous()
         val oldSession = session
         val oldTransport = transport
         session = null
@@ -123,6 +125,7 @@ class ObdCaptureManager(
 
     /** Libération synchrone à la sortie de l'écran (le socket SPP est refermé vite). */
     fun close() {
+        stopContinuous()
         val oldTransport = transport
         session = null
         transport = null
@@ -132,10 +135,224 @@ class ObdCaptureManager(
                 runCatching { oldTransport.disconnect() }
             }
         }
-        _state.update { it.copy(connected = false, busy = false) }
+        _state.update { it.copy(connected = false, busy = false, continuous = false) }
+    }
+
+    fun clearAllMemory() {
+        stopContinuous()
+        synchronized(seriesEntries) { seriesEntries.clear() }
+        _state.update {
+            it.copy(
+                logs = emptyList(),
+                message = null,
+                parameters = emptyList(),
+                selectedParameterKeys = emptySet(),
+                importMessage = null,
+                continuous = false,
+                latestReadings = emptyMap(),
+                seriesCount = 0,
+                seriesTruncated = false,
+            )
+        }
+    }
+
+    fun importParametersFile(fileName: String?, content: String) {
+        applyImportResult(ObdCaptureParameterImport.parse(fileName, content))
+    }
+
+    fun importParametersCsv(content: String) {
+        applyImportResult(ObdCaptureParametersCsv.parse(content))
+    }
+
+    private fun applyImportResult(result: ObdCaptureImportResult) {
+        stopContinuous()
+        synchronized(seriesEntries) { seriesEntries.clear() }
+        _state.update {
+            it.copy(
+                parameters = result.parameters,
+                selectedParameterKeys = emptySet(),
+                importMessage = result.message,
+                latestReadings = emptyMap(),
+                seriesCount = 0,
+                seriesTruncated = false,
+            )
+        }
+    }
+
+    fun toggleParameter(key: String) {
+        val current = _state.value
+        if (current.continuous) return
+        val parameter = current.parameters.firstOrNull { it.key == key } ?: return
+        if (ObdPrivacyPolicy.isBlocked(parameter.did)) return
+        val selected = if (key in current.selectedParameterKeys) {
+            current.selectedParameterKeys - key
+        } else {
+            current.selectedParameterKeys + key
+        }
+        _state.update { it.copy(selectedParameterKeys = selected) }
+    }
+
+    fun setIntervalMs(intervalMs: Long) {
+        if (intervalMs < MIN_INTERVAL_MS) {
+            setMessage("Cadence minimale : $MIN_INTERVAL_MS ms.")
+            return
+        }
+        _state.update { it.copy(intervalMs = intervalMs) }
+    }
+
+    fun stopContinuous() {
+        _state.update { it.copy(continuous = false) }
+    }
+
+    fun seriesSnapshot(): List<ObdCaptureSeriesEntry> =
+        synchronized(seriesEntries) { seriesEntries.toList() }
+
+    /**
+     * Lit en boucle les paramètres sélectionnés en UDS 0x22, sans décodage :
+     * trame brute et valeur brute uniquement. S'arrête sur arrêt demandé, perte du
+     * lien ou erreur de transport (avec libération du verrou SPP).
+     */
+    suspend fun runContinuous() {
+        val initial = _state.value
+        if (initial.continuous) return
+        if (!initial.connected || session == null) {
+            setMessage("Connectez le dongle OBD d'abord.")
+            return
+        }
+        if (orderedSelectedParameters(initial).isEmpty()) {
+            setMessage("Sélectionnez au moins un paramètre.")
+            return
+        }
+        synchronized(seriesEntries) { seriesEntries.clear() }
+        _state.update {
+            it.copy(
+                continuous = true,
+                latestReadings = emptyMap(),
+                seriesCount = 0,
+                seriesTruncated = false,
+                message = null,
+            )
+        }
+        try {
+            while (_state.value.continuous) {
+                val cycleStartedAt = timeProvider()
+                val parameters = orderedSelectedParameters(_state.value)
+                if (parameters.isEmpty()) {
+                    setMessage("Aucun paramètre sélectionné.")
+                    break
+                }
+                for (parameter in parameters) {
+                    if (!_state.value.continuous) break
+                    if (ObdPrivacyPolicy.isBlocked(parameter.did)) continue
+                    val activeSession = session
+                    if (activeSession == null || !_state.value.connected) {
+                        stopContinuous()
+                        break
+                    }
+                    val probe = try {
+                        activeSession.query(parameter.address, parameter.did)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        val failure = (error as? ObdTransportException)?.failure
+                        val reason = error.message ?: "Erreur de communication OBD"
+                        appendLog(
+                            event = ObdCaptureEvent.QUERY,
+                            ecuAddress = parameter.address,
+                            ecuName = ObdCaptureFormatting.ecuName(parameter.address),
+                            did = parameter.did,
+                            request = "22 ${parameter.didHex}",
+                            result = if (failure == ObdTransportFailure.TIMEOUT) "timeout" else "erreur",
+                            message = reason,
+                        )
+                        val message = "Lecture continue interrompue : $reason"
+                        if (failure != null && failure != ObdTransportFailure.PROTOCOL_ERROR) {
+                            session = null
+                            transport = null
+                            deviceAccess.endCapture()
+                            runCatching { activeSession.disconnect() }
+                            _state.update {
+                                it.copy(
+                                    connected = false,
+                                    busy = false,
+                                    continuous = false,
+                                    message = message,
+                                )
+                            }
+                        } else {
+                            _state.update { it.copy(continuous = false, message = message) }
+                        }
+                        break
+                    }
+                    recordSeriesReading(parameter, probe)
+                }
+                if (!_state.value.continuous) break
+                val elapsed = (timeProvider() - cycleStartedAt).coerceAtLeast(0L)
+                val wait = (_state.value.intervalMs - elapsed).coerceAtLeast(0L)
+                if (wait > 0) sleep(wait)
+            }
+        } finally {
+            _state.update { it.copy(continuous = false) }
+        }
+    }
+
+    private fun orderedSelectedParameters(state: ObdCaptureState): List<ObdCaptureParameter> {
+        val selected = state.selectedParameterKeys
+        if (selected.isEmpty()) return emptyList()
+        val order = ObdCaptureFormatting.ecuOptions.mapIndexed { index, option -> option.ecu.code to index }.toMap()
+        return state.parameters
+            .filter { it.key in selected }
+            .sortedWith(compareBy({ order[it.ecu.code] ?: Int.MAX_VALUE }, { it.did }))
+    }
+
+    private fun recordSeriesReading(parameter: ObdCaptureParameter, probe: ObdCaptureProbe) {
+        if (probe.blocked || ObdPrivacyPolicy.isBlocked(parameter.did)) return
+        val response = probe.response
+        val rawValue = ObdCaptureFormatting.rawValue(response)
+        val rawFrame = probe.receivedFrame.ifBlank {
+            ObdCaptureFormatting.formatResponse(response)
+        }
+        val timestamp = timeProvider()
+        val entry = ObdCaptureSeriesEntry(
+            timestampMillis = timestamp,
+            ecuCode = parameter.ecu.code,
+            ecuAddress = parameter.address,
+            did = parameter.did,
+            parameterName = parameter.name,
+            rawValue = rawValue,
+            rawFrame = rawFrame,
+        )
+        var truncated = false
+        val count: Int
+        synchronized(seriesEntries) {
+            if (seriesEntries.size >= MAX_SERIES_ENTRIES) {
+                seriesEntries.removeFirst()
+                truncated = true
+            }
+            seriesEntries.addLast(entry)
+            count = seriesEntries.size
+        }
+        val reading = ObdCaptureReading(
+            parameterKey = parameter.key,
+            timestampMillis = timestamp,
+            rawValue = rawValue,
+            rawFrame = rawFrame,
+            result = ObdCaptureFormatting.resultOf(response),
+        )
+        _state.update { current ->
+            current.copy(
+                seriesCount = count,
+                seriesTruncated = current.seriesTruncated || truncated,
+                latestReadings = current.latestReadings + (parameter.key to reading),
+            )
+        }
     }
 
     suspend fun queryManual(rawAddress: String, rawDid: String) {
+        if (_state.value.continuous) {
+            setMessage("Lecture continue en cours.")
+            return
+        }
         val address = rawAddress.trim().uppercase().let { code ->
             ObdCaptureFormatting.ecuOptions
                 .firstOrNull { it.ecu.code == code || it.ecu.code == code.removePrefix("0X") }
@@ -295,6 +512,8 @@ class ObdCaptureManager(
     }
 
     companion object {
+        const val MIN_INTERVAL_MS = 200L
+        const val MAX_SERIES_ENTRIES = 100_000
         private const val MAX_LOG_ENTRIES = 5000
     }
 }
