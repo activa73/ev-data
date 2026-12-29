@@ -3,7 +3,7 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.3.5** (versionCode 96). Seule la dernière version
+Version actuelle publiée : **0.3.6** (versionCode 97). Seule la dernière version
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
@@ -14,15 +14,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.3.5
+./scripts/release.sh 0.3.6
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.3.5-96.apk
-  ev-data-0.3.5-96.apk.sha256
+  ev-data-0.3.6-97.apk
+  ev-data-0.3.6-97.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
@@ -146,7 +146,7 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
 
-## 7. Historique récent (jusqu’à la 0.3.5)
+## 7. Historique récent (jusqu’à la 0.3.6)
 
 - **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
   `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
@@ -171,3 +171,4 @@ Kamereon par défaut, sans repli Mock.
 - **0.3.3** : l’échelle de la carte vitesse démarre à 0 km/h, sans afficher ce libellé dans la légende.
 - **0.3.4** : page cachée `OBD capture` (accès PIN local depuis Réglages avancés, session SPP dédiée, scan ECU `0x00`–`0xFF`, requêtes UDS `0x22` en lecture seule, journal mémoire et export CSV filtré), avec verrou d’accès partagé avec l’OBD standard.
 - **0.3.5** : `OBD capture` sans scan automatique — requêtes manuelles UDS `0x22` avec menu déroulant des ECU connus, et bouton `MAC auto` à côté de `Connecter` pour détecter l’adresse MAC du dongle.
+- **0.3.6** : menu ECU simplifié (`ECU (hex)` avec adresses sans préfixe `0x`) et champ `Nom` en lecture seule affichant le nom du calculateur sélectionné.
