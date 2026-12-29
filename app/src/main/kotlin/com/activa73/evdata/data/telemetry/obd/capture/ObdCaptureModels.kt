@@ -38,7 +38,7 @@ data class ObdCaptureEcuOption(
     val name: String,
 ) {
     val address: Int get() = ecu.code.toInt(16)
-    val displayLabel: String get() = "0x${ecu.code}"
+    val displayLabel: String get() = ecu.code
 }
 
 data class ObdCaptureCsvExport(
@@ -48,14 +48,14 @@ data class ObdCaptureCsvExport(
 
 object ObdCaptureFormatting {
     val ecuOptions: List<ObdCaptureEcuOption> = listOf(
-        ObdCaptureEcuOption(ObdEcu.DA, "Superviseur DA"),
-        ObdCaptureEcuOption(ObdEcu.DB, "ECU DB"),
-        ObdCaptureEcuOption(ObdEcu.DC, "ECU DC"),
-        ObdCaptureEcuOption(ObdEcu.DD, "ECU DD"),
-        ObdCaptureEcuOption(ObdEcu.DF, "ECU DF"),
-        ObdCaptureEcuOption(ObdEcu.TWO_D, "Calculateur de frein"),
-        ObdCaptureEcuOption(ObdEcu.NINETY_EIGHT, "ECU 98"),
-        ObdCaptureEcuOption(ObdEcu.D4, "ECU D4"),
+        ObdCaptureEcuOption(ObdEcu.DA, "EVC-HCM-VCM"),
+        ObdCaptureEcuOption(ObdEcu.DB, "LBC (HEV)"),
+        ObdCaptureEcuOption(ObdEcu.DC, "LBC2"),
+        ObdCaptureEcuOption(ObdEcu.DD, "Supervisor-DCDC"),
+        ObdCaptureEcuOption(ObdEcu.DF, "INV-ME"),
+        ObdCaptureEcuOption(ObdEcu.TWO_D, "ABS control unit"),
+        ObdCaptureEcuOption(ObdEcu.NINETY_EIGHT, "HVAC 2"),
+        ObdCaptureEcuOption(ObdEcu.D4, "S-GW4"),
     )
 
     private val ecuByAddress = ecuOptions.associateBy { it.address }

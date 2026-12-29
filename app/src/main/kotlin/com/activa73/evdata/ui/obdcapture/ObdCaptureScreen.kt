@@ -273,56 +273,60 @@ fun ObdCaptureScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Requête manuelle UDS 0x22", style = MaterialTheme.typography.titleMedium)
-                        Row(
+                        ExposedDropdownMenuBox(
+                            expanded = ecuMenuExpanded,
+                            onExpandedChange = {
+                                if (!state.busy) ecuMenuExpanded = !ecuMenuExpanded
+                            },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            ExposedDropdownMenuBox(
-                                expanded = ecuMenuExpanded,
-                                onExpandedChange = {
-                                    if (!state.busy) ecuMenuExpanded = !ecuMenuExpanded
+                            OutlinedTextField(
+                                value = selectedEcu.displayLabel,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("ECU (hex)") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(
+                                        expanded = ecuMenuExpanded,
+                                    )
                                 },
-                                modifier = Modifier.weight(1f),
+                                enabled = !state.busy,
+                                modifier = Modifier
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth(),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = ecuMenuExpanded,
+                                onDismissRequest = { ecuMenuExpanded = false },
                             ) {
-                                OutlinedTextField(
-                                    value = selectedEcu.displayLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("ECU") },
-                                    trailingIcon = {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(
-                                            expanded = ecuMenuExpanded,
-                                        )
-                                    },
-                                    enabled = !state.busy,
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                        .fillMaxWidth(),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = ecuMenuExpanded,
-                                    onDismissRequest = { ecuMenuExpanded = false },
-                                ) {
-                                    ObdCaptureFormatting.ecuOptions.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option.displayLabel) },
-                                            onClick = {
-                                                selectedEcu = option
-                                                ecuMenuExpanded = false
-                                            },
-                                        )
-                                    }
+                                ObdCaptureFormatting.ecuOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.displayLabel) },
+                                        onClick = {
+                                            selectedEcu = option
+                                            ecuMenuExpanded = false
+                                        },
+                                    )
                                 }
                             }
-                            OutlinedTextField(
-                                value = didInput,
-                                onValueChange = { didInput = it },
-                                label = { Text("DID (hex)") },
-                                singleLine = true,
-                                enabled = !state.busy,
-                                modifier = Modifier.weight(1f),
-                            )
                         }
+                        OutlinedTextField(
+                            value = selectedEcu.name,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Nom") },
+                            singleLine = true,
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = didInput,
+                            onValueChange = { didInput = it },
+                            label = { Text("DID (hex)") },
+                            singleLine = true,
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Button(
                             onClick = { viewModel.queryManual(selectedEcu.ecu.code, didInput) },
                             enabled = state.connected && !state.busy,
