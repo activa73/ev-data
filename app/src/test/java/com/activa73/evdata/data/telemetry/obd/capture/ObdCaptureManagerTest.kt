@@ -91,7 +91,7 @@ class ObdCaptureManagerTest {
     }
 
     @Test
-    fun `scan complet couvre 00 a FF avec une ligne par adresse`() = runBlocking {
+    fun `requetes manuelles sur ecus connus journalisees et verrou partage avec le standard`() = runBlocking {
         var selected = ""
         val transport = FakeObdTransport(
             exchangeHandler = { command, _ ->
@@ -126,22 +126,28 @@ class ObdCaptureManagerTest {
         )
 
         assertEquals("AA:BB:CC:DD:EE:FF", manager.readConfiguredMac())
+        assertEquals(
+            listOf("DA", "DB", "DC", "DD", "DF", "2D", "98", "D4"),
+            ObdCaptureFormatting.ecuOptions.map { it.ecu.code },
+        )
         manager.connect(mac)
         assertTrue(manager.state.value.connected)
         assertTrue(access.isCaptureActive())
-        manager.scanAll()
+
+        manager.queryManual("DA", "012C")
+        manager.queryManual("DB", "012C")
 
         val state = manager.state.value
-        assertFalse(state.scanning)
-        assertEquals(256, state.scanProgress)
-        assertEquals(257, state.logs.size)
-        val scanLogs = state.logs.filter { it.event == ObdCaptureEvent.SCAN_ADDRESS }
-        assertEquals((0..255).toList(), scanLogs.mapNotNull { it.ecuAddress })
-        assertEquals("reponse_positive", scanLogs.first { it.ecuAddress == 0xDA }.result)
-        assertEquals("62 01 2C 03", scanLogs.first { it.ecuAddress == 0xDA }.receivedFrame)
-        assertEquals("reponse_negative", scanLogs.first { it.ecuAddress == 0xDB }.result)
-        assertEquals(0x31, scanLogs.first { it.ecuAddress == 0xDB }.nrc)
-        assertEquals("aucune_reponse", scanLogs.first { it.ecuAddress == 0x00 }.result)
+        assertEquals(3, state.logs.size)
+        val queries = state.logs.filter { it.event == ObdCaptureEvent.QUERY }
+        assertEquals(2, queries.size)
+        val da = queries.first { it.ecuAddress == 0xDA }
+        assertEquals("reponse_positive", da.result)
+        assertEquals("62 01 2C 03", da.receivedFrame)
+        assertEquals("22 012C", da.request)
+        val db = queries.first { it.ecuAddress == 0xDB }
+        assertEquals("reponse_negative", db.result)
+        assertEquals(0x31, db.nrc)
         assertTrue(transport.commands.none { it == "ATMA" || it.startsWith("ATW") })
 
         // Le mode standard ne peut pas se connecter pendant la capture.
@@ -195,7 +201,7 @@ class ObdCaptureManagerTest {
     }
 
     @Test
-    fun `timeout de scan interrompt proprement et libere le verrou`() = runBlocking {
+    fun `timeout de requete manuelle interrompt proprement et libere le verrou`() = runBlocking {
         val transport = FakeObdTransport(
             exchangeHandler = { command, _ ->
                 when {
@@ -215,18 +221,18 @@ class ObdCaptureManagerTest {
         )
         manager.connect(mac)
 
-        manager.scanAll()
+        manager.queryManual("DA", "012C")
 
         assertFalse(manager.state.value.connected)
-        assertFalse(manager.state.value.scanning)
         assertFalse(access.isCaptureActive())
         val last = manager.state.value.logs.last()
+        assertEquals(ObdCaptureEvent.QUERY, last.event)
         assertEquals("timeout", last.result)
-        assertEquals(0, last.ecuAddress)
+        assertEquals(0xDA, last.ecuAddress)
     }
 
     @Test
-    fun `adresse ou did invalide ne declenche aucune requete`() = runBlocking {
+    fun `ecu inconnu ou did invalide ne declenchent aucune requete`() = runBlocking {
         val transport = FakeObdTransport()
         val access = ObdDeviceAccess()
         val manager = ObdCaptureManager(
@@ -240,6 +246,7 @@ class ObdCaptureManagerTest {
         transport.commands.clear()
 
         manager.queryManual("ZZ", "012C")
+        manager.queryManual("00", "012C")
         manager.queryManual("DA", "XYZ")
 
         assertTrue(transport.commands.isEmpty())

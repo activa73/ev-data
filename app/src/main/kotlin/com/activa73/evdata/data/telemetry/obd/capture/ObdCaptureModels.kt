@@ -1,11 +1,11 @@
 package com.activa73.evdata.data.telemetry.obd.capture
 
+import com.activa73.evdata.data.telemetry.obd.ObdEcu
 import com.activa73.evdata.data.telemetry.obd.ObdUdsResponse
 import java.util.Locale
 
 enum class ObdCaptureEvent(val csvValue: String) {
     CONNECTION("connexion"),
-    SCAN_ADDRESS("scan_adresse"),
     QUERY("requete_uds22"),
     ERROR("erreur"),
 }
@@ -29,12 +29,17 @@ data class ObdCaptureLogEntry(
 data class ObdCaptureState(
     val connected: Boolean = false,
     val busy: Boolean = false,
-    val scanning: Boolean = false,
-    val scanProgress: Int = 0,
-    val scanTotal: Int = 256,
     val logs: List<ObdCaptureLogEntry> = emptyList(),
     val message: String? = null,
 )
+
+data class ObdCaptureEcuOption(
+    val ecu: ObdEcu,
+    val name: String,
+) {
+    val address: Int get() = ecu.code.toInt(16)
+    val displayLabel: String get() = "${ecu.code} — $name"
+}
 
 data class ObdCaptureCsvExport(
     val fileName: String,
@@ -42,28 +47,22 @@ data class ObdCaptureCsvExport(
 )
 
 object ObdCaptureFormatting {
-    const val SCAN_DID = 0x012C
-
-    private val knownEcuNames = mapOf(
-        0xDA to "Superviseur DA",
-        0xDB to "ECU DB",
-        0xDC to "ECU DC",
-        0xDD to "ECU DD",
-        0xDF to "ECU DF",
-        0x2D to "Calculateur de frein",
-        0x98 to "ECU 98",
-        0xD4 to "ECU D4",
+    val ecuOptions: List<ObdCaptureEcuOption> = listOf(
+        ObdCaptureEcuOption(ObdEcu.DA, "Superviseur DA"),
+        ObdCaptureEcuOption(ObdEcu.DB, "ECU DB"),
+        ObdCaptureEcuOption(ObdEcu.DC, "ECU DC"),
+        ObdCaptureEcuOption(ObdEcu.DD, "ECU DD"),
+        ObdCaptureEcuOption(ObdEcu.DF, "ECU DF"),
+        ObdCaptureEcuOption(ObdEcu.TWO_D, "Calculateur de frein"),
+        ObdCaptureEcuOption(ObdEcu.NINETY_EIGHT, "ECU 98"),
+        ObdCaptureEcuOption(ObdEcu.D4, "ECU D4"),
     )
 
-    fun ecuName(address: Int): String =
-        knownEcuNames[address] ?: "Inconnu"
+    private val ecuByAddress = ecuOptions.associateBy { it.address }
 
-    fun parseHexByte(raw: String): Int? {
-        val cleaned = raw.trim().removePrefix("0x").removePrefix("0X").uppercase(Locale.ROOT)
-        if (cleaned.isEmpty() || cleaned.length > 2) return null
-        if (cleaned.any { it !in '0'..'9' && it !in 'A'..'F' }) return null
-        return cleaned.toIntOrNull(16)
-    }
+    fun ecuOption(address: Int): ObdCaptureEcuOption? = ecuByAddress[address]
+
+    fun ecuName(address: Int): String = ecuOption(address)?.name ?: "Inconnu"
 
     fun parseDid(raw: String): Int? {
         val cleaned = raw.trim().removePrefix("0x").removePrefix("0X").uppercase(Locale.ROOT)

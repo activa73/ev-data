@@ -1,5 +1,8 @@
 package com.activa73.evdata.ui.obdcapture
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,9 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -35,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -60,17 +67,45 @@ fun ObdCaptureScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val unlocked by viewModel.unlocked.collectAsStateWithLifecycle()
     val configuredMac by viewModel.configuredMac.collectAsStateWithLifecycle()
+    val macScanning by viewModel.macScanning.collectAsStateWithLifecycle()
+    val macMessage by viewModel.macMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var mac by remember { mutableStateOf("") }
-    var addressInput by remember { mutableStateOf("DA") }
     var didInput by remember { mutableStateOf("012C") }
+    var selectedEcu by remember { mutableStateOf(ObdCaptureFormatting.ecuOptions.first()) }
+    var ecuMenuExpanded by remember { mutableStateOf(false) }
+    var macPermissionDenied by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var filePickerActive by remember { mutableStateOf(false) }
 
+    val requiredPermissions = remember {
+        buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }.toTypedArray()
+    }
+    val macPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (requiredPermissions.all { granted[it] == true }) {
+            macPermissionDenied = false
+            viewModel.discoverMac()
+        } else {
+            macPermissionDenied = true
+        }
+    }
+
     LaunchedEffect(configuredMac) {
         if (mac.isBlank() && configuredMac.isNotBlank()) mac = configuredMac
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.discoveredMac.collect { address -> mac = address }
     }
 
     LaunchedEffect(unlocked) {
@@ -157,7 +192,7 @@ fun ObdCaptureScreen(
                             label = { Text("Adresse MAC du dongle OBD") },
                             placeholder = { Text("AA:BB:CC:DD:EE:FF") },
                             singleLine = true,
-                            enabled = !state.connected && !state.busy,
+                            enabled = !state.connected && !state.busy && !macScanning,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(
@@ -167,7 +202,7 @@ fun ObdCaptureScreen(
                             if (state.connected) {
                                 Button(
                                     onClick = viewModel::disconnect,
-                                    enabled = !state.busy && !state.scanning,
+                                    enabled = !state.busy && !macScanning,
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text("Déconnecter", textAlign = TextAlign.Center)
@@ -175,7 +210,7 @@ fun ObdCaptureScreen(
                             } else {
                                 Button(
                                     onClick = { viewModel.connect(mac) },
-                                    enabled = !state.busy && mac.isNotBlank(),
+                                    enabled = !state.busy && !macScanning && mac.isNotBlank(),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
@@ -183,6 +218,27 @@ fun ObdCaptureScreen(
                                         textAlign = TextAlign.Center,
                                     )
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val allGranted = requiredPermissions.all {
+                                        ContextCompat.checkSelfPermission(context, it) ==
+                                            PackageManager.PERMISSION_GRANTED
+                                    }
+                                    if (allGranted) {
+                                        macPermissionDenied = false
+                                        viewModel.discoverMac()
+                                    } else {
+                                        macPermissionLauncher.launch(requiredPermissions)
+                                    }
+                                },
+                                enabled = !state.connected && !state.busy && !macScanning,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    if (macScanning) "Recherche…" else "MAC auto",
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                         Text(
@@ -196,6 +252,16 @@ fun ObdCaptureScreen(
                         state.message?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
+                        if (macPermissionDenied) {
+                            Text(
+                                "Permissions Bluetooth et localisation requises pour rechercher le dongle OBD.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        macMessage?.let { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -206,54 +272,60 @@ fun ObdCaptureScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Scan des adresses ECU 0x00–0xFF", style = MaterialTheme.typography.titleMedium)
-                        Button(
-                            onClick = viewModel::scanAll,
-                            enabled = state.connected && !state.scanning && !state.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (state.scanning) "Scan en cours…" else "Scanner les adresses",
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                        if (state.scanning || state.scanProgress > 0) {
-                            LinearProgressIndicator(
-                                progress = {
-                                    state.scanProgress.toFloat() /
-                                        state.scanTotal.coerceAtLeast(1).toFloat()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                "${state.scanProgress}/${state.scanTotal} adresses traitées",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                        Text("Requête manuelle UDS 0x22", style = MaterialTheme.typography.titleMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            OutlinedTextField(
-                                value = addressInput,
-                                onValueChange = { addressInput = it },
-                                label = { Text("ECU (hex)") },
-                                singleLine = true,
-                                enabled = !state.busy && !state.scanning,
+                            ExposedDropdownMenuBox(
+                                expanded = ecuMenuExpanded,
+                                onExpandedChange = {
+                                    if (!state.busy) ecuMenuExpanded = !ecuMenuExpanded
+                                },
                                 modifier = Modifier.weight(1f),
-                            )
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedEcu.displayLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("ECU") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = ecuMenuExpanded,
+                                        )
+                                    },
+                                    enabled = !state.busy,
+                                    modifier = Modifier
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                        .fillMaxWidth(),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = ecuMenuExpanded,
+                                    onDismissRequest = { ecuMenuExpanded = false },
+                                ) {
+                                    ObdCaptureFormatting.ecuOptions.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option.displayLabel) },
+                                            onClick = {
+                                                selectedEcu = option
+                                                ecuMenuExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             OutlinedTextField(
                                 value = didInput,
                                 onValueChange = { didInput = it },
                                 label = { Text("DID (hex)") },
                                 singleLine = true,
-                                enabled = !state.busy && !state.scanning,
+                                enabled = !state.busy,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                         Button(
-                            onClick = { viewModel.queryManual(addressInput, didInput) },
-                            enabled = state.connected && !state.busy && !state.scanning,
+                            onClick = { viewModel.queryManual(selectedEcu.ecu.code, didInput) },
+                            enabled = state.connected && !state.busy,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text("Lire UDS 0x22", textAlign = TextAlign.Center)
@@ -290,14 +362,14 @@ fun ObdCaptureScreen(
                                     filePickerActive = true
                                     exportLauncher.launch(export.fileName)
                                 },
-                                enabled = visibleLogs.isNotEmpty() && !state.scanning,
+                                enabled = visibleLogs.isNotEmpty(),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text("Exporter CSV", textAlign = TextAlign.Center)
                             }
                             OutlinedButton(
                                 onClick = viewModel::clearLog,
-                                enabled = visibleLogs.isNotEmpty() && !state.scanning,
+                                enabled = visibleLogs.isNotEmpty(),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text("Vider", textAlign = TextAlign.Center)
@@ -310,7 +382,7 @@ fun ObdCaptureScreen(
             if (visibleLogs.isEmpty()) {
                 item {
                     Text(
-                        "Aucun événement. Connectez le dongle puis lancez un scan ou une requête UDS 0x22.",
+                        "Aucun événement. Connectez le dongle puis lancez une requête UDS 0x22.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -342,10 +414,8 @@ private fun LogEntryCard(entry: ObdCaptureLogEntry) {
             )
             val details = buildList {
                 entry.ecuAddress?.let { address ->
-                    add(
-                        "ECU ${ObdCaptureFormatting.formatEcuAddress(address)} " +
-                            "(${entry.ecuName ?: "Inconnu"})",
-                    )
+                    val name = entry.ecuName ?: ObdCaptureFormatting.ecuName(address)
+                    add("ECU ${ObdCaptureFormatting.formatEcuAddress(address)} ($name)")
                 }
                 entry.did?.let { did -> add("DID ${ObdCaptureFormatting.hex4(did)}") }
                 if (!entry.request.isNullOrBlank()) add("TX ${entry.request}")
@@ -367,7 +437,6 @@ private fun LogEntryCard(entry: ObdCaptureLogEntry) {
 
 private fun eventLabel(event: ObdCaptureEvent): String = when (event) {
     ObdCaptureEvent.CONNECTION -> "Connexion"
-    ObdCaptureEvent.SCAN_ADDRESS -> "Scan adresse"
     ObdCaptureEvent.QUERY -> "Requête UDS 0x22"
     ObdCaptureEvent.ERROR -> "Erreur"
 }

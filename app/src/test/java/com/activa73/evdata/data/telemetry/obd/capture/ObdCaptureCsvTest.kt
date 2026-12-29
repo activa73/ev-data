@@ -33,7 +33,7 @@ class ObdCaptureCsvTest {
             ObdCaptureLogEntry(
                 id = 2,
                 timestampMillis = timestamp + 1_000,
-                event = ObdCaptureEvent.SCAN_ADDRESS,
+                event = ObdCaptureEvent.QUERY,
                 ecuAddress = 0xDA,
                 ecuName = "Superviseur DA",
                 did = 0x012C,
@@ -46,14 +46,14 @@ class ObdCaptureCsvTest {
             ObdCaptureLogEntry(
                 id = 3,
                 timestampMillis = timestamp + 2_000,
-                event = ObdCaptureEvent.SCAN_ADDRESS,
-                ecuAddress = 0x00,
-                ecuName = "Inconnu",
-                did = 0x012C,
-                request = "22 012C",
+                event = ObdCaptureEvent.QUERY,
+                ecuAddress = 0xDB,
+                ecuName = "ECU DB",
+                did = 0x0001,
+                request = "22 0001",
                 result = "aucune_reponse",
                 durationMs = 1_500L,
-                sentFrame = "22 012C",
+                sentFrame = "22 0001",
                 receivedFrame = "NO DATA",
                 message = "NO DATA",
             ),
@@ -91,7 +91,7 @@ class ObdCaptureCsvTest {
         assertEquals(12, rows[1].split(";").size)
         assertTrue(rows[1].contains("connexion"))
         assertTrue(rows[2].contains("0xDA;Superviseur DA;012C;22 012C;reponse_positive;;42;22 012C;62 01 2C 03;"))
-        assertTrue(rows[3].contains("0x00;Inconnu;012C;22 012C;aucune_reponse;;1500;22 012C;NO DATA;NO DATA"))
+        assertTrue(rows[3].contains("0xDB;ECU DB;0001;22 0001;aucune_reponse;;1500;22 0001;NO DATA;NO DATA"))
         assertTrue(rows[4].contains("\"ligne;avec \"\"guillemets\"\"\""))
     }
 
@@ -113,9 +113,9 @@ class ObdCaptureCsvTest {
             ObdCaptureLogEntry(
                 id = 2,
                 timestampMillis = timestamp,
-                event = ObdCaptureEvent.SCAN_ADDRESS,
-                ecuAddress = 0x00,
-                ecuName = "Inconnu",
+                event = ObdCaptureEvent.QUERY,
+                ecuAddress = 0xDB,
+                ecuName = "ECU DB",
                 did = 0x012C,
                 request = "22 012C",
                 result = "aucune_reponse",
@@ -128,7 +128,7 @@ class ObdCaptureCsvTest {
         assertFalse(csv.contains("VF1"))
         val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
         assertEquals(2, rows.size)
-        assertTrue(rows[1].contains("0x00;Inconnu;012C"))
+        assertTrue(rows[1].contains("0xDB;ECU DB;012C"))
     }
 
     @Test

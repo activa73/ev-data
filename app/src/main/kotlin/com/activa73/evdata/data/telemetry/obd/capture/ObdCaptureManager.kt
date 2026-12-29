@@ -9,9 +9,7 @@ import com.activa73.evdata.data.telemetry.obd.ObdTransportFailure
 import com.activa73.evdata.data.telemetry.obd.ObdUdsResponse
 import com.activa73.evdata.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,7 +117,7 @@ class ObdCaptureManager(
             )
         }
         _state.update {
-            it.copy(connected = false, busy = false, scanning = false, message = "Déconnecté")
+            it.copy(connected = false, busy = false, message = "Déconnecté")
         }
     }
 
@@ -134,80 +132,17 @@ class ObdCaptureManager(
                 runCatching { oldTransport.disconnect() }
             }
         }
-        _state.update { it.copy(connected = false, busy = false, scanning = false) }
-    }
-
-    suspend fun scanAll() {
-        if (_state.value.scanning || _state.value.busy) return
-        val activeSession = session
-        if (activeSession == null || !_state.value.connected) {
-            setMessage("Connectez le dongle OBD d'abord.")
-            return
-        }
-
-        _state.update {
-            it.copy(
-                scanning = true,
-                scanProgress = 0,
-                scanTotal = 256,
-                message = "Scan des adresses ECU…",
-            )
-        }
-        var fatalMessage: String? = null
-        try {
-            for (address in 0..0xFF) {
-                currentCoroutineContext().ensureActive()
-                try {
-                    val probe = activeSession.query(address, ObdCaptureFormatting.SCAN_DID)
-                    appendProbe(probe, ObdCaptureEvent.SCAN_ADDRESS)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    val failure = (error as? ObdTransportException)?.failure
-                    val result = if (failure == ObdTransportFailure.TIMEOUT) "timeout" else "erreur"
-                    appendLog(
-                        event = ObdCaptureEvent.SCAN_ADDRESS,
-                        ecuAddress = address,
-                        ecuName = ObdCaptureFormatting.ecuName(address),
-                        did = ObdCaptureFormatting.SCAN_DID,
-                        request = "22 ${ObdCaptureFormatting.hex4(ObdCaptureFormatting.SCAN_DID)}",
-                        result = result,
-                        message = error.message ?: "Erreur de communication OBD",
-                    )
-                    fatalMessage = error.message ?: "Erreur de communication OBD"
-                    break
-                }
-                _state.update { it.copy(scanProgress = address + 1) }
-            }
-            if (fatalMessage == null) {
-                _state.update {
-                    it.copy(
-                        message = "Scan terminé (${it.scanProgress}/${it.scanTotal} adresses).",
-                    )
-                }
-            }
-        } catch (error: CancellationException) {
-            _state.update { it.copy(message = "Scan annulé.") }
-            throw error
-        } finally {
-            _state.update { it.copy(scanning = false) }
-        }
-
-        if (fatalMessage != null) {
-            session = null
-            transport = null
-            deviceAccess.endCapture()
-            runCatching { activeSession.disconnect() }
-            _state.update {
-                it.copy(connected = false, busy = false, message = "Scan interrompu : $fatalMessage")
-            }
-        }
+        _state.update { it.copy(connected = false, busy = false) }
     }
 
     suspend fun queryManual(rawAddress: String, rawDid: String) {
-        val address = ObdCaptureFormatting.parseHexByte(rawAddress)
+        val address = rawAddress.trim().uppercase().let { code ->
+            ObdCaptureFormatting.ecuOptions
+                .firstOrNull { it.ecu.code == code || it.ecu.code == code.removePrefix("0X") }
+                ?.address
+        }
         if (address == null) {
-            setMessage("Adresse ECU invalide (ex. DA).")
+            setMessage("ECU inconnu : choisissez un ECU de la liste.")
             return
         }
         val did = ObdCaptureFormatting.parseDid(rawDid)
@@ -227,7 +162,7 @@ class ObdCaptureManager(
             setMessage(message)
             return
         }
-        if (_state.value.busy || _state.value.scanning) return
+        if (_state.value.busy) return
         val activeSession = session
         if (activeSession == null || !_state.value.connected) {
             setMessage("Connectez le dongle OBD d'abord.")
