@@ -15,6 +15,7 @@ sealed class Screen(val route: String) {
     data object VehicleDetails : Screen("vehicle_details")
     data object Settings : Screen("settings")
     data object SettingsAdvanced : Screen("settings_advanced")
+    data object ObdCapture : Screen("obd_capture")
     data object Notice : Screen("notice")
 
     companion object {

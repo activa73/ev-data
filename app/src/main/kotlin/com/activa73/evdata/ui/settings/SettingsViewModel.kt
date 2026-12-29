@@ -12,6 +12,7 @@ import com.activa73.evdata.data.telemetry.kamereon.buildKamereonDiagnosticSummar
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionState
 import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
 import com.activa73.evdata.data.telemetry.obd.ObdLocalDiagnostic
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -84,6 +85,7 @@ class SettingsViewModel @Inject constructor(
     private val obdDiagnosticsGateway: ObdDiagnosticsGateway,
     private val chargeRepository: ChargeRepository,
     private val detectionStore: TripDetectionStore,
+    private val obdCaptureAccess: ObdCaptureAccess,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -115,6 +117,12 @@ class SettingsViewModel @Inject constructor(
     val obdDiagnosticRunning: StateFlow<Boolean> = _obdDiagnosticRunning.asStateFlow()
 
     val obdConnectionState: StateFlow<ObdConnectionState> = obdDiagnosticsGateway.connectionState
+
+    val obdCaptureUnlocked: StateFlow<Boolean> = obdCaptureAccess.unlocked
+
+    fun unlockObdCapture(code: String): Boolean = obdCaptureAccess.unlock(code)
+
+    fun lockObdCapture() = obdCaptureAccess.lock()
 
     val cloudAccount: StateFlow<CloudAccountState> = cloudAccountRepository.state
         .stateIn(

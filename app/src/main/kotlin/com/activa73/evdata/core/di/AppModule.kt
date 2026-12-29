@@ -31,10 +31,12 @@ import com.activa73.evdata.data.telemetry.VehicleInfoProviderImpl
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.telemetry.obd.BluetoothSppObdTransport
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionSupervisor
+import com.activa73.evdata.data.telemetry.obd.ObdDeviceAccess
 import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
 import com.activa73.evdata.data.telemetry.obd.ObdTelemetryProvider
 import com.activa73.evdata.data.telemetry.obd.ObdTransportFactory
 import com.activa73.evdata.data.telemetry.obd.ObdTransportTimeouts
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureManager
 import com.activa73.evdata.data.trip.TripAutoDetectionManager
 import com.activa73.evdata.data.telemetry.TelemetryProvider
 import com.activa73.evdata.domain.repository.BackupRepository
@@ -201,6 +203,22 @@ abstract class AppModule {
         @Singleton
         fun provideObdConnectionSupervisor(
             transportFactory: ObdTransportFactory,
-        ): ObdConnectionSupervisor = ObdConnectionSupervisor(transportFactory = transportFactory)
+            deviceAccess: ObdDeviceAccess,
+        ): ObdConnectionSupervisor = ObdConnectionSupervisor(
+            transportFactory = transportFactory,
+            deviceAccess = deviceAccess,
+        )
+
+        @Provides
+        @Singleton
+        fun provideObdCaptureManager(
+            transportFactory: ObdTransportFactory,
+            settingsRepository: SettingsRepository,
+            deviceAccess: ObdDeviceAccess,
+        ): ObdCaptureManager = ObdCaptureManager(
+            transportFactory = transportFactory,
+            settingsRepository = settingsRepository,
+            deviceAccess = deviceAccess,
+        )
     }
 }

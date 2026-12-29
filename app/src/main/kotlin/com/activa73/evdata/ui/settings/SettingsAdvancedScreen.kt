@@ -54,6 +54,7 @@ import com.activa73.evdata.data.bluetooth.isLikelyObdAdapterName
 import com.activa73.evdata.data.bluetooth.isLikelyVehicleName
 import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticIssueOrigin
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionStatus
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCapturePin
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.service.tripAutoStartFailureMessage
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,7 @@ import java.util.Locale
 @Composable
 fun SettingsAdvancedScreen(
     onBack: () -> Unit,
+    onOpenObdCapture: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -89,6 +91,9 @@ fun SettingsAdvancedScreen(
     var permissionDenied by remember { mutableStateOf(false) }
     var obdPermissionDenied by remember { mutableStateOf(false) }
     var pendingObdScan by remember { mutableStateOf(false) }
+    var showObdCapturePin by remember { mutableStateOf(false) }
+    var obdCapturePin by remember { mutableStateOf("") }
+    var obdCapturePinError by remember { mutableStateOf<String?>(null) }
 
     val saveReportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain"),
@@ -463,6 +468,16 @@ fun SettingsAdvancedScreen(
                     obdMessage?.let { message ->
                         Text(message, style = MaterialTheme.typography.bodySmall)
                     }
+                    TextButton(
+                        onClick = {
+                            obdCapturePin = ""
+                            obdCapturePinError = null
+                            showObdCapturePin = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("OBD capture")
+                    }
                 }
             }
 
@@ -764,6 +779,79 @@ fun SettingsAdvancedScreen(
         )
     }
 
+    if (showObdCapturePin) {
+        AlertDialog(
+            onDismissRequest = {
+                showObdCapturePin = false
+                obdCapturePin = ""
+                obdCapturePinError = null
+            },
+            title = { Text("OBD capture") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "Code d'accès (4 chiffres)",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = (0 until ObdCapturePin.CODE_LENGTH)
+                            .joinToString(" ") { index ->
+                                if (index < obdCapturePin.length) "●" else "○"
+                            },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    obdCapturePinError?.let { error ->
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    ObdCapturePinKeypad(
+                        onDigit = { digit ->
+                            if (obdCapturePin.length < ObdCapturePin.CODE_LENGTH) {
+                                obdCapturePin += digit
+                                obdCapturePinError = null
+                            }
+                        },
+                        onClear = {
+                            if (obdCapturePin.isNotEmpty()) {
+                                obdCapturePin = obdCapturePin.dropLast(1)
+                                obdCapturePinError = null
+                            }
+                        },
+                        onConfirm = {
+                            if (viewModel.unlockObdCapture(obdCapturePin)) {
+                                showObdCapturePin = false
+                                obdCapturePin = ""
+                                obdCapturePinError = null
+                                onOpenObdCapture()
+                            } else {
+                                obdCapturePin = ""
+                                obdCapturePinError = "Code incorrect"
+                            }
+                        },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showObdCapturePin = false
+                        obdCapturePin = ""
+                        obdCapturePinError = null
+                    },
+                ) {
+                    Text("Annuler")
+                }
+            },
+        )
+    }
+
     obdDiagnostic?.let { diagnostic ->
         AlertDialog(
             onDismissRequest = viewModel::dismissObdDiagnostic,
@@ -800,6 +888,62 @@ fun SettingsAdvancedScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ObdCapturePinKeypad(
+    onDigit: (String) -> Unit,
+    onClear: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val rows = listOf(
+        listOf("1", "2", "3"),
+        listOf("4", "5", "6"),
+        listOf("7", "8", "9"),
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { digit ->
+                    Button(
+                        onClick = { onDigit(digit) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(digit)
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TextButton(
+                onClick = onClear,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Effacer")
+            }
+            Button(
+                onClick = { onDigit("0") },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("0")
+            }
+            Button(
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Valider")
+            }
+        }
     }
 }
 

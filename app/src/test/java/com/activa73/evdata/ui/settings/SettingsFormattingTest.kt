@@ -47,5 +47,9 @@ class SettingsFormattingTest {
             "Circuit OBD ouvert après plusieurs échecs",
             formatObdConnectionIssue(ObdConnectionIssue.CIRCUIT_OPEN),
         )
+        assertEquals(
+            "Capture OBD en cours",
+            formatObdConnectionIssue(ObdConnectionIssue.CAPTURE_ACTIVE),
+        )
     }
 }

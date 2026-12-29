@@ -48,4 +48,5 @@ internal fun formatObdConnectionIssue(issue: ObdConnectionIssue): String? = when
     ObdConnectionIssue.TIMEOUT -> "Délai OBD dépassé"
     ObdConnectionIssue.IO_ERROR -> "Erreur d'entrée/sortie Bluetooth"
     ObdConnectionIssue.PROTOCOL_ERROR -> "Réponse ELM327 invalide"
+    ObdConnectionIssue.CAPTURE_ACTIVE -> "Capture OBD en cours"
 }

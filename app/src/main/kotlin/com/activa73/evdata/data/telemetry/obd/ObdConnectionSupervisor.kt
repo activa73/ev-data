@@ -32,6 +32,7 @@ enum class ObdConnectionIssue {
     TIMEOUT,
     IO_ERROR,
     PROTOCOL_ERROR,
+    CAPTURE_ACTIVE,
 }
 
 data class ObdConnectionState(
@@ -100,6 +101,7 @@ class ObdConnectionSupervisor(
     private val timeProvider: ObdTimeProvider = SystemObdTimeProvider,
     private val timeouts: ObdTransportTimeouts = ObdTransportTimeouts(),
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val deviceAccess: ObdDeviceAccess = ObdDeviceAccess(),
 ) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow(ObdConnectionState(ObdConnectionStatus.DISCONNECTED))
@@ -113,6 +115,10 @@ class ObdConnectionSupervisor(
     private var nextAttemptAtMillis = 0L
     private var circuitOpenUntilMillis = 0L
 
+    init {
+        deviceAccess.registerStandardReleaser { disconnect() }
+    }
+
     suspend fun <T> withConnection(
         macAddress: String,
         block: suspend (ObdElm327Session) -> T,
@@ -125,6 +131,16 @@ class ObdConnectionSupervisor(
             return ObdSupervisorResult.Occupied
         }
         try {
+            if (deviceAccess.isCaptureActive()) {
+                val reason = "Capture OBD en cours"
+                _state.value = ObdConnectionState(
+                    status = ObdConnectionStatus.UNAVAILABLE,
+                    macAddress = normalizedMac,
+                    detail = reason,
+                    issue = ObdConnectionIssue.CAPTURE_ACTIVE,
+                )
+                return ObdSupervisorResult.Unavailable(reason)
+            }
             val now = timeProvider.nowMillis()
             if (lastRequestedMac != normalizedMac) {
                 if (activeSession != null) closeActive()

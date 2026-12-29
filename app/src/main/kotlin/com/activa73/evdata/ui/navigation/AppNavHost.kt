@@ -29,6 +29,7 @@ import com.activa73.evdata.ui.charges.ChargeDetailScreen
 import com.activa73.evdata.ui.charges.ChargesScreen
 import com.activa73.evdata.ui.dashboard.DashboardScreen
 import com.activa73.evdata.ui.notice.NoticeScreen
+import com.activa73.evdata.ui.obdcapture.ObdCaptureScreen
 import com.activa73.evdata.ui.settings.SettingsAdvancedScreen
 import com.activa73.evdata.ui.settings.SettingsScreen
 import com.activa73.evdata.ui.stats.StatsScreen
@@ -158,7 +159,13 @@ fun AppNavHost() {
                 )
             }
             composable(Screen.SettingsAdvanced.route) {
-                SettingsAdvancedScreen(onBack = { navController.popBackStack() })
+                SettingsAdvancedScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenObdCapture = { navController.navigate(Screen.ObdCapture.route) },
+                )
+            }
+            composable(Screen.ObdCapture.route) {
+                ObdCaptureScreen(onClose = { navController.popBackStack() })
             }
             composable(Screen.Notice.route) {
                 NoticeScreen(onBack = { navController.popBackStack() })
