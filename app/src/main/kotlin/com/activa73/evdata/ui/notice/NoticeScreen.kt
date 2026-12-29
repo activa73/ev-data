@@ -18,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.activa73.evdata.BuildConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +41,27 @@ fun NoticeScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "EV Data ${BuildConfig.VERSION_NAME} " +
+                            "(versionCode ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Date de compilation : ${BuildConfig.BUILD_DATE}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
             NoticeCard(
                 title = "À quoi sert EV Data ?",
                 body = "EV Data est une application compagnon pour véhicule électrique. " +
@@ -51,7 +73,7 @@ fun NoticeScreen(
                 body = "Il affiche les informations du véhicule (statut, batterie, autonomie, kilométrage), " +
                     "la fraîcheur des données et le dernier trajet enregistré. " +
                     "L’icône Actualiser relance une lecture de la télémétrie, et la carte du véhicule ouvre ses détails. " +
-                    "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; l’icône Réglages ouvre les Réglages et la Notice. " +
+                    "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; l’icône Réglages ouvre les Réglages et l’icône ? ouvre cette notice. " +
                     "Un widget Android peut aussi afficher les informations essentielles sur l’écran d’accueil.",
             )
             NoticeCard(
@@ -59,7 +81,8 @@ fun NoticeScreen(
                 body = "Appuyez sur le bouton vert « Démarrer le trajet » pour lancer l’enregistrement GPS, " +
                     "puis sur le bouton rouge « Arrêter le trajet » à l’arrivée. " +
                     "Un trajet peut aussi démarrer automatiquement lorsque la télémétrie détecte un déplacement hors charge, " +
-                    "et s’arrêter après une immobilisation prolongée (10 minutes par défaut). " +
+                    "et s’arrêter après une immobilisation prolongée (2 minutes par défaut, " +
+                    "10 minutes si le Bluetooth du véhicule reste connecté). " +
                     "L’enregistrement nécessite la localisation précise et affiche une notification permanente.",
             )
             NoticeCard(

@@ -104,6 +104,7 @@ fun AppNavHost() {
                     },
                     onOpenVehicleDetails = { navController.navigate(Screen.VehicleDetails.route) },
                     onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                    onOpenNotice = { navController.navigate(Screen.Notice.route) },
                     onOpenAutoDetectionSettings = {
                         navController.navigate(Screen.SettingsAdvanced.route)
                     },
@@ -155,7 +156,6 @@ fun AppNavHost() {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenAdvanced = { navController.navigate(Screen.SettingsAdvanced.route) },
-                    onOpenNotice = { navController.navigate(Screen.Notice.route) },
                 )
             }
             composable(Screen.SettingsAdvanced.route) {

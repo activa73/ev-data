@@ -1,3 +1,6 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.Properties
 
 plugins {
@@ -21,6 +24,7 @@ val versionProperties = Properties().apply {
 }
 val appVersionCode = versionProperties.getProperty("VERSION_CODE")?.toIntOrNull() ?: 1
 val appVersionName = versionProperties.getProperty("VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "0.1.0"
+val buildDate = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date())
 val releaseKeystoreProperties = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
@@ -38,6 +42,7 @@ android {
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPABASE_URL", "\"${configValue("supabase.url")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${configValue("supabase.anonKey")}\"")

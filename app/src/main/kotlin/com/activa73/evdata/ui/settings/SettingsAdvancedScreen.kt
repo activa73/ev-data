@@ -438,7 +438,7 @@ fun SettingsAdvancedScreen(
                                 text = if (obdScanState.scanning) {
                                     "Recherche…"
                                 } else {
-                                    "Recherche MAC OBD"
+                                    "Recherche MAC"
                                 },
                                 textAlign = TextAlign.Center,
                             )
@@ -822,20 +822,15 @@ fun SettingsAdvancedScreen(
                                 obdCapturePinError = "Code incorrect"
                             }
                         },
+                        onCancel = {
+                            showObdCapturePin = false
+                            obdCapturePin = ""
+                            obdCapturePinError = null
+                        },
                     )
                 }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showObdCapturePin = false
-                        obdCapturePin = ""
-                        obdCapturePinError = null
-                    },
-                ) {
-                    Text("Annuler")
-                }
-            },
+            confirmButton = {},
         )
     }
 
@@ -846,6 +841,7 @@ private fun ObdCapturePinKeypad(
     onDigit: (String) -> Unit,
     onClear: () -> Unit,
     onConfirm: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     val rows = listOf(
         listOf("1", "2", "3"),
@@ -887,12 +883,18 @@ private fun ObdCapturePinKeypad(
             ) {
                 Text("0")
             }
-            Button(
-                onClick = onConfirm,
+            TextButton(
+                onClick = onCancel,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Valider")
+                Text("Annuler")
             }
+        }
+        Button(
+            onClick = onConfirm,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Valider", textAlign = TextAlign.Center)
         }
     }
 }

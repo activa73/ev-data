@@ -65,6 +65,7 @@ fun DashboardScreen(
     onOpenCharge: (String) -> Unit,
     onOpenVehicleDetails: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenNotice: () -> Unit,
     onOpenAutoDetectionSettings: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
@@ -219,6 +220,12 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.Filled.Settings,
                             contentDescription = "Réglages",
+                        )
+                    }
+                    IconButton(onClick = onOpenNotice) {
+                        Text(
+                            text = "?",
+                            style = MaterialTheme.typography.titleLarge,
                         )
                     }
                 },

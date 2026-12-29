@@ -64,7 +64,6 @@ import java.util.Locale
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAdvanced: () -> Unit,
-    onOpenNotice: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
 ) {
@@ -360,13 +359,6 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Avancé")
-            }
-
-            Button(
-                onClick = onOpenNotice,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Notice")
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
