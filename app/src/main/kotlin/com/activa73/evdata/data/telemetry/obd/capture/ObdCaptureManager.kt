@@ -60,6 +60,7 @@ class ObdCaptureManager(
         _state.update { it.copy(busy = true, message = "Connexion au dongle OBD…") }
         var createdTransport: ObdTransport? = null
         try {
+            sleep(STANDARD_RELEASE_SETTLE_MS)
             val newTransport = transportFactory.create(mac)
             createdTransport = newTransport
             val newSession = ObdCaptureSession(
@@ -549,6 +550,7 @@ class ObdCaptureManager(
     companion object {
         const val MIN_INTERVAL_MS = 50L
         const val MAX_SERIES_ENTRIES = 100_000
+        private const val STANDARD_RELEASE_SETTLE_MS = 250L
         private const val MAX_LOG_ENTRIES = 5000
     }
 }

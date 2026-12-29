@@ -386,16 +386,20 @@ class ObdConnectionSupervisorTest {
     @Test
     fun `classement des erreurs rfcomm`() {
         assertEquals(
-            ObdTransportFailure.OCCUPIED,
+            ObdTransportFailure.CONNECT_FAILED,
             classifySppConnectError(java.io.IOException("read failed, socket might closed")),
         )
         assertEquals(
-            ObdTransportFailure.OCCUPIED,
+            ObdTransportFailure.CONNECT_FAILED,
             classifySppConnectError(java.io.IOException("Connection refused")),
         )
         assertEquals(
             ObdTransportFailure.OCCUPIED,
             classifySppConnectError(java.io.IOException("device busy")),
+        )
+        assertEquals(
+            ObdTransportFailure.OCCUPIED,
+            classifySppConnectError(java.io.IOException("socket in use")),
         )
         assertEquals(
             ObdTransportFailure.CONNECT_FAILED,

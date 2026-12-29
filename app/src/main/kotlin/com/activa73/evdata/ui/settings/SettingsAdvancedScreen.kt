@@ -407,7 +407,7 @@ fun SettingsAdvancedScreen(
                     OutlinedTextField(
                         value = obdMac,
                         onValueChange = { obdMac = it },
-                        label = { Text("Adresse MAC du dongle OBD") },
+                        label = { Text("Adresse Bluetooth MAC du dongle OBD") },
                         placeholder = { Text("AA:BB:CC:DD:EE:FF") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),

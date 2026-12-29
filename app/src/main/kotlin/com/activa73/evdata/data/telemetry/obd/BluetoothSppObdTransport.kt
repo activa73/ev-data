@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
@@ -160,7 +161,8 @@ class BluetoothSppObdTransport(
         val errors = mutableListOf<Exception>()
         var occupied = false
 
-        for (factory in factories) {
+        for ((index, factory) in factories.withIndex()) {
+            if (index > 0) delay(SOCKET_RETRY_DELAY_MS)
             val candidate = try {
                 factory()
             } catch (error: SecurityException) {
@@ -282,6 +284,7 @@ class BluetoothSppObdTransport(
 
     companion object {
         private const val TAG = "ObdSppTransport"
+        private const val SOCKET_RETRY_DELAY_MS = 300L
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val MAX_DRAIN_BYTES = 4096
         private const val MAX_RESPONSE_CHARS = 4096
@@ -295,12 +298,6 @@ internal fun classifySppConnectError(error: IOException): ObdTransportFailure {
         "busy",
         "occupied",
         "in use",
-        "refused",
-        "read failed",
-        "socket might closed",
-        "socket closed",
-        "connection reset",
-        "connection abort",
     )
     return if (occupiedMarkers.any { message.contains(it) }) {
         ObdTransportFailure.OCCUPIED
