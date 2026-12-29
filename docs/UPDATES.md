@@ -20,8 +20,8 @@ supprimés à la publication).
 - Trajets : arrêt automatique après 2 min d’immobilité (10 min si Bluetooth
   véhicule connecté), confirmation de déconnexion Bluetooth à 20 s, drapeaux de
   carte réduits, légende Conso / Regen (rouge/vert/bleu).
-- Suppressions : diagnostic OBD complet local (`DIAG_ALL`), bloc « À propos » des
-  Réglages, bouton Notice des Réglages, ancien bouton MAC auto d’OBD capture.
+- Suppressions : diagnostic OBD complet local, bloc « À propos » des Réglages,
+  bouton Notice des Réglages, ancien bouton MAC auto d’OBD capture.
 
 ## 1. Construire une release
 
@@ -182,11 +182,11 @@ Kamereon par défaut, sans repli Mock.
 - **0.2.87** : ajout du logo devant « EV Data » dans le widget.
 - **0.2.88** : suppression du retour à la ligne de l’autonomie restante dans les statistiques.
 - **0.2.89** : ajustement des libellés statistiques pour éviter les retours à la ligne, renommage en « Autonomie à 100 % ».
-- **0.3.1** : socle OBD2 en lecture seule (Vgate vLinker MC, Bluetooth SPP), superviseur unique avec backoff/circuit breaker, télémétrie OBD prioritaire avec repli Kamereon et TTL, réglages OBD/MAC dongle, diagnostic local `DIAG_ALL` en mémoire et badge de provenance.
-- **0.3.2** : recherche automatique de la MAC du dongle OBD (détection au démarrage + bouton « Recherche MAC OBD ») et affichage en direct de la vitesse OBD sur l’accueil pendant le roulage.
+- **0.3.1** : socle OBD2 en lecture seule (Bluetooth SPP), superviseur unique avec backoff/circuit breaker, télémétrie OBD prioritaire avec repli Kamereon et TTL, réglages OBD/MAC dongle et badge de provenance.
+- **0.3.2** : recherche automatique de la MAC du dongle OBD (détection au démarrage et bouton de recherche MAC).
 - **0.3.3** : l’échelle de la carte vitesse démarre à 0 km/h, sans afficher ce libellé dans la légende.
-- **0.3.4** : page cachée `OBD capture` (accès PIN local depuis Réglages avancés, session SPP dédiée, scan ECU `0x00`–`0xFF`, requêtes UDS `0x22` en lecture seule, journal mémoire et export CSV filtré), avec verrou d’accès partagé avec l’OBD standard.
-- **0.3.5** : `OBD capture` sans scan automatique — requêtes manuelles UDS `0x22` avec menu déroulant des ECU connus, et bouton `MAC auto` à côté de `Connecter` pour détecter l’adresse MAC du dongle.
+- **0.3.4** : page cachée `OBD capture` (accès PIN local depuis Réglages avancés, session SPP dédiée, requêtes UDS `0x22` en lecture seule, journal mémoire et export CSV filtré), avec verrou d’accès partagé avec l’OBD standard.
+- **0.3.5** : `OBD capture` — requêtes manuelles UDS `0x22` avec menu déroulant des ECU connus.
 - **0.3.6** : menu ECU simplifié (`ECU (hex)` avec adresses sans préfixe `0x`) et champ `Nom` en lecture seule affichant le nom du calculateur sélectionné.
 - **0.3.7** : `OBD capture` enrichi — import `.csv` et `.csp` Car Scanner détecté par extension, liste de paramètres sélectionnables, lecture continue UDS `0x22` (200 ms min., trame brute et valeur brute), export série dédié, enregistrement microphone optionnel lié à l’export série, et affichage compact `ECU DID - nom`.
-- **0.3.8** : fiabilisation de la connexion OBD au vLinker MC — repli socket SPP sécurisé/non sécurisé, enregistrement immédiat de la MAC au toucher d’un appareil détecté, `ATFCSM1` tolérée si refusée (`?`), et affichage du détail des erreurs de connexion/initialisation.
+- **0.3.8** : fiabilisation de la connexion OBD2 — repli socket SPP sécurisé/non sécurisé, enregistrement immédiat de la MAC au toucher d’un appareil détecté, `ATFCSM1` tolérée si refusée (`?`), et affichage du détail des erreurs de connexion/initialisation.

@@ -154,7 +154,6 @@ class ObdCaptureCsvTest {
                 ecuAddress = 0xDB,
                 did = 0x9001,
                 parameterName = "Charge réelle, pack",
-                rawValue = "3000",
                 rawFrame = "62 90 01 0B B8",
                 durationMs = 37L,
                 sentFrame = "22 9001",
@@ -165,7 +164,6 @@ class ObdCaptureCsvTest {
                 ecuAddress = 0xDA,
                 did = 0xF802,
                 parameterName = "VIN",
-                rawValue = "123",
                 rawFrame = "62 F8 02 7B",
             ),
             ObdCaptureSeriesEntry(
@@ -174,7 +172,6 @@ class ObdCaptureCsvTest {
                 ecuAddress = 0xDA,
                 did = 0x0001,
                 parameterName = "Nom;avec \"guillemets\"",
-                rawValue = "",
                 rawFrame = "NO DATA",
                 durationMs = 12L,
                 sentFrame = "22 0001",

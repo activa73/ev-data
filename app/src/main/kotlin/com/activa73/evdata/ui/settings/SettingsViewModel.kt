@@ -10,7 +10,7 @@ import com.activa73.evdata.data.telemetry.kamereon.KamereonDiagnosticSummary
 import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.telemetry.kamereon.buildKamereonDiagnosticSummary
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionState
-import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
+import com.activa73.evdata.data.telemetry.obd.ObdConnectionGateway
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -81,7 +81,7 @@ class SettingsViewModel @Inject constructor(
     private val cloudAccountRepository: CloudAccountRepository,
     private val kamereonTelemetryProvider: KamereonTelemetryProvider,
     private val telemetryRepository: TelemetryRepository,
-    private val obdDiagnosticsGateway: ObdDiagnosticsGateway,
+    private val obdConnectionGateway: ObdConnectionGateway,
     private val chargeRepository: ChargeRepository,
     private val detectionStore: TripDetectionStore,
     private val obdCaptureAccess: ObdCaptureAccess,
@@ -109,7 +109,7 @@ class SettingsViewModel @Inject constructor(
     private val _obdMessage = MutableStateFlow<String?>(null)
     val obdMessage: StateFlow<String?> = _obdMessage.asStateFlow()
 
-    val obdConnectionState: StateFlow<ObdConnectionState> = obdDiagnosticsGateway.connectionState
+    val obdConnectionState: StateFlow<ObdConnectionState> = obdConnectionGateway.connectionState
 
     val obdCaptureUnlocked: StateFlow<Boolean> = obdCaptureAccess.unlocked
 
@@ -479,7 +479,7 @@ class SettingsViewModel @Inject constructor(
     fun saveObdDeviceMac(mac: String) {
         viewModelScope.launch {
             settingsRepository.setObdDeviceMacAddress(mac)
-            obdDiagnosticsGateway.resetCircuitBreaker()
+            obdConnectionGateway.resetCircuitBreaker()
             _obdMessage.value = if (mac.trim().isNotEmpty()) {
                 "Adresse MAC du dongle OBD enregistrée."
             } else {
@@ -490,7 +490,7 @@ class SettingsViewModel @Inject constructor(
 
     fun resetObdConnection() {
         viewModelScope.launch {
-            obdDiagnosticsGateway.resetCircuitBreaker()
+            obdConnectionGateway.resetCircuitBreaker()
             _obdMessage.value = "Connexion OBD réinitialisée."
         }
     }

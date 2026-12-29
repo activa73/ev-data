@@ -35,7 +35,7 @@ class ObdTelemetryProvider(
     private val supervisor: ObdConnectionSupervisor,
     private val nowProvider: () -> Instant,
     private val pollIntervalMs: Long,
-) : TelemetryProvider, ObdDiagnosticsGateway {
+) : TelemetryProvider, ObdConnectionGateway {
 
     @Inject
     constructor(

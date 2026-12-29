@@ -309,7 +309,6 @@ data class ObdCaptureSeriesEntry(
     val ecuAddress: Int,
     val did: Int,
     val parameterName: String,
-    val rawValue: String,
     val rawFrame: String,
     val ecuName: String? = null,
     val nrc: Int? = null,

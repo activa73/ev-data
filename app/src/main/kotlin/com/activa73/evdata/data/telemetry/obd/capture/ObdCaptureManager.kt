@@ -328,7 +328,6 @@ class ObdCaptureManager(
             ecuAddress = parameter.address,
             did = parameter.did,
             parameterName = parameter.name,
-            rawValue = rawValue,
             rawFrame = rawFrame,
             ecuName = ObdCaptureFormatting.ecuName(parameter.address),
             nrc = ObdCaptureFormatting.nrcOf(response),
