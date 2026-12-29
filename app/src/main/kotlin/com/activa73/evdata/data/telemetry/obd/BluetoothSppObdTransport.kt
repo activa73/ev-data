@@ -3,11 +3,13 @@ package com.activa73.evdata.data.telemetry.obd
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -80,60 +82,7 @@ class BluetoothSppObdTransport(
         }
         runCatching { if (adapter.isDiscovering) adapter.cancelDiscovery() }
 
-        val newSocket = try {
-            device.createRfcommSocketToServiceRecord(SPP_UUID)
-        } catch (error: SecurityException) {
-            throw ObdTransportException(
-                ObdTransportFailure.PERMISSION_DENIED,
-                "Permission Bluetooth refusée à la création du socket SPP",
-                error,
-            )
-        } catch (error: IOException) {
-            throw ObdTransportException(
-                ObdTransportFailure.CONNECT_FAILED,
-                "Impossible de créer le socket SPP : ${error.message ?: "erreur inconnue"}",
-                error,
-            )
-        }
-
-        try {
-            withTimeout(timeouts.connectTimeoutMs) {
-                runInterruptible(ioDispatcher) { newSocket.connect() }
-            }
-        } catch (error: TimeoutCancellationException) {
-            closeQuietly(newSocket)
-            throw ObdTransportException(
-                ObdTransportFailure.CONNECT_FAILED,
-                "Délai de connexion SPP dépassé (dongle occupé ou hors portée)",
-                error,
-            )
-        } catch (error: SecurityException) {
-            closeQuietly(newSocket)
-            throw ObdTransportException(
-                ObdTransportFailure.PERMISSION_DENIED,
-                "Permission Bluetooth refusée pendant la connexion SPP",
-                error,
-            )
-        } catch (error: IOException) {
-            closeQuietly(newSocket)
-            val failure = classifySppConnectError(error)
-            val detail = if (failure == ObdTransportFailure.OCCUPIED) {
-                "Socket SPP déjà occupé par un autre appareil ou une autre application"
-            } else {
-                "Connexion SPP impossible : ${error.message ?: "erreur inconnue"}"
-            }
-            throw ObdTransportException(failure, detail, error)
-        } catch (error: CancellationException) {
-            closeQuietly(newSocket)
-            throw error
-        } catch (error: Exception) {
-            closeQuietly(newSocket)
-            throw ObdTransportException(
-                ObdTransportFailure.CONNECT_FAILED,
-                "Connexion SPP impossible : ${error.message ?: "erreur inconnue"}",
-                error,
-            )
-        }
+        val newSocket = connectSocket(device)
 
         val streams = try {
             newSocket.inputStream to newSocket.outputStream
@@ -199,6 +148,90 @@ class BluetoothSppObdTransport(
         }
     }
 
+    private suspend fun connectSocket(device: BluetoothDevice): BluetoothSocket {
+        val secureFactory = { device.createRfcommSocketToServiceRecord(SPP_UUID) }
+        val insecureFactory = { device.createInsecureRfcommSocketToServiceRecord(SPP_UUID) }
+        val bonded = device.bondState == BluetoothDevice.BOND_BONDED
+        val factories = if (bonded) {
+            listOf(secureFactory, insecureFactory)
+        } else {
+            listOf(insecureFactory, secureFactory)
+        }
+        val errors = mutableListOf<Exception>()
+        var occupied = false
+
+        for (factory in factories) {
+            val candidate = try {
+                factory()
+            } catch (error: SecurityException) {
+                throw ObdTransportException(
+                    ObdTransportFailure.PERMISSION_DENIED,
+                    "Permission Bluetooth refusée à la création du socket SPP",
+                    error,
+                )
+            } catch (error: IOException) {
+                errors += error
+                continue
+            }
+            try {
+                withTimeout(timeouts.connectTimeoutMs) {
+                    runInterruptible(ioDispatcher) { candidate.connect() }
+                }
+                return candidate
+            } catch (error: TimeoutCancellationException) {
+                closeQuietly(candidate)
+                errors += ObdTransportException(
+                    ObdTransportFailure.CONNECT_FAILED,
+                    "Délai de connexion SPP dépassé (dongle occupé ou hors portée)",
+                    error,
+                )
+            } catch (error: SecurityException) {
+                closeQuietly(candidate)
+                throw ObdTransportException(
+                    ObdTransportFailure.PERMISSION_DENIED,
+                    "Permission Bluetooth refusée pendant la connexion SPP",
+                    error,
+                )
+            } catch (error: IOException) {
+                closeQuietly(candidate)
+                if (classifySppConnectError(error) == ObdTransportFailure.OCCUPIED) {
+                    occupied = true
+                }
+                errors += error
+            } catch (error: CancellationException) {
+                closeQuietly(candidate)
+                throw error
+            } catch (error: Exception) {
+                closeQuietly(candidate)
+                errors += error
+            }
+        }
+
+        val failure = if (occupied) {
+            ObdTransportFailure.OCCUPIED
+        } else {
+            ObdTransportFailure.CONNECT_FAILED
+        }
+        val details = errors
+            .mapNotNull { it.message?.takeIf(String::isNotBlank) ?: it.javaClass.simpleName }
+            .distinct()
+            .joinToString(" | ")
+            .ifBlank { "erreur inconnue" }
+        val base = if (failure == ObdTransportFailure.OCCUPIED) {
+            "Socket SPP déjà occupé par un autre appareil ou une autre application"
+        } else {
+            "Connexion SPP impossible"
+        }
+        val pairingHint = if (!bonded) {
+            "Dongle non appairé : appairez-le dans les réglages Bluetooth Android (code 1234). "
+        } else {
+            ""
+        }
+        val message = "$pairingHint$base : $details"
+        Log.w(TAG, "Échec connexion SPP $macAddress : $message")
+        throw ObdTransportException(failure, message, errors.lastOrNull())
+    }
+
     override suspend fun disconnect() {
         closeSocket()
     }
@@ -248,6 +281,7 @@ class BluetoothSppObdTransport(
     }
 
     companion object {
+        private const val TAG = "ObdSppTransport"
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val MAX_DRAIN_BYTES = 4096
         private const val MAX_RESPONSE_CHARS = 4096

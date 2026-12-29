@@ -68,6 +68,24 @@ class ObdCaptureSessionTest {
     }
 
     @Test
+    fun `atfcsm1 refuse par le vlinker ne bloque pas la session de capture`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when (command) {
+                    "ATZ" -> "ELM327 v2.3\r\r>"
+                    "ATFCSM1" -> "?\r\r>"
+                    else -> "OK\r\r>"
+                }
+            },
+        )
+        val session = ObdCaptureSession(transport, timeouts, sleep = {})
+        session.connectAndInitialize()
+
+        assertEquals("ELM327 v2.3", session.adapterVersion)
+        assertTrue(transport.commands.contains("ATFCSM1"))
+    }
+
+    @Test
     fun `did bloque nest jamais envoye sur le bus`() = runBlocking {
         val transport = FakeObdTransport()
         val session = ObdCaptureSession(transport, timeouts, sleep = {})

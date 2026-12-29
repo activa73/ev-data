@@ -83,6 +83,26 @@ class ObdElm327SessionTest {
     }
 
     @Test
+    fun `atfcsm1 refuse par le vlinker ne bloque pas l initialisation`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when (command) {
+                    "ATZ" -> "ELM327 v2.3\r\r>"
+                    "ATFCSM1" -> "?\r\r>"
+                    else -> "OK\r\r>"
+                }
+            },
+        )
+        val session = ObdElm327Session(transport, timeouts) {}
+        transport.connect()
+
+        session.initialize()
+
+        assertEquals("ELM327 v2.3", session.adapterVersion)
+        assertTrue(transport.commands.contains("ATFCSM1"))
+    }
+
+    @Test
     fun `reponse negative 7F 22 31 est retournee sans exception`() = runBlocking {
         val transport = FakeObdTransport(
             elmHandlerWith(mapOf("221234" to "7F 22 31\r\r>")),

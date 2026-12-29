@@ -398,7 +398,7 @@ fun SettingsAdvancedScreen(
                     }
                     if (obdScanState.candidates.isNotEmpty()) {
                         Text(
-                            "Appareils détectés (touchez pour utiliser l'adresse) :",
+                            "Appareils détectés (touchez pour enregistrer l'adresse) :",
                             style = MaterialTheme.typography.titleSmall,
                         )
                         obdScanState.candidates.forEach { candidate ->
@@ -406,7 +406,10 @@ fun SettingsAdvancedScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { obdMac = candidate.address }
+                                    .clickable {
+                                        obdMac = candidate.address
+                                        viewModel.saveObdDeviceMac(candidate.address)
+                                    }
                                     .padding(vertical = 4.dp),
                             ) {
                                 Text(
@@ -435,6 +438,13 @@ fun SettingsAdvancedScreen(
                             text = issueLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    obdConnectionState.detail?.takeIf { it.isNotBlank() }?.let { detail ->
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     formatObdRetryDelay(obdConnectionState.retryAfterMs)?.let { delayLabel ->

@@ -323,7 +323,8 @@ class ObdConnectionSupervisor(
             return ObdConnectionState(
                 status = ObdConnectionStatus.UNAVAILABLE,
                 macAddress = macAddress,
-                detail = "Circuit OBD ouvert après $consecutiveFailures échec(s)",
+                detail = "Circuit OBD ouvert après $consecutiveFailures échec(s) : " +
+                    (error.message ?: "erreur inconnue"),
                 issue = ObdConnectionIssue.CIRCUIT_OPEN,
                 retryAfterMs = circuitRemaining,
             )

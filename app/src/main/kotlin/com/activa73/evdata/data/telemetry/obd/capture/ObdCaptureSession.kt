@@ -65,7 +65,7 @@ class ObdCaptureSession(
 
         for (command in INIT_COMMANDS) {
             val response = transport.exchange(command, timeouts.atTimeoutMs)
-            if (!isOk(response)) {
+            if (!isOk(response) && command !in OPTIONAL_INIT_COMMANDS) {
                 throw ObdTransportException(
                     ObdTransportFailure.PROTOCOL_ERROR,
                     "Commande d'initialisation refusée ($command) : ${response.trim()}",
@@ -166,5 +166,8 @@ class ObdCaptureSession(
             "ATFCSD300000",
             "ATFCSM1",
         )
+
+        /** Certains vLinker MC refusent `ATFCSM1` (`?`) : le mode flux par défaut reste utilisable. */
+        val OPTIONAL_INIT_COMMANDS: Set<String> = setOf("ATFCSM1")
     }
 }
