@@ -74,6 +74,7 @@ fun NoticeScreen(
                     "la fraîcheur des données et le dernier trajet enregistré. " +
                     "L’icône Actualiser relance une lecture de la télémétrie, et la carte du véhicule ouvre ses détails. " +
                     "La barre du bas donne accès à Accueil, Trajets, Recharges et Stats ; l’icône Réglages ouvre les Réglages et l’icône ? ouvre cette notice. " +
+                    "En cas de synchronisation en attente, la flèche circulaire devant la pastille relance immédiatement la synchronisation. " +
                     "Un widget Android peut aussi afficher les informations essentielles sur l’écran d’accueil.",
             )
             NoticeCard(
@@ -91,11 +92,29 @@ fun NoticeScreen(
                     "(Semaine, Mois, Année, Total) et par catégorie (Tous, PERSO, PRO). " +
                     "Le total en haut résume la distance, la durée, la consommation moyenne et le coût. " +
                     "Un appui sur une carte ouvre le détail : carte du parcours avec modes Vitesse, Dénivelé " +
-                    "et Conso / Regen, dégradés de couleurs et légende compacte, ainsi que les courbes vitesse, " +
-                    "puissance et altitude. Sur la carte, touchez un point pour le retrouver sur le graphique ; " +
+                    "et Conso / Regen. Les extrémités sont marquées par un drapeau vert au départ et un drapeau à damier à l’arrivée. " +
+                    "En mode Conso / Regen, la légende indique rouge = consommation, vert = régénération, bleu = quasi roue libre. " +
+                    "Le détail affiche aussi les courbes vitesse, puissance et altitude. Sur la carte, touchez un point pour le retrouver sur le graphique ; " +
                     "sur le graphique, pincez à deux doigts pour zoomer, déplacez à deux doigts pour parcourir " +
                     "le trajet et utilisez « Réinitialiser » pour revenir à la vue complète. " +
                     "Un appui long sur un trajet permet de le supprimer.",
+            )
+            NoticeCard(
+                title = "Télémétrie OBD2",
+                body = "Dans « Réglages avancés », la source de télémétrie peut être Renault Kamereon ou OBD2. " +
+                    "Pour OBD2, recherchez et enregistrez l’adresse MAC du dongle Bluetooth SPP, activez la télémétrie OBD2, " +
+                    "puis utilisez « Réinitialiser la connexion OBD » en cas de besoin. " +
+                    "La lecture est strictement en lecture seule UDS 0x22 ; les DIDs exclus et le VIN sont filtrés. " +
+                    "L’état de connexion, le détail et le motif d’une erreur éventuelle sont affichés dans la carte OBD2.",
+            )
+            NoticeCard(
+                title = "OBD capture",
+                body = "« OBD capture » est un outil de diagnostic avancé accessible depuis « Réglages avancés » avec un code d’accès. " +
+                    "Il utilise l’adresse MAC OBD enregistrée dans les réglages. La lecture simple interroge un ECU et un DID UDS 0x22 et affiche le résultat sous le champ DID ; " +
+                    "le journal brut conserve les requêtes en mémoire. " +
+                    "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés, puis un ou plusieurs paramètres sélectionnés pour une lecture continue " +
+                    "(cadence réglable, 50 ms minimum). L’écran « Exporter série continue » produit un CSV et, si l’option microphone est cochée, un fichier audio .m4a de même nom. " +
+                    "Les journaux et l’audio restent locaux, en mémoire ou dans le stockage de l’application, sans envoi cloud.",
             )
             NoticeCard(
                 title = "Recharges",
@@ -125,7 +144,7 @@ fun NoticeScreen(
                 title = "Données, confidentialité et synchronisation",
                 body = "Les trajets et recharges sont enregistrés d’abord localement sur le téléphone (mode hors-ligne), " +
                     "puis synchronisés avec votre espace Supabase lorsqu’une connexion est disponible. " +
-                    "Le statut de synchronisation est indiqué sur les cartes et dans les journaux. " +
+                    "Le statut de synchronisation est indiqué sur les cartes et dans les journaux ; une flèche circulaire permet de relancer une synchronisation en attente. " +
                     "La sauvegarde et la restauration permettent d’exporter ou d’importer les trajets, recharges et réglages " +
                     "(sans les identifiants Renault ni le compte partagé).",
             )
@@ -133,10 +152,10 @@ fun NoticeScreen(
                 title = "Réglages et personnalisation",
                 body = "Dans « Réglages », choisissez la couleur de l’interface, le prénom du conducteur, le compte partagé, " +
                     "les identifiants My Renault, les tarifs d’électricité et les notifications. " +
-                    "Dans « Avancé », configurez la source de télémétrie (Mock de démonstration ou Renault Kamereon), " +
-                    "les paramètres Renault avancés, le diagnostic Kamereon avec résumé lisible des erreurs, " +
-                    "l’adresse MAC Bluetooth du véhicule, le démarrage automatique des trajets et les autorisations " +
-                    "ou l’optimisation batterie nécessaires.",
+                    "Dans « Avancé », configurez la source de télémétrie (Mock de démonstration, Renault Kamereon ou OBD2), " +
+                    "la configuration Renault avancée, le diagnostic Kamereon avec résumé lisible des erreurs, " +
+                    "l’adresse MAC du dongle OBD, l’accès à OBD capture, l’adresse MAC Bluetooth du véhicule, " +
+                    "le démarrage automatique des trajets et les autorisations ou l’optimisation batterie nécessaires.",
             )
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -160,7 +179,7 @@ fun NoticeScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
-                        text = "Les données véhicule proviennent de l’API Renault Kamereon ou de sources locales " +
+                        text = "Les données véhicule proviennent de l’API Renault Kamereon, du dongle OBD2 ou de sources locales " +
                             "(GPS, saisie manuelle) et peuvent être incomplètes ou indisponibles. " +
                             "L’application ne contrôle pas le véhicule et ne remplace pas les dispositifs officiels " +
                             "de sécurité ou de régulation de recharge.",
