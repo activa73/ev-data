@@ -214,6 +214,7 @@ object ObdCaptureParameterImport {
 /** Parseur des relevés Car Scanner `.csp` (tableau JSON de PID UDS 0x22). */
 object ObdCaptureCarScannerCsp {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val trailingCodeSuffix = Regex("""\s*\[[0-9A-F]{2}\s+[0-9A-F]{4}]\s*$""", RegexOption.IGNORE_CASE)
 
     fun parse(content: String): ObdCaptureImportResult {
         val elements = try {
@@ -267,6 +268,8 @@ object ObdCaptureCarScannerCsp {
             }
             val name = entry.stringField("NM")
                 .ifBlank { entry.stringField("SNM") }
+                .replace(trailingCodeSuffix, "")
+                .trim()
                 .ifBlank { ObdCaptureFormatting.hex4(did) }
             parameters += ObdCaptureParameter(
                 key = key,

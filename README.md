@@ -13,8 +13,8 @@ Supabase dans un espace partagé.
 
 ## État du projet
 
-- Version actuelle : **EV Data 0.3.6** (versionCode 97), publiée en pré-release :
-  https://github.com/activa73/ev-data/releases/tag/v0.3.6
+- Version actuelle : **EV Data 0.3.7** (versionCode 98), publiée en pré-release :
+  https://github.com/activa73/ev-data/releases/tag/v0.3.7
 - Fonctionnalités en cours de stabilisation et de test.
 - Les API utilisées et le format des données peuvent encore évoluer.
 - Aucune garantie de stabilité, de conservation des données ou de compatibilité

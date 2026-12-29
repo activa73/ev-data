@@ -82,12 +82,14 @@ class ObdCaptureParametersTest {
             result.parameters.map { it.key },
         )
         val da = result.parameters[0]
-        assertEquals("BAT Tension [DA 01A1]", da.name)
+        assertEquals("BAT Tension", da.name)
         assertEquals(0x01A1, da.did)
         assertEquals("csp", da.status)
         assertEquals("18DADAF1", da.requestId)
         assertEquals("Nom court", result.parameters[3].name)
+        assertEquals("Angle du volant", result.parameters[2].name)
         assertFalse(result.parameters.any { it.did == 0xF802 })
+        assertFalse(result.parameters.any { it.name.contains("[DA ") })
     }
 
     @Test

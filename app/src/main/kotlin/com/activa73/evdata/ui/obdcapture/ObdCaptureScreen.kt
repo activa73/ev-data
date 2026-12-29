@@ -639,20 +639,14 @@ fun ObdCaptureScreen(
                                                 },
                                                 enabled = !state.continuous,
                                             )
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
+                                            Text(
+                                                "${parameter.ecu.code} ${parameter.didHex} - " +
                                                     parameter.name,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    "${parameter.ecu.code} · ${parameter.didHex} · " +
-                                                        parameter.status,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
                                     }
                                 }
@@ -812,7 +806,7 @@ fun ObdCaptureScreen(
                                 ) {
                                     Text(
                                         parameter?.let {
-                                            "${it.name} (${it.ecu.code} ${it.didHex})"
+                                            "${it.ecu.code} ${it.didHex} - ${it.name}"
                                         } ?: reading.parameterKey,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
