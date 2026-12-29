@@ -38,7 +38,7 @@ data class ObdCaptureEcuOption(
     val name: String,
 ) {
     val address: Int get() = ecu.code.toInt(16)
-    val displayLabel: String get() = "${ecu.code} — $name"
+    val displayLabel: String get() = "0x${ecu.code}"
 }
 
 data class ObdCaptureCsvExport(
