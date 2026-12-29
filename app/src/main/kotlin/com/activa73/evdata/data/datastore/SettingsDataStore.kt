@@ -50,7 +50,7 @@ class SettingsDataStore(private val context: Context) {
                 ?: listOf(HcTimeRange.DEFAULT_NIGHT),
             thermalConsumptionL100 = prefs[THERMAL_CONSUMPTION] ?: 6.0,
             thermalFuelEurPerL = prefs[THERMAL_FUEL] ?: 1.80,
-            idleTimeoutMin = prefs[IDLE_TIMEOUT_MIN] ?: 10,
+            idleTimeoutMin = prefs[IDLE_TIMEOUT_MIN] ?: 2,
             interfaceColor = prefs[INTERFACE_COLOR]
                 ?.let { runCatching { InterfaceColor.valueOf(it) }.getOrNull() }
                 ?: InterfaceColor.DEFAULT,

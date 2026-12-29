@@ -60,6 +60,7 @@ internal fun ChargeRow(
     onCostClick: () -> Unit,
     onCategoryClick: () -> Unit,
     onDriverClick: () -> Unit,
+    onSyncClick: (() -> Unit)? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val costEditable = !charge.isHomeCharge()
@@ -217,6 +218,7 @@ internal fun ChargeRow(
             }
             SyncStatusDot(
                 isSynced = charge.isSynced,
+                onSyncClick = onSyncClick,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(

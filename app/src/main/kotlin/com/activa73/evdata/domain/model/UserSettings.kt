@@ -14,7 +14,7 @@ data class UserSettings(
     val hcRanges: List<HcTimeRange> = listOf(HcTimeRange.DEFAULT_NIGHT),
     val thermalConsumptionL100: Double = 6.0,
     val thermalFuelEurPerL: Double = 1.80,
-    val idleTimeoutMin: Long = 10,
+    val idleTimeoutMin: Long = 2,
     val interfaceColor: InterfaceColor = InterfaceColor.DEFAULT,
     val driverName: String = "",
     val notifyChargeComplete: Boolean = true,

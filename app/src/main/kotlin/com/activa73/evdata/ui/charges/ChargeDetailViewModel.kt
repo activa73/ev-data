@@ -8,6 +8,7 @@ import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.ChargeSampleRepository
+import com.activa73.evdata.domain.repository.SyncRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,9 +44,12 @@ class ChargeDetailViewModel @Inject constructor(
     private val chargeAddressResolver: ChargeAddressResolver,
     private val chargeEditManager: ChargeEditManager,
     private val chargeSampleRepository: ChargeSampleRepository,
+    private val syncRepository: SyncRepository,
     telemetryRepository: TelemetryRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    private var syncInFlight = false
 
     private val chargeId: String = savedStateHandle.get<String>("chargeId").orEmpty()
     private val address = MutableStateFlow<String?>(null)
@@ -132,5 +136,17 @@ class ChargeDetailViewModel @Inject constructor(
 
     fun updateDriverLabel(id: String, label: String?) {
         viewModelScope.launch { chargeEditManager.updateDriverLabel(id, label) }
+    }
+
+    fun syncNow() {
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            try {
+                runCatching { syncRepository.syncUnsynced() }
+            } finally {
+                syncInFlight = false
+            }
+        }
     }
 }

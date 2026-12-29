@@ -204,6 +204,7 @@ fun TripsScreen(
                                     viewModel.startSelection(tripId)
                                 }
                             },
+                            onSyncClick = viewModel::syncNow,
                         )
                     }
                 }
@@ -385,6 +386,7 @@ private fun TripRow(
     referenceConsumptionKwh100Km: Double?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSyncClick: () -> Unit,
 ) {
     val trip = item.trip
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -425,6 +427,7 @@ private fun TripRow(
             }
             SyncStatusDot(
                 isSynced = trip.summary.isSynced,
+                onSyncClick = onSyncClick,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 14.dp, end = 14.dp),

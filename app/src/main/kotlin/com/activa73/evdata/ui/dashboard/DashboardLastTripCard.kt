@@ -22,6 +22,8 @@ import com.activa73.evdata.ui.trips.TripItem
 internal fun LastTripCard(
     lastTrip: TripItem?,
     onClick: (() -> Unit)? = null,
+    onSyncClick: (() -> Unit)? = null,
+    isSyncing: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = "Dernier trajet", style = MaterialTheme.typography.titleMedium)
@@ -54,6 +56,8 @@ internal fun LastTripCard(
                     }
                     SyncStatusDot(
                         isSynced = summary.isSynced,
+                        onSyncClick = onSyncClick,
+                        isSyncing = isSyncing,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(14.dp),

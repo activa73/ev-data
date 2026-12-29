@@ -132,18 +132,29 @@ class TripMovementTest {
     }
 
     @Test
-    fun `effective idle timeout uses thirty minute safety cap with vehicle bluetooth`() {
-        assertTrue(
+    fun `effective idle timeout uses ten minute safety cap with vehicle bluetooth`() {
+        assertEquals(10 * 60_000L, VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS)
+        assertEquals(20_000L, BLUETOOTH_DISCONNECT_CONFIRM_MS)
+        assertEquals(
+            VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS,
             effectiveIdleTimeoutMs(
-                configuredIdleTimeoutMs = 10 * 60_000L,
+                configuredIdleTimeoutMs = 2 * 60_000L,
                 vehicleBluetoothConnected = true,
-            ) == VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS,
+            ),
         )
-        assertTrue(
+        assertEquals(
+            VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS,
             effectiveIdleTimeoutMs(
-                configuredIdleTimeoutMs = 10 * 60_000L,
+                configuredIdleTimeoutMs = 30 * 60_000L,
+                vehicleBluetoothConnected = true,
+            ),
+        )
+        assertEquals(
+            2 * 60_000L,
+            effectiveIdleTimeoutMs(
+                configuredIdleTimeoutMs = 2 * 60_000L,
                 vehicleBluetoothConnected = false,
-            ) == 10 * 60_000L,
+            ),
         )
     }
 }

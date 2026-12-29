@@ -4,8 +4,8 @@ internal const val MIN_MOVING_SPEED_KMH = 1.0
 internal const val MIN_MOVEMENT_DISTANCE_M = 3.0
 internal const val SAMPLE_INTERVAL_TOLERANCE_MS = 2_500L
 internal const val GPS_ONLY_TRACE_MIN_SPEED_KMH = 10.0
-internal const val VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS = 30 * 60_000L
-internal const val BLUETOOTH_DISCONNECT_CONFIRM_MS = 60_000L
+internal const val VEHICLE_BLUETOOTH_IDLE_TIMEOUT_MS = 10 * 60_000L
+internal const val BLUETOOTH_DISCONNECT_CONFIRM_MS = 20_000L
 
 internal data class TripMovementAssessment(
     val speedKmh: Double,
@@ -66,7 +66,7 @@ internal fun decideTraceRecording(
 
 /**
  * Délai d'immobilité avant arrêt automatique : le délai configuré hors Bluetooth,
- * et un plafond de sécurité de 30 min quand le Bluetooth véhicule reste connecté.
+ * et un plafond de sécurité de 10 min quand le Bluetooth véhicule reste connecté.
  */
 internal fun effectiveIdleTimeoutMs(
     configuredIdleTimeoutMs: Long,

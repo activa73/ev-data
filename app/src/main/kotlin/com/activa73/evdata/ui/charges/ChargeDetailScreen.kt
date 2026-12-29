@@ -90,6 +90,7 @@ fun ChargeDetailScreen(
                     onCategoryClick = { showCategoryDialog = true },
                     onDriverClick = { showDriverDialog = true },
                     onCostClick = { showCostDialog = true },
+                    onSyncClick = viewModel::syncNow,
                 )
             }
         }
@@ -142,6 +143,7 @@ private fun ChargeDetailContent(
     onCategoryClick: () -> Unit,
     onDriverClick: () -> Unit,
     onCostClick: () -> Unit,
+    onSyncClick: () -> Unit,
 ) {
     val charge = item.charge
     val activeTargetSocPct = if (charge.endTime == null) targetSocPct else null
@@ -176,7 +178,10 @@ private fun ChargeDetailContent(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            SyncStatusDot(isSynced = charge.isSynced)
+            SyncStatusDot(
+                isSynced = charge.isSynced,
+                onSyncClick = onSyncClick,
+            )
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {

@@ -9,6 +9,7 @@ import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.SyncRepository
 import com.activa73.evdata.domain.repository.TripRepository
 import com.activa73.evdata.domain.usecase.MergeTripsPreview
 import com.activa73.evdata.domain.usecase.MergeTripsResult
@@ -67,8 +68,11 @@ class TripsViewModel @Inject constructor(
     private val chargeRepository: ChargeRepository,
     private val tripAddressResolver: TripAddressResolver,
     private val mergeTripsUseCase: MergeTripsUseCase,
+    private val syncRepository: SyncRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
+
+    private var syncInFlight = false
 
     private val trips: StateFlow<List<Trip>> = tripRepository.observeTrips()
         .stateIn(
@@ -409,5 +413,17 @@ class TripsViewModel @Inject constructor(
 
     fun consumeMergedTripNavigation() {
         _mergeState.update { it.copy(mergedTripId = null) }
+    }
+
+    fun syncNow() {
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            try {
+                runCatching { syncRepository.syncUnsynced() }
+            } finally {
+                syncInFlight = false
+            }
+        }
     }
 }

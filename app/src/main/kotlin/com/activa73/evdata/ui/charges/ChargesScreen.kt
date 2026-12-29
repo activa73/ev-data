@@ -125,6 +125,7 @@ fun ChargesScreen(
                         onCostClick = { costEditTarget = item },
                         onCategoryClick = { categoryEditTarget = item },
                         onDriverClick = { driverEditTarget = item },
+                        onSyncClick = viewModel::syncNow,
                     )
                 }
             }

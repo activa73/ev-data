@@ -105,7 +105,10 @@ fun TripDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                SyncStatusDot(isSynced = currentTrip.summary.isSynced)
+                SyncStatusDot(
+                    isSynced = currentTrip.summary.isSynced,
+                    onSyncClick = viewModel::syncNow,
+                )
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {

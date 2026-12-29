@@ -310,6 +310,8 @@ fun DashboardScreen(
                 onClick = lastTrip?.let { item ->
                     { onOpenTrip(item.trip.summary.id) }
                 },
+                onSyncClick = viewModel::syncNow,
+                isSyncing = isSyncing,
             )
             LastChargeCard(
                 lastCharge = lastCharge,
@@ -317,6 +319,8 @@ fun DashboardScreen(
                 onClick = lastCharge?.let { item ->
                     { onOpenCharge(item.charge.id) }
                 },
+                onSyncClick = viewModel::syncNow,
+                isSyncing = isSyncing,
             )
         }
     }

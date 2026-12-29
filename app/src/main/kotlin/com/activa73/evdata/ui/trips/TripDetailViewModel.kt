@@ -7,6 +7,7 @@ import com.activa73.evdata.data.geocoding.TripAddressResolver
 import com.activa73.evdata.data.geocoding.TripAddresses
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.Trip
+import com.activa73.evdata.domain.repository.SyncRepository
 import com.activa73.evdata.domain.repository.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,9 +25,12 @@ import javax.inject.Inject
 class TripDetailViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val tripAddressResolver: TripAddressResolver,
+    private val syncRepository: SyncRepository,
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
+
+    private var syncInFlight = false
 
     private val tripId: String = savedStateHandle.get<String>("tripId").orEmpty()
     private val _addresses = MutableStateFlow<TripAddresses?>(null)
@@ -135,6 +139,18 @@ class TripDetailViewModel @Inject constructor(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    fun syncNow() {
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            try {
+                runCatching { syncRepository.syncUnsynced() }
+            } finally {
+                syncInFlight = false
             }
         }
     }

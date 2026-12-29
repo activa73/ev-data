@@ -653,12 +653,12 @@ class TripRecordingService : Service() {
         const val NOTIFICATION_ID = 1
         const val SAMPLE_INTERVAL_MS = 3_000L
         const val INITIAL_LOCATION_MAX_AGE_MS = 10_000L
-        const val DEFAULT_IDLE_TIMEOUT_MS = 10 * 60_000L
+        const val DEFAULT_IDLE_TIMEOUT_MS = 2 * 60_000L
         const val CACHE_SNAPSHOT_TIMEOUT_MS = 1_000L
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val BATTERY_POLL_TIMEOUT_MS = 15_000L
         const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
-        const val IDLE_WATCHDOG_INTERVAL_MS = 30_000L
+        const val IDLE_WATCHDOG_INTERVAL_MS = 20_000L
         const val EARTH_RADIUS_M = 6_371_000.0
 
         fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

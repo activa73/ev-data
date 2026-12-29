@@ -29,6 +29,8 @@ internal fun LastChargeCard(
     lastCharge: ChargeItem?,
     targetSocPct: Int? = null,
     onClick: (() -> Unit)? = null,
+    onSyncClick: (() -> Unit)? = null,
+    isSyncing: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = "Dernière recharge", style = MaterialTheme.typography.titleMedium)
@@ -51,6 +53,8 @@ internal fun LastChargeCard(
                     charge = charge,
                     address = lastCharge.address,
                     targetSocPct = targetSocPct,
+                    onSyncClick = onSyncClick,
+                    isSyncing = isSyncing,
                 )
             }
         }
@@ -62,6 +66,8 @@ private fun LastChargeContent(
     charge: Charge,
     address: String,
     targetSocPct: Int?,
+    onSyncClick: (() -> Unit)? = null,
+    isSyncing: Boolean = false,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -151,6 +157,8 @@ private fun LastChargeContent(
         }
         SyncStatusDot(
             isSynced = charge.isSynced,
+            onSyncClick = onSyncClick,
+            isSyncing = isSyncing,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(14.dp),

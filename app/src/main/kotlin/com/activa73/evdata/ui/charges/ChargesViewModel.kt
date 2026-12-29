@@ -7,6 +7,7 @@ import com.activa73.evdata.data.geocoding.ChargeAddressResolver
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.repository.ChargeRepository
+import com.activa73.evdata.domain.repository.SyncRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
 import com.activa73.evdata.domain.usecase.Period
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,8 +46,11 @@ class ChargesViewModel @Inject constructor(
     private val chargeEditManager: ChargeEditManager,
     private val chargeAddressResolver: ChargeAddressResolver,
     private val telemetryRepository: TelemetryRepository,
+    private val syncRepository: SyncRepository,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
+
+    private var syncInFlight = false
 
     private val charges: StateFlow<List<Charge>> = chargeRepository.observeCharges()
         .stateIn(
@@ -146,6 +150,18 @@ class ChargesViewModel @Inject constructor(
         viewModelScope.launch {
             chargeRepository.deleteCharge(id)
             SyncScheduling.requestImmediate(appContext)
+        }
+    }
+
+    fun syncNow() {
+        if (syncInFlight) return
+        syncInFlight = true
+        viewModelScope.launch {
+            try {
+                runCatching { syncRepository.syncUnsynced() }
+            } finally {
+                syncInFlight = false
+            }
         }
     }
 }
