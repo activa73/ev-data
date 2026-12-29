@@ -25,12 +25,13 @@ Supabase dans un espace partagé.
 
 - Télémétrie Renault Kamereon (batterie, charge, climat, localisation, infos
   véhicule et contrats) avec diagnostic détaillé et résumé lisible des erreurs.
-- Télémétrie OBD2 en lecture seule (Vgate vLinker MC, Bluetooth Classic SPP) en
-  complément prioritaire de Kamereon avec repli Kamereon, diagnostic local
-  `DIAG_ALL` et badge de provenance.
-- Trajets et recharges automatiques, carte du trajet avec dégradés vitesse /
-  altitude et légende compacte, graphiques Trajet et Recharge avec zoom par
-  pincement, info-bulles interactives.
+- Télémétrie OBD2 en lecture seule (UDS `0x22` via Bluetooth SPP) en complément
+  prioritaire de Kamereon avec repli Kamereon et badge de provenance.
+- OBD capture local (accès par code depuis Réglages avancés) : import `.csv` /
+  `.csp`, lecture simple ou continue UDS `0x22`, export CSV et audio optionnel.
+- Trajets et recharges automatiques, carte du trajet avec drapeaux départ/arrivée,
+  modes Vitesse, Dénivelé et Conso / Regen avec légende compacte, graphiques
+  Trajet et Recharge avec zoom par pincement, info-bulles interactives.
 - Statistiques par période avec graphiques et info-bulles, export tableur.
 - Stockage local Room offline-first et synchronisation Supabase optionnelle.
 - Sauvegarde/restauration locale et widget Android.

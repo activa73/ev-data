@@ -7,6 +7,22 @@ Version actuelle publiée : **0.3.8** (versionCode 99). Seule la dernière versi
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
+## Changements depuis la pré-release 0.3.8 (à publier en 0.3.9)
+
+- OBD2 simplifié dans les Réglages (libellés « OBD2 », bloc Configuration Renault
+  placé avant OBD2), MAC du dongle unifiée avec `OBD capture`, DID par défaut
+  `02D2`, cadence de lecture continue à 50 ms par défaut/minimum.
+- `OBD capture` : résultat de lecture simple sous le champ DID, ligne d’état de
+  lecture continue, clavier PIN avec Annuler dans la rangée et Valider pleine
+  largeur, exports CSV unifiés (`nom_parametre` après `did`, colonne `data`).
+- Accueil : vitesse OBD retirée, flèche circulaire de relance de synchronisation,
+  accès Notice par l’icône `?` (version et date de compilation dans la notice).
+- Trajets : arrêt automatique après 2 min d’immobilité (10 min si Bluetooth
+  véhicule connecté), confirmation de déconnexion Bluetooth à 20 s, drapeaux de
+  carte réduits, légende Conso / Regen (rouge/vert/bleu).
+- Suppressions : diagnostic OBD complet local (`DIAG_ALL`), bloc « À propos » des
+  Réglages, bouton Notice des Réglages, ancien bouton MAC auto d’OBD capture.
+
 ## 1. Construire une release
 
 `version.properties` contient `VERSION_CODE` et `VERSION_NAME`. Le script de release

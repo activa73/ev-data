@@ -59,7 +59,7 @@ Aucun DID ne passe en production sans statut et source vérifiés.
   (`bluetoothMacAddress`).
 - `ObdTelemetry` est nullable et porte sa fraîcheur (`updatedAt`, état d’éveil).
 - Les champs OBD inconnus restent `null` ; aucune extrapolation.
-- Le diagnostic brut `DIAG_ALL` reste en mémoire/UI locale uniquement.
+- Les captures OBD et leurs exports restent locaux (mémoire ou stockage de l’application), sans envoi cloud.
 - Pas de SoH ni de rendement de recharge tant que la méthode n’est pas validée.
 
 ## Points à trancher avant codage
@@ -107,8 +107,7 @@ Aucun DID ne passe en production sans statut et source vérifiés.
 - `EXCLU` : DID bloqué par la politique de confidentialité ou non retenu en
   production.
 
-Les DIDs `PROBABLE` restent hors des profils de production et ne sont lus que
-par `DIAG_ALL`, en local.
+Les DIDs `PROBABLE` restent hors des profils de production.
 
 ## Étape 1 — Socle pur (sans Bluetooth)
 
@@ -116,7 +115,7 @@ par `DIAG_ALL`, en local.
 - [x] `ObdUdsDecoder.kt` : `62<DID>`, simple/multi-trame, `NO DATA`/`ERROR`/`7F 22 XX`,
       helpers big-endian.
 - [x] `ObdPidRegistry.kt` : DIDs, ECU, unité, décodage, groupe, statut, garde-fous.
-- [x] `ObdPollingProfile.kt` : `DRIVE_FAST`, `DRIVE_SLOW`, `CHARGE`, `DIAG_ALL`,
+- [x] `ObdPollingProfile.kt` : `DRIVE_FAST`, `DRIVE_SLOW`, `CHARGE`,
       groupés par ECU.
 - [x] `ObdTelemetryMapper.kt` : mapping vers `TelemetrySnapshot`, SoC affiché
       `round(((userSoc - 3.45) / 0.94)).coerceIn(0, 100)` (loi expérimentale
@@ -163,13 +162,14 @@ par `DIAG_ALL`, en local.
       `TIMEOUT`, etc.) et `retryAfterMs`, pour distinguer dongle absent,
       dongle occupé et circuit ouvert dans la carte réglages.
 
-## Étape 4 — UI et diagnostic
+## Étape 4 — UI OBD et OBD capture
 
 - [x] Carte OBD dans `SettingsAdvancedScreen.kt` : activation, MAC dongle,
       état de connexion (`status` + `issue` + `retryAfterMs` formaté via
       `formatObdRetryDelay`, sans ticker ni recomposition par milliseconde),
       bouton de reset manuel du circuit breaker.
-- [x] Bouton `DIAG_ALL` local uniquement, sans persistance ni envoi cloud.
+- [x] `OBD capture` local : import `.csv`/`.csp`, lecture simple et continue UDS `0x22`,
+      exports CSV et audio optionnel, sans envoi cloud.
 - [x] Badge de provenance OBD / Kamereon dans l’UI.
 - [x] Vérifier l’absence de `F802`, historique de charges et données sensibles
       dans logs, sauvegardes, exports et Supabase.
@@ -177,8 +177,8 @@ par `DIAG_ALL`, en local.
       - sélectionner `OBD2` active `obdEnabled` ; désactiver l’interrupteur
         avec `OBD2` sélectionné repasse la source sur `Kamereon` ; le repli
         reste `Kamereon` puis indisponible, jamais `Mock` ;
-      - `DIAG_ALL` reste en mémoire, sans historique multi-sessions ; tout
-        export ponctuel éventuel resterait local et hors sauvegardes/Supabase ;
+      - `OBD capture` reste en mémoire uniquement, sans sauvegarde automatique ;
+        les exports ponctuels restent locaux et hors sauvegardes/Supabase ;
       - dump local ignoré `kamereon_diag.txt` supprimé avant archivage.
 
 ## Étape 5 — Persistance optionnelle (phase 2)
@@ -254,17 +254,17 @@ par `DIAG_ALL`, en local.
 - 2026-12-28 : Étape 4 terminée — carte OBD dans `SettingsAdvancedScreen`
   (activation `obdEnabled`, MAC dongle, état superviseur `status`/`issue`/
   `retryAfterMs` formaté sans ticker, reset circuit breaker), sélecteur de
-  source ouvrant `TelemetrySource.OBD`, diagnostic `DIAG_ALL` local via une
-  passerelle `ObdDiagnosticsGateway` implémentée par `ObdTelemetryProvider`
-  (sans exposer superviseur/transport au ViewModel, résultat en mémoire
-  uniquement, DIDs bloqués jamais interrogés ni affichés), badge de provenance
-  dans le tableau de bord. Tests JVM ajoutés (formatage états/motifs,
-  diagnostic sans DID bloqué, état superviseur + reset). Vérification complète
-  Gradle verte et `check_privacy.py` sur les fichiers modifiés : 0 alerte.
-  Commit local, aucun push ni publication.
+  source ouvrant `TelemetrySource.OBD`, état superviseur et reset du circuit
+  breaker via une passerelle `ObdDiagnosticsGateway` implémentée par
+  `ObdTelemetryProvider` (sans exposer superviseur/transport au ViewModel),
+  badge de provenance dans le tableau de bord. Tests JVM ajoutés (formatage
+  états/motifs, état superviseur + reset). Vérification complète Gradle verte
+  et `check_privacy.py` sur les fichiers modifiés : 0 alerte. Commit local,
+  aucun push ni publication. (Le diagnostic OBD complet local a été retiré
+  par la suite.)
 - 2026-12-28 : Points d’attention avant validation 26b — synchronisation
   clarifiée entre sélecteur `OBD2` et interrupteur `obdEnabled` (sélection
   OBD2 active l’interrupteur ; désactivation avec source OBD2 repasse sur
   Kamereon), tests d’arbitrage explicite OBD → Kamereon → indisponible sans
   repli Mock ; dump local ignoré `kamereon_diag.txt` supprimé ; aucun
-  historique multi-sessions ajouté pour `DIAG_ALL` (mémoire seule).
+  historique multi-sessions ajouté pour les diagnostics locaux (mémoire seule).
