@@ -3,7 +3,7 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.3.3** (versionCode 94). Seule la dernière version
+Version actuelle publiée : **0.3.4** (versionCode 95). Seule la dernière version
 est conservée dans les releases GitHub (les anciennes releases et tags sont
 supprimés à la publication).
 
@@ -14,15 +14,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.3.3
+./scripts/release.sh 0.3.4
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.3.3-94.apk
-  ev-data-0.3.3-94.apk.sha256
+  ev-data-0.3.4-95.apk
+  ev-data-0.3.4-95.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
@@ -146,7 +146,7 @@ Le mode Mock reste disponible uniquement dans les builds de développement :
 Les builds normaux (`./gradlew assembleDebug` ou `./scripts/release.sh`) sont en
 Kamereon par défaut, sans repli Mock.
 
-## 7. Historique récent (jusqu’à la 0.3.3)
+## 7. Historique récent (jusqu’à la 0.3.4)
 
 - **0.2.71** : champs véhicule (`connectivityTechnology`, `easyConnectStore`,
   `electrical`) et conditions de contrat/garantie avec kilométrage maximum.
@@ -169,3 +169,4 @@ Kamereon par défaut, sans repli Mock.
 - **0.3.1** : socle OBD2 en lecture seule (Vgate vLinker MC, Bluetooth SPP), superviseur unique avec backoff/circuit breaker, télémétrie OBD prioritaire avec repli Kamereon et TTL, réglages OBD/MAC dongle, diagnostic local `DIAG_ALL` en mémoire et badge de provenance.
 - **0.3.2** : recherche automatique de la MAC du dongle OBD (détection au démarrage + bouton « Recherche MAC OBD ») et affichage en direct de la vitesse OBD sur l’accueil pendant le roulage.
 - **0.3.3** : l’échelle de la carte vitesse démarre à 0 km/h, sans afficher ce libellé dans la légende.
+- **0.3.4** : page cachée `OBD capture` (accès PIN local depuis Réglages avancés, session SPP dédiée, scan ECU `0x00`–`0xFF`, requêtes UDS `0x22` en lecture seule, journal mémoire et export CSV filtré), avec verrou d’accès partagé avec l’OBD standard.
