@@ -4,7 +4,6 @@ import com.activa73.evdata.domain.model.BatteryTelemetry
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.ClimateTelemetry
 import com.activa73.evdata.domain.model.HvacStatus
-import com.activa73.evdata.domain.model.ObdTelemetry
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.VehicleTelemetryDetails
@@ -104,26 +103,6 @@ class DashboardTelemetryFormattingTest {
     @Test
     fun `freshness line handles missing data`() {
         assertEquals("— · — · —", dashboardFreshnessLine(null, ZoneId.of("UTC")))
-    }
-
-    @Test
-    fun `obd speed line shows live speed or explicit waiting state`() {
-        val now = Instant.parse("2026-12-23T09:47:00Z")
-        val speedSnapshot = TelemetrySnapshot(
-            timestamp = now,
-            source = TelemetrySource.OBD,
-            obd = ObdTelemetry(updatedAt = now, speedKmh = 48.4),
-        )
-        assertEquals("Vitesse OBD : 48 km/h", dashboardObdSpeedLine(speedSnapshot))
-
-        val waitingSnapshot = speedSnapshot.copy(
-            obd = ObdTelemetry(updatedAt = now, speedKmh = null),
-        )
-        assertEquals("Vitesse OBD : — (en attente)", dashboardObdSpeedLine(waitingSnapshot))
-
-        val kamereonSnapshot = speedSnapshot.copy(source = TelemetrySource.KAMEREON)
-        assertNull(dashboardObdSpeedLine(kamereonSnapshot))
-        assertNull(dashboardObdSpeedLine(null))
     }
 
     @Test

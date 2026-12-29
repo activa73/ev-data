@@ -77,6 +77,7 @@ private const val SELECTED_SOURCE_ID = "r5-selected-point-source"
 private const val SELECTED_LAYER_ID = "r5-selected-point-layer"
 private const val START_MARKER_IMAGE_ID = "r5-start-flag-image"
 private const val END_MARKER_IMAGE_ID = "r5-end-flag-image"
+private const val FLAG_MARKER_SCALE = 0.5f
 
 private fun routeSourceId(index: Int) = "r5-route-source-$index"
 private fun routeLayerId(index: Int) = "r5-route-layer-$index"
@@ -510,8 +511,11 @@ private fun ensureFlagImages(style: Style, density: Float) {
 private fun createFlagBitmap(density: Float, checkered: Boolean): Bitmap {
     val width = (42f * density).roundToInt().coerceAtLeast(42)
     val height = (54f * density).roundToInt().coerceAtLeast(54)
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmapWidth = (width * FLAG_MARKER_SCALE).roundToInt().coerceAtLeast(1)
+    val bitmapHeight = (height * FLAG_MARKER_SCALE).roundToInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
     val canvas = AndroidCanvas(bitmap)
+    canvas.scale(FLAG_MARKER_SCALE, FLAG_MARKER_SCALE)
     val stroke = 2.4f * density
     val poleX = width / 2f
     val poleTop = 4f * density

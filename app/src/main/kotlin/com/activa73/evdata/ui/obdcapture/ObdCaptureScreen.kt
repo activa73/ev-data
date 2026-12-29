@@ -2,7 +2,6 @@ package com.activa73.evdata.ui.obdcapture
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,46 +78,23 @@ fun ObdCaptureScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val unlocked by viewModel.unlocked.collectAsStateWithLifecycle()
     val configuredMac by viewModel.configuredMac.collectAsStateWithLifecycle()
-    val macScanning by viewModel.macScanning.collectAsStateWithLifecycle()
-    val macMessage by viewModel.macMessage.collectAsStateWithLifecycle()
     val microphoneRecording by viewModel.microphoneRecording.collectAsStateWithLifecycle()
     val microphoneMessage by viewModel.microphoneMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var mac by remember { mutableStateOf("") }
-    var didInput by remember { mutableStateOf("012C") }
+    var didInput by remember { mutableStateOf("02D2") }
     var selectedEcu by remember { mutableStateOf(ObdCaptureFormatting.ecuOptions.first()) }
     var ecuMenuExpanded by remember { mutableStateOf(false) }
-    var macPermissionDenied by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var pendingAudioExport by remember { mutableStateOf<ObdCaptureAudioExport?>(null) }
     var filePickerActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
     var ecuFilterMenuExpanded by remember { mutableStateOf(false) }
-    var intervalInput by remember { mutableStateOf("200") }
+    var intervalInput by remember { mutableStateOf("50") }
     var recordMicrophone by remember { mutableStateOf(false) }
 
-    val requiredPermissions = remember {
-        buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }.toTypedArray()
-    }
-    val macPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { granted ->
-        if (requiredPermissions.all { granted[it] == true }) {
-            macPermissionDenied = false
-            viewModel.discoverMac()
-        } else {
-            macPermissionDenied = true
-        }
-    }
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -132,14 +108,6 @@ fun ObdCaptureScreen(
                 Toast.LENGTH_SHORT,
             ).show()
         }
-    }
-
-    LaunchedEffect(configuredMac) {
-        if (mac.isBlank() && configuredMac.isNotBlank()) mac = configuredMac
-    }
-
-    LaunchedEffect(viewModel) {
-        viewModel.discoveredMac.collect { address -> mac = address }
     }
 
     LaunchedEffect(unlocked) {
@@ -338,60 +306,32 @@ fun ObdCaptureScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        OutlinedTextField(
-                            value = mac,
-                            onValueChange = { mac = it },
-                            label = { Text("Adresse MAC du dongle OBD") },
-                            placeholder = { Text("AA:BB:CC:DD:EE:FF") },
-                            singleLine = true,
-                            enabled = !state.connected && !state.busy && !macScanning,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (state.connected) {
-                                Button(
-                                    onClick = viewModel::disconnect,
-                                    enabled = !state.busy && !macScanning,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("Déconnecter", textAlign = TextAlign.Center)
-                                }
-                            } else {
-                                Button(
-                                    onClick = { viewModel.connect(mac) },
-                                    enabled = !state.busy && !macScanning && mac.isNotBlank(),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text(
-                                        if (state.busy) "Connexion…" else "Connecter",
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                        if (state.connected) {
+                            Button(
+                                onClick = viewModel::disconnect,
+                                enabled = !state.busy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Déconnecter", textAlign = TextAlign.Center)
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    val allGranted = requiredPermissions.all {
-                                        ContextCompat.checkSelfPermission(context, it) ==
-                                            PackageManager.PERMISSION_GRANTED
-                                    }
-                                    if (allGranted) {
-                                        macPermissionDenied = false
-                                        viewModel.discoverMac()
-                                    } else {
-                                        macPermissionLauncher.launch(requiredPermissions)
-                                    }
-                                },
-                                enabled = !state.connected && !state.busy && !macScanning,
-                                modifier = Modifier.weight(1f),
+                        } else {
+                            Button(
+                                onClick = { viewModel.connect(configuredMac) },
+                                enabled = !state.busy && configuredMac.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    if (macScanning) "Recherche…" else "MAC auto",
+                                    if (state.busy) "Connexion…" else "Connecter",
                                     textAlign = TextAlign.Center,
                                 )
                             }
+                        }
+                        if (!state.connected && configuredMac.isBlank()) {
+                            Text(
+                                "Aucune adresse MAC OBD configurée dans Réglages avancés → OBD2.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
                         Text(
                             text = when {
@@ -402,16 +342,6 @@ fun ObdCaptureScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         state.message?.let { message ->
-                            Text(message, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (macPermissionDenied) {
-                            Text(
-                                "Permissions Bluetooth et localisation requises pour rechercher le dongle OBD.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        macMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -477,14 +407,24 @@ fun ObdCaptureScreen(
                                     modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                                 )
                             }
-                            OutlinedTextField(
-                                value = didInput,
-                                onValueChange = { didInput = it },
-                                label = { Text("DID (hex)") },
-                                singleLine = true,
-                                enabled = !state.busy && !state.continuous,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedTextField(
+                                    value = didInput,
+                                    onValueChange = { didInput = it },
+                                    label = { Text("DID (hex)") },
+                                    singleLine = true,
+                                    enabled = !state.busy && !state.continuous,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                state.manualResult?.let { result ->
+                                    Text(
+                                        text = result,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                                    )
+                                }
+                            }
                         }
                         Button(
                             onClick = { viewModel.queryManual(selectedEcu.ecu.code, didInput) },
@@ -668,7 +608,7 @@ fun ObdCaptureScreen(
                         )
                         Text(
                             "Lit en boucle les paramètres sélectionnés, sans décodage : trame brute " +
-                                "et valeur brute uniquement. Cadence minimale 200 ms.",
+                                "et valeur brute uniquement. Cadence minimale 50 ms.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -746,6 +686,12 @@ fun ObdCaptureScreen(
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         if (state.continuous) {
+                            Text(
+                                text = "● Lecture continue en cours — ${state.intervalMs} ms",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             Button(
                                 onClick = viewModel::stopContinuous,
                                 modifier = Modifier.fillMaxWidth(),

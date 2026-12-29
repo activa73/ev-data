@@ -270,9 +270,11 @@ class ObdCaptureManagerTest {
         assertTrue(stateAfterImport.importMessage?.contains("1 filtré(s)") == true)
         stateAfterImport.parameters.forEach { manager.toggleParameter(it.key) }
 
-        manager.setIntervalMs(100L)
-        assertEquals(200L, manager.state.value.intervalMs)
-        assertTrue(manager.state.value.message?.contains("200") == true)
+        manager.setIntervalMs(40L)
+        assertEquals(50L, manager.state.value.intervalMs)
+        assertTrue(manager.state.value.message?.contains("50") == true)
+        manager.setIntervalMs(50L)
+        assertEquals(50L, manager.state.value.intervalMs)
         manager.setIntervalMs(200L)
 
         manager.runContinuous()
@@ -293,8 +295,19 @@ class ObdCaptureManagerTest {
         assertEquals("3000", state.latestReadings["DA-0001"]?.rawValue)
 
         val seriesCsv = ObdCaptureCsv.buildSeries(entries)
-        assertTrue(seriesCsv.contains(";DA;0001;Tension pack;3000;62 00 01 0B B8"))
-        assertTrue(seriesCsv.contains(";DB;9001;Charge réelle;3;62 90 01 03"))
+        assertTrue(seriesCsv.startsWith("\uFEFF${ObdCaptureCsv.HEADER}\n"))
+        assertTrue(
+            seriesCsv.contains(
+                ";lecture_continue;EVC-HCM-VCM;0xDA;0001;Tension pack;;0;" +
+                    "22 0001;62 00 01 0B B8;;B8",
+            ),
+        )
+        assertTrue(
+            seriesCsv.contains(
+                ";lecture_continue;LBC (HEV);0xDB;9001;Charge réelle;;0;" +
+                    "22 9001;62 90 01 03;;03",
+            ),
+        )
         assertFalse(seriesCsv.contains("F802"))
 
         manager.close()
@@ -382,7 +395,7 @@ class ObdCaptureManagerTest {
         val logsBefore = manager.state.value.logs.size
         manager.queryManual("DA", "012C")
         assertEquals(logsBefore, manager.state.value.logs.size)
-        assertEquals("Lecture continue en cours.", manager.state.value.message)
+        assertEquals("Lecture continue en cours.", manager.state.value.manualResult)
         releaseSleep.complete(Unit)
         kotlinx.coroutines.withTimeout(5_000L) { job.join() }
         assertFalse(manager.state.value.continuous)

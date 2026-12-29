@@ -2,7 +2,6 @@ package com.activa73.evdata.data.telemetry.obd
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,12 +85,5 @@ class ObdPollingProfileTest {
         assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9018) })
         assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DD, 0x5000) })
         assertTrue(charge.pids.none { it.ecu == ObdEcu.TWO_D })
-
-        val diag = ObdPollingProfiles.build(ObdPollingProfileId.DIAG_ALL)
-        assertEquals(ObdPidRegistry.pids.size, diag.pids.size)
-        assertTrue(diag.pids.any { it.key == ObdDid(ObdEcu.DA, 0x3048) })
-        assertTrue(diag.pids.any { it.key == ObdDid(ObdEcu.DB, 0x91CF) })
-        assertTrue(diag.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9003) })
-        assertNotNull(diag.groupFor(ObdEcu.TWO_D))
     }
 }

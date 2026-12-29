@@ -11,7 +11,6 @@ import com.activa73.evdata.data.telemetry.kamereon.KamereonTelemetryProvider
 import com.activa73.evdata.data.telemetry.kamereon.buildKamereonDiagnosticSummary
 import com.activa73.evdata.data.telemetry.obd.ObdConnectionState
 import com.activa73.evdata.data.telemetry.obd.ObdDiagnosticsGateway
-import com.activa73.evdata.data.telemetry.obd.ObdLocalDiagnostic
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
 import com.activa73.evdata.data.worker.SyncScheduling
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -109,12 +108,6 @@ class SettingsViewModel @Inject constructor(
 
     private val _obdMessage = MutableStateFlow<String?>(null)
     val obdMessage: StateFlow<String?> = _obdMessage.asStateFlow()
-
-    private val _obdDiagnostic = MutableStateFlow<ObdLocalDiagnostic?>(null)
-    val obdDiagnostic: StateFlow<ObdLocalDiagnostic?> = _obdDiagnostic.asStateFlow()
-
-    private val _obdDiagnosticRunning = MutableStateFlow(false)
-    val obdDiagnosticRunning: StateFlow<Boolean> = _obdDiagnosticRunning.asStateFlow()
 
     val obdConnectionState: StateFlow<ObdConnectionState> = obdDiagnosticsGateway.connectionState
 
@@ -500,45 +493,6 @@ class SettingsViewModel @Inject constructor(
             obdDiagnosticsGateway.resetCircuitBreaker()
             _obdMessage.value = "Connexion OBD réinitialisée."
         }
-    }
-
-    fun runObdDiagnostic() {
-        if (_obdDiagnosticRunning.value) return
-        viewModelScope.launch {
-            _obdDiagnosticRunning.value = true
-            _obdMessage.value = "Diagnostic OBD local en cours…"
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    try {
-                        Result.success(obdDiagnosticsGateway.runLocalDiagnostic())
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        Result.failure(error)
-                    }
-                }
-                result.fold(
-                    onSuccess = { diagnostic ->
-                        _obdDiagnostic.value = diagnostic
-                        _obdMessage.value = if (diagnostic.isSuccess) {
-                            "Diagnostic OBD terminé : ${diagnostic.readCount}/${diagnostic.totalCount} DID lus."
-                        } else {
-                            "Diagnostic OBD impossible : ${diagnostic.unavailableReason}"
-                        }
-                    },
-                    onFailure = { error ->
-                        _obdMessage.value =
-                            "Échec diagnostic OBD : ${error.message ?: "erreur inconnue"}"
-                    },
-                )
-            } finally {
-                _obdDiagnosticRunning.value = false
-            }
-        }
-    }
-
-    fun dismissObdDiagnostic() {
-        _obdDiagnostic.value = null
     }
 
     fun scanBluetoothDevices() {

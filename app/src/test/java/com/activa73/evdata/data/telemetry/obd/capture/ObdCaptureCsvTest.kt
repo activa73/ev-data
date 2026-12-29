@@ -37,6 +37,7 @@ class ObdCaptureCsvTest {
                 ecuAddress = 0xDA,
                 ecuName = "Superviseur DA",
                 did = 0x012C,
+                parameterName = "Tension",
                 request = "22 012C",
                 result = "reponse_positive",
                 durationMs = 42L,
@@ -90,8 +91,12 @@ class ObdCaptureCsvTest {
         assertEquals(5, rows.size)
         assertEquals(12, rows[1].split(";").size)
         assertTrue(rows[1].contains("connexion"))
-        assertTrue(rows[2].contains("0xDA;Superviseur DA;012C;22 012C;reponse_positive;;42;22 012C;62 01 2C 03;"))
-        assertTrue(rows[3].contains("0xDB;ECU DB;0001;22 0001;aucune_reponse;;1500;22 0001;NO DATA;NO DATA"))
+        assertTrue(
+            rows[2].contains(";requete_uds22;Superviseur DA;0xDA;012C;Tension;;42;22 012C;62 01 2C 03;;03"),
+        )
+        assertTrue(
+            rows[3].contains(";requete_uds22;ECU DB;0xDB;0001;;;1500;22 0001;NO DATA;NO DATA;"),
+        )
         assertTrue(rows[4].contains("\"ligne;avec \"\"guillemets\"\"\""))
     }
 
@@ -128,7 +133,7 @@ class ObdCaptureCsvTest {
         assertFalse(csv.contains("VF1"))
         val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
         assertEquals(2, rows.size)
-        assertTrue(rows[1].contains("0xDB;ECU DB;012C"))
+        assertTrue(rows[1].contains("ECU DB;0xDB;012C"))
     }
 
     @Test
@@ -140,7 +145,8 @@ class ObdCaptureCsvTest {
     }
 
     @Test
-    fun `csv serie continue contient timestamp ecu did nom valeur brute et trame brute`() {
+    fun `csv serie continue utilise le meme format que export datas`() {
+        assertEquals(ObdCaptureCsv.HEADER, ObdCaptureCsv.SERIES_HEADER)
         val entries = listOf(
             ObdCaptureSeriesEntry(
                 timestampMillis = timestamp,
@@ -150,6 +156,8 @@ class ObdCaptureCsvTest {
                 parameterName = "Charge réelle, pack",
                 rawValue = "3000",
                 rawFrame = "62 90 01 0B B8",
+                durationMs = 37L,
+                sentFrame = "22 9001",
             ),
             ObdCaptureSeriesEntry(
                 timestampMillis = timestamp + 500,
@@ -168,6 +176,9 @@ class ObdCaptureCsvTest {
                 parameterName = "Nom;avec \"guillemets\"",
                 rawValue = "",
                 rawFrame = "NO DATA",
+                durationMs = 12L,
+                sentFrame = "22 0001",
+                message = "NO DATA",
             ),
         )
 
@@ -180,10 +191,26 @@ class ObdCaptureCsvTest {
         val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
         assertEquals(3, rows.size)
         assertEquals(
-            "2026-12-29T13:14:15Z;DB;9001;Charge réelle, pack;3000;62 90 01 0B B8",
+            "2026-12-29T13:14:15Z;lecture_continue;LBC (HEV);0xDB;9001;" +
+                "Charge réelle, pack;;37;22 9001;62 90 01 0B B8;;B8",
             rows[1],
         )
-        assertTrue(rows[2].contains(";DA;0001;\"Nom;avec \"\"guillemets\"\"\";;NO DATA"))
+        assertEquals(
+            "2026-12-29T13:14:16Z;lecture_continue;EVC-HCM-VCM;0xDA;0001;" +
+                "\"Nom;avec \"\"guillemets\"\"\";;12;22 0001;NO DATA;NO DATA;",
+            rows[2],
+        )
+    }
+
+    @Test
+    fun `data contient le dernier octet d une reponse positive uniquement`() {
+        assertEquals("03", ObdCaptureCsv.positiveResponseLastOctet("62 01 2C 03"))
+        assertEquals("B8", ObdCaptureCsv.positiveResponseLastOctet("62 90 01 0B B8"))
+        assertEquals("B8", ObdCaptureCsv.positiveResponseLastOctet("0: 62 90 01 0B B8"))
+        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet("7F 22 31"))
+        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet("NO DATA"))
+        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet(""))
+        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet(null))
     }
 
     @Test

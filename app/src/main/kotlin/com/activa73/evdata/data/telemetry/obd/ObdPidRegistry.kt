@@ -8,7 +8,7 @@ package com.activa73.evdata.data.telemetry.obd
  * (`docs/fr/04-findings.md` + `data/pids-29bit.csv`, licences CC-BY-SA 4.0 / MIT).
  *
  * Chaque entrée porte son statut (`CONFIRME` / `PROBABLE`), sa confiance upstream,
- * son unité et sa référence. Les DIDs `PROBABLE` sont réservés à `DIAG_ALL`.
+ * son unité et sa référence. Les DIDs `PROBABLE` restent hors profils de production.
  */
 object ObdPidRegistry {
 

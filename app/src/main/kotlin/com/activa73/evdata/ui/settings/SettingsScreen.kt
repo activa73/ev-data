@@ -228,27 +228,35 @@ fun SettingsScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
-                        onClick = {
-                            viewModel.saveRenaultCredentials(
-                                email = renaultEmail,
-                                password = renaultPassword,
-                                gigyaApiKey = renaultCredentials.gigyaApiKey,
-                                kamereonApiKey = renaultCredentials.kamereonApiKey,
-                                country = renaultCredentials.country,
-                                gigyaUrl = renaultCredentials.gigyaUrl,
-                                kamereonUrl = renaultCredentials.kamereonUrl,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                viewModel.saveRenaultCredentials(
+                                    email = renaultEmail,
+                                    password = renaultPassword,
+                                    gigyaApiKey = renaultCredentials.gigyaApiKey,
+                                    kamereonApiKey = renaultCredentials.kamereonApiKey,
+                                    country = renaultCredentials.country,
+                                    gigyaUrl = renaultCredentials.gigyaUrl,
+                                    kamereonUrl = renaultCredentials.kamereonUrl,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                "Enregistrer les identifiants",
+                                textAlign = TextAlign.Center,
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Enregistrer les identifiants")
-                    }
-                    Button(
-                        onClick = { viewModel.testRenaultConnection() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Tester la connexion")
+                        }
+                        Button(
+                            onClick = { viewModel.testRenaultConnection() },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Tester la connexion", textAlign = TextAlign.Center)
+                        }
                     }
                     TextButton(
                         onClick = { viewModel.clearRenaultCredentials() },

@@ -7,9 +7,9 @@ import java.time.format.DateTimeFormatter
 
 object ObdCaptureCsv {
     const val HEADER =
-        "horodatage;evenement;adresse_ecu;nom_calculateur;did;requete;resultat;nrc;duree_ms;trame_envoyee;trame_recue;message"
-    const val SERIES_HEADER =
-        "horodatage;ecu;did;nom_parametre;valeur_brute;trame_brute"
+        "horodatage;evenement;nom_calculateur;adresse_ecu;did;nom_parametre;nrc;duree_ms;trame_envoyee;trame_recue;message;data"
+    const val SERIES_HEADER = HEADER
+    const val CONTINUOUS_EVENT = "lecture_continue"
 
     private val timestampFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
     private val fileNameFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -36,16 +36,16 @@ object ObdCaptureCsv {
                 val row = listOf(
                     timestamp(entry.timestampMillis, zoneId),
                     entry.event.csvValue,
-                    entry.ecuAddress?.let(ObdCaptureFormatting::formatEcuAddress).orEmpty(),
                     entry.ecuName.orEmpty(),
+                    entry.ecuAddress?.let(ObdCaptureFormatting::formatEcuAddress).orEmpty(),
                     entry.did?.let(ObdCaptureFormatting::hex4).orEmpty(),
-                    entry.request.orEmpty(),
-                    entry.result,
+                    entry.parameterName.orEmpty(),
                     entry.nrc?.let(ObdCaptureFormatting::hex2).orEmpty(),
                     entry.durationMs?.toString().orEmpty(),
                     entry.sentFrame.orEmpty(),
                     entry.receivedFrame.orEmpty(),
                     entry.message.orEmpty(),
+                    positiveResponseLastOctet(entry.receivedFrame),
                 )
                 append(row.joinToString(";") { escapeCsv(it) })
                 appendLine()
@@ -63,11 +63,17 @@ object ObdCaptureCsv {
             .forEach { entry ->
                 val row = listOf(
                     timestamp(entry.timestampMillis, zoneId),
-                    entry.ecuCode,
+                    CONTINUOUS_EVENT,
+                    entry.ecuName ?: ObdCaptureFormatting.ecuName(entry.ecuAddress),
+                    ObdCaptureFormatting.formatEcuAddress(entry.ecuAddress),
                     ObdCaptureFormatting.hex4(entry.did),
                     entry.parameterName,
-                    entry.rawValue,
+                    entry.nrc?.let(ObdCaptureFormatting::hex2).orEmpty(),
+                    entry.durationMs?.toString().orEmpty(),
+                    entry.sentFrame.orEmpty(),
                     entry.rawFrame,
+                    entry.message.orEmpty(),
+                    positiveResponseLastOctet(entry.rawFrame),
                 )
                 append(row.joinToString(";") { escapeCsv(it) })
                 appendLine()
@@ -76,6 +82,18 @@ object ObdCaptureCsv {
 
     private fun timestamp(timestampMillis: Long, zoneId: ZoneId): String =
         timestampFormatter.format(Instant.ofEpochMilli(timestampMillis).atZone(zoneId))
+
+    /** Dernier octet hexadécimal d'une réponse positive `62 …` ; vide sinon. */
+    internal fun positiveResponseLastOctet(receivedFrame: String?): String {
+        val frame = receivedFrame?.trim().orEmpty()
+        if (frame.isEmpty()) return ""
+        val hexTokens = Regex("(?i)(?<![0-9A-F])[0-9A-F]{2}(?![0-9A-F])")
+            .findAll(frame)
+            .map { it.value.uppercase() }
+            .toList()
+        if (hexTokens.firstOrNull() != "62") return ""
+        return hexTokens.lastOrNull().orEmpty()
+    }
 
     private fun escapeCsv(raw: String): String {
         val cleaned = raw

@@ -149,6 +149,7 @@ class ObdCaptureManager(
                 selectedParameterKeys = emptySet(),
                 importMessage = null,
                 continuous = false,
+                manualResult = null,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
                 seriesTruncated = false,
@@ -261,6 +262,7 @@ class ObdCaptureManager(
                             ecuAddress = parameter.address,
                             ecuName = ObdCaptureFormatting.ecuName(parameter.address),
                             did = parameter.did,
+                            parameterName = parameter.name,
                             request = "22 ${parameter.didHex}",
                             result = if (failure == ObdTransportFailure.TIMEOUT) "timeout" else "erreur",
                             message = reason,
@@ -313,6 +315,13 @@ class ObdCaptureManager(
             ObdCaptureFormatting.formatResponse(response)
         }
         val timestamp = timeProvider()
+        val message = when (response) {
+            is ObdUdsResponse.Data -> null
+            is ObdUdsResponse.NegativeResponse -> null
+            ObdUdsResponse.NoData -> "NO DATA"
+            is ObdUdsResponse.Error -> response.reason
+            is ObdUdsResponse.Malformed -> response.reason
+        }
         val entry = ObdCaptureSeriesEntry(
             timestampMillis = timestamp,
             ecuCode = parameter.ecu.code,
@@ -321,6 +330,11 @@ class ObdCaptureManager(
             parameterName = parameter.name,
             rawValue = rawValue,
             rawFrame = rawFrame,
+            ecuName = ObdCaptureFormatting.ecuName(parameter.address),
+            nrc = ObdCaptureFormatting.nrcOf(response),
+            durationMs = probe.durationMs,
+            sentFrame = probe.sentFrame,
+            message = message,
         )
         var truncated = false
         val count: Int
@@ -350,7 +364,7 @@ class ObdCaptureManager(
 
     suspend fun queryManual(rawAddress: String, rawDid: String) {
         if (_state.value.continuous) {
-            setMessage("Lecture continue en cours.")
+            setManualResult("Lecture continue en cours.")
             return
         }
         val address = rawAddress.trim().uppercase().let { code ->
@@ -359,12 +373,12 @@ class ObdCaptureManager(
                 ?.address
         }
         if (address == null) {
-            setMessage("ECU inconnu : choisissez un ECU de la liste.")
+            setManualResult("ECU inconnu : choisissez un ECU de la liste.")
             return
         }
         val did = ObdCaptureFormatting.parseDid(rawDid)
         if (did == null) {
-            setMessage("DID invalide (4 chiffres hexadécimaux, ex. 012C).")
+            setManualResult("DID invalide (4 chiffres hexadécimaux, ex. 012C).")
             return
         }
         if (ObdPrivacyPolicy.isBlocked(did)) {
@@ -376,22 +390,25 @@ class ObdCaptureManager(
                 result = "bloque",
                 message = message,
             )
-            setMessage(message)
+            setManualResult(message)
             return
         }
         if (_state.value.busy) return
         val activeSession = session
         if (activeSession == null || !_state.value.connected) {
-            setMessage("Connectez le dongle OBD d'abord.")
+            setManualResult("Connectez le dongle OBD d'abord.")
             return
         }
 
-        _state.update { it.copy(busy = true) }
+        _state.update { it.copy(busy = true, manualResult = null) }
         try {
             val probe = activeSession.query(address, did)
             appendProbe(probe, ObdCaptureEvent.QUERY)
             _state.update {
-                it.copy(busy = false, message = ObdCaptureFormatting.formatResponse(probe.response))
+                it.copy(
+                    busy = false,
+                    manualResult = ObdCaptureFormatting.formatResponse(probe.response),
+                )
             }
         } catch (error: CancellationException) {
             _state.update { it.copy(busy = false) }
@@ -404,6 +421,7 @@ class ObdCaptureManager(
                 ecuAddress = address,
                 ecuName = ObdCaptureFormatting.ecuName(address),
                 did = did,
+                parameterName = parameterNameOf(address, did),
                 request = "22 ${ObdCaptureFormatting.hex4(did)}",
                 result = result,
                 message = error.message ?: "Erreur de communication OBD",
@@ -415,12 +433,20 @@ class ObdCaptureManager(
                 deviceAccess.endCapture()
                 runCatching { activeSession.disconnect() }
                 _state.update {
-                    it.copy(connected = false, busy = false, message = "Lien OBD interrompu : $message")
+                    it.copy(
+                        connected = false,
+                        busy = false,
+                        manualResult = "Lien OBD interrompu : $message",
+                    )
                 }
             } else {
-                _state.update { it.copy(busy = false, message = message) }
+                _state.update { it.copy(busy = false, manualResult = message) }
             }
         }
+    }
+
+    private fun setManualResult(message: String?) {
+        _state.update { it.copy(manualResult = message) }
     }
 
     fun clearLog() {
@@ -457,6 +483,7 @@ class ObdCaptureManager(
             ecuAddress = probe.address,
             ecuName = ObdCaptureFormatting.ecuName(probe.address),
             did = probe.did,
+            parameterName = parameterNameOf(probe.address, probe.did),
             request = "22 ${ObdCaptureFormatting.hex4(probe.did)}",
             result = ObdCaptureFormatting.resultOf(response),
             nrc = ObdCaptureFormatting.nrcOf(response),
@@ -467,11 +494,19 @@ class ObdCaptureManager(
         )
     }
 
+    private fun parameterNameOf(address: Int, did: Int?): String? {
+        if (did == null) return null
+        return _state.value.parameters
+            .firstOrNull { it.address == address && it.did == did }
+            ?.name
+    }
+
     private fun appendLog(
         event: ObdCaptureEvent,
         ecuAddress: Int? = null,
         ecuName: String? = null,
         did: Int? = null,
+        parameterName: String? = null,
         request: String? = null,
         result: String,
         nrc: Int? = null,
@@ -487,6 +522,7 @@ class ObdCaptureManager(
             ecuAddress = ecuAddress,
             ecuName = ecuName,
             did = did,
+            parameterName = parameterName,
             request = request,
             result = result,
             nrc = nrc,
@@ -512,7 +548,7 @@ class ObdCaptureManager(
     }
 
     companion object {
-        const val MIN_INTERVAL_MS = 200L
+        const val MIN_INTERVAL_MS = 50L
         const val MAX_SERIES_ENTRIES = 100_000
         private const val MAX_LOG_ENTRIES = 5000
     }

@@ -3,7 +3,6 @@ package com.activa73.evdata.ui.obdcapture
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.activa73.evdata.data.bluetooth.BluetoothMacScanner
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAudioExport
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureCsv
@@ -13,15 +12,11 @@ import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureMicrophoneRecord
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -31,7 +26,6 @@ import javax.inject.Inject
 class ObdCaptureViewModel @Inject constructor(
     private val manager: ObdCaptureManager,
     private val access: ObdCaptureAccess,
-    private val bluetoothMacScanner: BluetoothMacScanner,
     @ApplicationContext appContext: Context,
 ) : ViewModel() {
 
@@ -48,15 +42,6 @@ class ObdCaptureViewModel @Inject constructor(
 
     private val _configuredMac = MutableStateFlow("")
     val configuredMac: StateFlow<String> = _configuredMac.asStateFlow()
-
-    private val _macScanning = MutableStateFlow(false)
-    val macScanning: StateFlow<Boolean> = _macScanning.asStateFlow()
-
-    private val _macMessage = MutableStateFlow<String?>(null)
-    val macMessage: StateFlow<String?> = _macMessage.asStateFlow()
-
-    private val _discoveredMac = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val discoveredMac: SharedFlow<String> = _discoveredMac.asSharedFlow()
 
     private var continuousJob: Job? = null
     private var lastRecordedAudioPath: String? = null
@@ -79,37 +64,6 @@ class ObdCaptureViewModel @Inject constructor(
             job?.cancelAndJoin()
             manager.disconnect()
         }
-    }
-
-    fun discoverMac() {
-        if (_macScanning.value || manager.state.value.connected || manager.state.value.busy) return
-        viewModelScope.launch {
-            _macScanning.value = true
-            _macMessage.value = "Recherche du dongle OBD…"
-            try {
-                val candidate = bluetoothMacScanner.findLikelyObdMac()
-                if (candidate != null) {
-                    _discoveredMac.emit(candidate.address)
-                    _macMessage.value =
-                        "Dongle OBD détecté : ${candidate.name} (${candidate.address})."
-                } else {
-                    _macMessage.value =
-                        "Aucun dongle OBD détecté. Vérifiez que le Bluetooth est activé et " +
-                            "que le dongle est appairé ou à proximité."
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                _macMessage.value =
-                    "Recherche impossible : ${error.message ?: "erreur inconnue"}"
-            } finally {
-                _macScanning.value = false
-            }
-        }
-    }
-
-    fun setMacMessage(message: String?) {
-        _macMessage.value = message
     }
 
     fun queryManual(address: String, did: String) {
@@ -220,7 +174,6 @@ class ObdCaptureViewModel @Inject constructor(
         lastRecordedAudioPath = null
         manager.close()
         manager.clearAllMemory()
-        _macMessage.value = null
         access.lock()
     }
 

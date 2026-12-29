@@ -311,4 +311,9 @@ data class ObdCaptureSeriesEntry(
     val parameterName: String,
     val rawValue: String,
     val rawFrame: String,
+    val ecuName: String? = null,
+    val nrc: Int? = null,
+    val durationMs: Long? = null,
+    val sentFrame: String? = null,
+    val message: String? = null,
 )

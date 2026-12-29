@@ -81,8 +81,6 @@ fun SettingsAdvancedScreen(
     val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
     val obdConnectionState by viewModel.obdConnectionState.collectAsStateWithLifecycle()
     val obdMessage by viewModel.obdMessage.collectAsStateWithLifecycle()
-    val obdDiagnostic by viewModel.obdDiagnostic.collectAsStateWithLifecycle()
-    val obdDiagnosticRunning by viewModel.obdDiagnosticRunning.collectAsStateWithLifecycle()
     val renaultConfigured = renaultCredentials.isConfigured
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -262,8 +260,8 @@ fun SettingsAdvancedScreen(
                                 "Mode démo local : données simulées, sans synchronisation cloud " +
                                     "ni détection automatique de trajets/recharges."
                             TelemetrySource.OBD ->
-                                "Télémétrie temps réel via dongle OBD2 (vLinker MC) si activé et " +
-                                    "adresse MAC renseignée ; repli Kamereon sinon."
+                                "Télémétrie temps réel via OBD2 si activé et adresse MAC renseignée ; " +
+                                    "repli Kamereon sinon."
                             TelemetrySource.MQTT ->
                                 "Source MQTT non implémentée : télémétrie indisponible."
                             null -> "Chargement des réglages…"
@@ -306,9 +304,87 @@ fun SettingsAdvancedScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("OBD2 (dongle Bluetooth SPP)", style = MaterialTheme.typography.titleMedium)
+                    Text("Configuration Renault avancée", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Lecture seule UDS 0x22 via Vgate vLinker MC (Bluetooth Classic, sans BLE). " +
+                        "Clés API Gigya et Kamereon préremplies. Modifie ces valeurs uniquement si nécessaire.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = gigyaApiKey,
+                        onValueChange = { gigyaApiKey = it },
+                        label = { Text("Clé API Gigya") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = kamereonApiKey,
+                        onValueChange = { kamereonApiKey = it },
+                        label = { Text("Clé API Kamereon") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = renaultCountry,
+                        onValueChange = { renaultCountry = it },
+                        label = { Text("Pays (FR par défaut)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = gigyaUrl,
+                        onValueChange = { gigyaUrl = it },
+                        label = { Text("URL Gigya") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = kamereonUrl,
+                        onValueChange = { kamereonUrl = it },
+                        label = { Text("URL Kamereon") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = {
+                                viewModel.saveRenaultCredentials(
+                                    email = renaultCredentials.email,
+                                    password = renaultCredentials.password,
+                                    gigyaApiKey = gigyaApiKey,
+                                    kamereonApiKey = kamereonApiKey,
+                                    country = renaultCountry,
+                                    gigyaUrl = gigyaUrl,
+                                    kamereonUrl = kamereonUrl,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Enregistrer", textAlign = TextAlign.Center)
+                        }
+                        Button(
+                            onClick = { viewModel.runKamereonDiagnostic() },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Diag complet", textAlign = TextAlign.Center)
+                        }
+                    }
+                    renaultMessage?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("OBD2", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Lecture seule UDS 0x22 via dongle Bluetooth SPP. " +
                             "Les données OBD2 restent complémentaires de Kamereon.",
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -454,31 +530,10 @@ fun SettingsAdvancedScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(
-                        onClick = viewModel::runObdDiagnostic,
-                        enabled = !obdDiagnosticRunning,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = if (obdDiagnosticRunning) {
-                                "Diagnostic OBD en cours…"
-                            } else {
-                                "Diagnostic OBD complet (local)"
-                            },
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    Text(
-                        "DIAG_ALL lit uniquement les DIDs autorisés, sans persistance ni envoi cloud. " +
-                            "Pendant le roulage, la vitesse lue (DA 01F0) s'affiche en direct sur l'accueil " +
-                            "lorsque la source active est OBD2.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     obdMessage?.let { message ->
                         Text(message, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(
+                    Button(
                         onClick = {
                             obdCapturePin = ""
                             obdCapturePinError = null
@@ -486,85 +541,7 @@ fun SettingsAdvancedScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("OBD capture")
-                    }
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Configuration Renault avancée", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Clés API Gigya et Kamereon préremplies. Modifie ces valeurs uniquement si nécessaire.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    OutlinedTextField(
-                        value = gigyaApiKey,
-                        onValueChange = { gigyaApiKey = it },
-                        label = { Text("Clé API Gigya") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = kamereonApiKey,
-                        onValueChange = { kamereonApiKey = it },
-                        label = { Text("Clé API Kamereon") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = renaultCountry,
-                        onValueChange = { renaultCountry = it },
-                        label = { Text("Pays (FR par défaut)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = gigyaUrl,
-                        onValueChange = { gigyaUrl = it },
-                        label = { Text("URL Gigya") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = kamereonUrl,
-                        onValueChange = { kamereonUrl = it },
-                        label = { Text("URL Kamereon") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.saveRenaultCredentials(
-                                    email = renaultCredentials.email,
-                                    password = renaultCredentials.password,
-                                    gigyaApiKey = gigyaApiKey,
-                                    kamereonApiKey = kamereonApiKey,
-                                    country = renaultCountry,
-                                    gigyaUrl = gigyaUrl,
-                                    kamereonUrl = kamereonUrl,
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Enregistrer", textAlign = TextAlign.Center)
-                        }
-                        Button(
-                            onClick = { viewModel.runKamereonDiagnostic() },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text("Diag complet", textAlign = TextAlign.Center)
-                        }
-                    }
-                    renaultMessage?.let { message ->
-                        Text(message, style = MaterialTheme.typography.bodySmall)
+                        Text("OBD capture", textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -862,43 +839,6 @@ fun SettingsAdvancedScreen(
         )
     }
 
-    obdDiagnostic?.let { diagnostic ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissObdDiagnostic,
-            title = { Text("Diagnostic OBD local") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val reason = diagnostic.unavailableReason
-                    if (reason != null) {
-                        Text(reason)
-                    } else {
-                        Text("${diagnostic.readCount}/${diagnostic.totalCount} DID lus (DIAG_ALL).")
-                        Text(
-                            "Résultat en mémoire uniquement : ni fichier, ni partage, ni envoi cloud.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 280.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            diagnostic.lines.forEach { line ->
-                                Text(text = line, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::dismissObdDiagnostic) {
-                    Text("Fermer")
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -1062,5 +1002,5 @@ private fun sourceLabel(source: TelemetrySource) = when (source) {
     TelemetrySource.MOCK -> "Mock (démo locale)"
     TelemetrySource.KAMEREON -> "Renault Kamereon (cloud)"
     TelemetrySource.MQTT -> "MQTT Home Assistant (non implémenté)"
-    TelemetrySource.OBD -> "OBD2 vLinker MC (repli Kamereon)"
+    TelemetrySource.OBD -> "OBD2"
 }
