@@ -38,7 +38,7 @@ class ObdCaptureMicrophoneRecorder(
             val stamp = fileNameFormatter.format(
                 Instant.ofEpochMilli(timeProvider()).atZone(ZoneId.systemDefault()),
             )
-            val file = File(directory, "${stamp}_OBDCaptureAudio.m4a")
+            val file = File(directory, "${stamp}_ContinueAudio.m4a")
             val newRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)
             } else {
