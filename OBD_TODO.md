@@ -255,8 +255,9 @@ Les DIDs `PROBABLE` restent hors des profils de production.
   (activation `obdEnabled`, MAC dongle, état superviseur `status`/`issue`/
   `retryAfterMs` formaté sans ticker, reset circuit breaker), sélecteur de
   source ouvrant `TelemetrySource.OBD`, état superviseur et reset du circuit
-  breaker via une passerelle `ObdDiagnosticsGateway` implémentée par
-  `ObdTelemetryProvider` (sans exposer superviseur/transport au ViewModel),
+  breaker via une passerelle `ObdConnectionGateway` (ex-`ObdDiagnosticsGateway`)
+  implémentée par `ObdTelemetryProvider` (sans exposer superviseur/transport au
+  ViewModel),
   badge de provenance dans le tableau de bord. Tests JVM ajoutés (formatage
   états/motifs, état superviseur + reset). Vérification complète Gradle verte
   et `check_privacy.py` sur les fichiers modifiés : 0 alerte. Commit local,
@@ -268,3 +269,13 @@ Les DIDs `PROBABLE` restent hors des profils de production.
   Kamereon), tests d’arbitrage explicite OBD → Kamereon → indisponible sans
   repli Mock ; dump local ignoré `kamereon_diag.txt` supprimé ; aucun
   historique multi-sessions ajouté pour les diagnostics locaux (mémoire seule).
+- 2026-12-30 : OBD capture finalisé — cible ECU/DID déplacée dans « Cible de
+  lecture », « Requête simple » avec historique scrollable, lecture continue
+  possible sur la cible saisie ou les paramètres importés cochés, cadence
+  80 ms par défaut/minimum repliable, stabilisation fixe de 500 ms, liste des
+  DID cochés exportable en CSV d’import (`*_Liste.csv`) avec présélection au
+  réimport, exports `*_Simple.csv` / `*_Continue.csv` et colonne `data` =
+  payload brut après `62 <DID>`. Notifications batterie faible fiabilisées
+  (valeurs 0 %/hors plage rejetées, confirmation sur 2 relevés, annulation
+  automatique). Release 0.3.10 (versionCode 101) préparée et installée sur le
+  Pixel ; validation véhicule 26b toujours à poursuivre.

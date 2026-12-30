@@ -3,12 +3,12 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Release préparée : **0.3.9** (versionCode 100), **non publiée**. Dernière version
+Release préparée : **0.3.10** (versionCode 101), **non publiée**. Dernière version
 publiée : **0.3.8** (versionCode 99). Seule la dernière version est conservée
 dans les releases GitHub (les anciennes releases et tags sont supprimés à la
 publication).
 
-## Changements de la release 0.3.9
+## Changements de la release 0.3.10
 
 - OBD2 simplifié dans les Réglages (libellés « OBD2 », bloc Configuration Renault
   placé avant OBD2), MAC du dongle unifiée avec `OBD capture`, DID par défaut
@@ -42,15 +42,15 @@ incrémente le `versionCode` (et la version patch, ou la version fournie), lance
 tests, construit l’APK release signé et copie les fichiers dans `dist/` :
 
 ```bash
-./scripts/release.sh 0.3.8
+./scripts/release.sh 0.3.10
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.3.8-99.apk
-  ev-data-0.3.8-99.apk.sha256
+  ev-data-0.3.10-101.apk
+  ev-data-0.3.10-101.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json

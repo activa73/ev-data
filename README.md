@@ -13,7 +13,8 @@ Supabase dans un espace partagé.
 
 ## État du projet
 
-- Version actuelle : **EV Data 0.3.8** (versionCode 99), publiée en pré-release :
+- Release préparée : **EV Data 0.3.10** (versionCode 101), non publiée.
+- Dernière version publiée en pré-release : **EV Data 0.3.8** (versionCode 99) :
   https://github.com/activa73/ev-data/releases/tag/v0.3.8
 - Fonctionnalités en cours de stabilisation et de test.
 - Les API utilisées et le format des données peuvent encore évoluer.
@@ -28,7 +29,9 @@ Supabase dans un espace partagé.
 - Télémétrie OBD2 en lecture seule (UDS `0x22` via Bluetooth SPP) en complément
   prioritaire de Kamereon avec repli Kamereon et badge de provenance.
 - OBD capture local (accès par code depuis Réglages avancés) : import `.csv` /
-  `.csp`, lecture simple ou continue UDS `0x22`, export CSV et audio optionnel.
+  `.csp`, lecture simple ou continue UDS `0x22`, sauvegarde/rechargement de la
+  liste des DID cochés (`*_Liste.csv`), exports simples/continus préfixés
+  `*_Simple.csv` / `*_Continue.csv` et audio optionnel.
 - Trajets et recharges automatiques, carte du trajet avec drapeaux départ/arrivée,
   modes Vitesse, Dénivelé et Conso / Regen avec légende compacte, graphiques
   Trajet et Recharge avec zoom par pincement, info-bulles interactives.
