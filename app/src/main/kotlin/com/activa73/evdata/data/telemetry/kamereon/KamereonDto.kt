@@ -74,7 +74,7 @@ data class BatteryStatusResponse(
     )
 
     val attributes: Attributes? get() = data?.attributes
-    val batteryPct: Int? get() = attributes?.batteryLevel
+    val batteryPct: Int? get() = attributes?.batteryLevel?.takeIf { it in 1..100 }
     val rangeKm: Double? get() = attributes?.batteryAutonomy
     val chargingStatus: Double? get() = attributes?.chargingStatus
     val chargingPowerKw: Double? get() = attributes?.chargingInstantaneousPower

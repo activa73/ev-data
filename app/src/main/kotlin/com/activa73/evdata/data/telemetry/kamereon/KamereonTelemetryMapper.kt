@@ -15,7 +15,7 @@ import kotlinx.datetime.Instant
 internal fun BatteryStatusResponse.toBatteryTelemetry(): BatteryTelemetry? =
     attributes?.let { attrs ->
         BatteryTelemetry(
-            levelPct = attrs.batteryLevel,
+            levelPct = attrs.batteryLevel?.takeIf { it in 1..100 },
             autonomyKm = attrs.batteryAutonomy,
             temperatureC = attrs.batteryTemperature,
             capacityKwh = attrs.batteryCapacity,

@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.notifications
 
 import android.content.Context
+import android.util.Log
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
@@ -32,6 +33,7 @@ class SmartNotificationManager @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    private var lowBatteryConfirmationCount = 0
 
     fun onTelemetrySnapshot(snapshot: TelemetrySnapshot) {
         scope.launch {
@@ -91,16 +93,39 @@ class SmartNotificationManager @Inject constructor(
     ) {
         val battery = snapshot.batteryPct ?: return
         val threshold = settings.lowBatteryThresholdPct
+        val wasNotified = stateStore.isLowBatteryNotified()
         if (shouldResetLowBatteryAlert(battery, threshold, snapshot.chargingStatus)) {
+            if (wasNotified) {
+                SmartNotificationPoster.cancelLowBattery(context)
+            }
             stateStore.setLowBatteryNotified(false)
+            lowBatteryConfirmationCount = 0
+            return
         }
-        if (!settings.notifyLowBattery) return
-        if (shouldNotifyLowBattery(battery, threshold, snapshot.chargingStatus) &&
-            !stateStore.isLowBatteryNotified()
-        ) {
-            SmartNotificationPoster.postLowBattery(context, battery, threshold)
-            stateStore.setLowBatteryNotified(true)
+        if (!settings.notifyLowBattery) {
+            if (wasNotified) {
+                SmartNotificationPoster.cancelLowBattery(context)
+                stateStore.setLowBatteryNotified(false)
+            }
+            lowBatteryConfirmationCount = 0
+            return
         }
+        if (wasNotified) return
+        if (!shouldNotifyLowBattery(battery, threshold, snapshot.chargingStatus)) {
+            lowBatteryConfirmationCount = 0
+            return
+        }
+        lowBatteryConfirmationCount++
+        Log.d(
+            TAG,
+            "Batterie faible candidate : $battery % (seuil $threshold %, " +
+                "source=${snapshot.source}, confirmation=$lowBatteryConfirmationCount/" +
+                "$LOW_BATTERY_CONFIRMATION_COUNT)",
+        )
+        if (lowBatteryConfirmationCount < LOW_BATTERY_CONFIRMATION_COUNT) return
+        SmartNotificationPoster.postLowBattery(context, battery, threshold)
+        stateStore.setLowBatteryNotified(true)
+        lowBatteryConfirmationCount = 0
     }
 
     private suspend fun evaluatePlugReminder(
@@ -147,5 +172,9 @@ class SmartNotificationManager @Inject constructor(
         }
         SmartNotificationPoster.postPlugReminder(context)
         stateStore.setLastPlugReminderDate(dateKey)
+    }
+
+    private companion object {
+        const val TAG = "SmartNotification"
     }
 }

@@ -4,7 +4,11 @@ import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.util.Geo
 
 internal const val LOW_BATTERY_RESET_MARGIN_PCT = 5
+internal const val LOW_BATTERY_CONFIRMATION_COUNT = 2
 internal const val HOME_REMINDER_RADIUS_METERS = 150.0
+
+internal fun isPlausibleBatteryPct(batteryPct: Int?): Boolean =
+    batteryPct != null && batteryPct in 1..100
 
 internal fun shouldNotifySocTarget(
     batteryPct: Int?,
@@ -15,10 +19,10 @@ internal fun shouldNotifyLowBattery(
     batteryPct: Int?,
     thresholdPct: Int,
     chargingStatus: ChargingStatus,
-): Boolean = batteryPct != null &&
+): Boolean = isPlausibleBatteryPct(batteryPct) &&
     chargingStatus != ChargingStatus.CHARGING &&
     chargingStatus != ChargingStatus.COMPLETE &&
-    batteryPct <= thresholdPct
+    batteryPct!! <= thresholdPct
 
 internal fun shouldResetLowBatteryAlert(
     batteryPct: Int?,

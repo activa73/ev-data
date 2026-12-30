@@ -4,6 +4,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class KamereonDtoTest {
@@ -74,6 +75,20 @@ class KamereonDtoTest {
         assertEquals(169.0, response.rangeKm)
         assertEquals(1.0, response.chargingStatus)
         assertEquals(27.0, response.chargingPowerKw)
+    }
+
+    @Test
+    fun `rejects zero battery level from kamereon`() {
+        val raw = """
+            {"data":{"id":"VF1AAAA0000000000","attributes":{
+              "batteryLevel":0,"batteryAutonomy":0,"chargingStatus":0.0
+            }}}
+        """.trimIndent()
+
+        val response = json.decodeFromString<BatteryStatusResponse>(raw)
+
+        assertNull(response.batteryPct)
+        assertNull(response.toBatteryTelemetry()?.levelPct)
     }
 
     @Test

@@ -244,6 +244,27 @@ class ObdTelemetryMapperTest {
     }
 
     @Test
+    fun `un soc utilisateur nul ou aberrant est ignore`() {
+        val zero = ObdTelemetryMapper.map(
+            timestamp,
+            values(
+                did(ObdEcu.DA, 0x012C) to 0.0,
+                did(ObdEcu.DB, 0x9002) to 0.0,
+            ),
+        )
+        assertNull(zero.socUserPct)
+        assertNull(zero.socDisplayPct)
+        assertNull(ObdTelemetryMapper.toSnapshot(zero).batteryPct)
+
+        val over = ObdTelemetryMapper.map(
+            timestamp,
+            values(did(ObdEcu.DB, 0x9002) to 120.0),
+        )
+        assertNull(over.socUserPct)
+        assertNull(over.socDisplayPct)
+    }
+
+    @Test
     fun `conversion en snapshot with provenance obd`() {
         val obd = ObdTelemetry(
             updatedAt = timestamp,

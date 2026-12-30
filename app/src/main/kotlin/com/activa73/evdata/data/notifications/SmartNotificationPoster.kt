@@ -60,6 +60,12 @@ internal object SmartNotificationPoster {
         )
     }
 
+    fun cancelLowBattery(context: Context) {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(LOW_BATTERY_NOTIFICATION_ID)
+        }
+    }
+
     fun postPlugReminder(context: Context) {
         post(
             context = context,

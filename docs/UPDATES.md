@@ -26,6 +26,9 @@ supprimés à la publication).
   du véhicule configuré, arrêt automatique après 2 min d’immobilité (10 min si
   Bluetooth véhicule connecté), confirmation de déconnexion Bluetooth à 20 s,
   drapeaux de carte réduits, légende Conso / Regen (rouge/vert/bleu).
+- Notifications batterie faible : rejet des valeurs 0 %/hors plage (OBD et
+  Kamereon), confirmation sur 2 relevés consécutifs et annulation automatique de
+  l’alerte quand la batterie remonte ou passe en charge.
 - Suppressions : diagnostic OBD complet local, bloc « À propos » des Réglages,
   bouton Notice des Réglages, ancien bouton MAC auto d’OBD capture.
 

@@ -594,11 +594,15 @@ fun ObdCaptureScreen(
                             "Lit en boucle en UDS 0x22, sans décodage (trame brute et valeur brute " +
                                 "uniquement) : soit la cible ECU/DID définie en haut dans « Cible de " +
                                 "lecture », soit les paramètres cochés après import CSV/CSP (les " +
-                                "paramètres cochés sont prioritaires). Cadence minimale " +
-                                "${ObdCaptureManager.MIN_INTERVAL_MS} ms.",
+                                "paramètres cochés sont prioritaires).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val cadenceMs = intervalInput.toLongOrNull()
+                        val cadenceTooLow = cadenceMs != null &&
+                            cadenceMs < ObdCaptureManager.MIN_INTERVAL_MS
+                        val cadenceValid = cadenceMs != null &&
+                            cadenceMs >= ObdCaptureManager.MIN_INTERVAL_MS
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -611,6 +615,11 @@ fun ObdCaptureScreen(
                             Text(
                                 "Cadence : ${intervalInput.ifBlank { "—" }} ms",
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = if (cadenceTooLow) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
                             )
                             Text(
                                 if (cadenceExpanded) "Masquer" else "Modifier",
@@ -634,6 +643,7 @@ fun ObdCaptureScreen(
                                     },
                                     singleLine = true,
                                     enabled = !state.continuous,
+                                    isError = cadenceTooLow,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Number,
                                     ),
@@ -642,15 +652,35 @@ fun ObdCaptureScreen(
                                 Text("ms", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                        if (cadenceTooLow) {
+                            Text(
+                                "Cadence minimale : ${ObdCaptureManager.MIN_INTERVAL_MS} ms.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         val manualTargetActive = state.selectedParameterKeys.isEmpty() &&
                             ObdCaptureFormatting.parseDid(didInput) != null
                         val selectedParameterCount = state.selectedParameterKeys.size +
                             if (manualTargetActive) 1 else 0
-                        val cadenceMs = intervalInput.toLongOrNull()
                         val repeatPeriodMs = cadenceMs?.takeIf {
                             it >= ObdCaptureManager.MIN_INTERVAL_MS
                         }?.let {
                             sameParameterPeriodMs(it, selectedParameterCount)
+                        }
+                        if (repeatPeriodMs != null) {
+                            val parametersLabel = when {
+                                manualTargetActive -> "Cible de lecture"
+                                selectedParameterCount > 1 ->
+                                    "$selectedParameterCount paramètres sélectionnés"
+                                else -> "1 paramètre sélectionné"
+                            }
+                            Text(
+                                text = "$parametersLabel : 1 lecture du même paramètre toutes " +
+                                    "les $repeatPeriodMs ms (minimum théorique).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         Row(
                             modifier = Modifier
@@ -712,20 +742,6 @@ fun ObdCaptureScreen(
                         microphoneMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (repeatPeriodMs != null) {
-                            val parametersLabel = when {
-                                manualTargetActive -> "Cible de lecture"
-                                selectedParameterCount > 1 ->
-                                    "$selectedParameterCount paramètres sélectionnés"
-                                else -> "1 paramètre sélectionné"
-                            }
-                            Text(
-                                text = "$parametersLabel : 1 lecture du même paramètre toutes " +
-                                    "les $repeatPeriodMs ms (minimum théorique).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                         if (state.continuous) {
                             Text(
                                 text = "● Lecture continue en cours — ${state.intervalMs} ms",
@@ -751,6 +767,7 @@ fun ObdCaptureScreen(
                                 },
                                 enabled = state.connected &&
                                     !state.busy &&
+                                    cadenceValid &&
                                     (state.selectedParameterKeys.isNotEmpty() ||
                                         didInput.trim().isNotEmpty()),
                                 modifier = Modifier.fillMaxWidth(),

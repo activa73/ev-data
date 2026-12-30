@@ -25,6 +25,18 @@ class SmartNotificationPolicyTest {
         assertFalse(shouldNotifyLowBattery(15, 20, ChargingStatus.CHARGING))
         assertFalse(shouldNotifyLowBattery(15, 20, ChargingStatus.COMPLETE))
         assertFalse(shouldNotifyLowBattery(null, 20, ChargingStatus.IDLE))
+        assertFalse(shouldNotifyLowBattery(0, 20, ChargingStatus.IDLE))
+        assertFalse(shouldNotifyLowBattery(-1, 20, ChargingStatus.IDLE))
+    }
+
+    @Test
+    fun `battery percentage must be plausible`() {
+        assertTrue(isPlausibleBatteryPct(1))
+        assertTrue(isPlausibleBatteryPct(100))
+        assertFalse(isPlausibleBatteryPct(0))
+        assertFalse(isPlausibleBatteryPct(-5))
+        assertFalse(isPlausibleBatteryPct(101))
+        assertFalse(isPlausibleBatteryPct(null))
     }
 
     @Test

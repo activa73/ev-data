@@ -38,6 +38,7 @@ object ObdTelemetryMapper {
             wakeState == ObdWakeState.AWAKE || wakeState == ObdWakeState.READY
 
         val socUser = value(values, ObdEcu.DB, 0x9002)
+            ?.takeIf { it > 0.0 && it <= 100.0 }
         val packVoltage = value(values, ObdEcu.DB, 0x9005)
         val packCurrent = value(values, ObdEcu.DB, 0x9284)
         val packPower = if (packVoltage != null && packCurrent != null) {
