@@ -13,6 +13,10 @@ object ObdCaptureCsv {
 
     private val timestampFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
     private val fileNameFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+    private val POSITIVE_RESPONSE_PREFIX = Regex(
+        "^(?:\\d+\\s*:\\s*)?62(?:\\s*[0-9A-F]){4}",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun fileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
@@ -45,7 +49,7 @@ object ObdCaptureCsv {
                     entry.sentFrame.orEmpty(),
                     entry.receivedFrame.orEmpty(),
                     entry.message.orEmpty(),
-                    positiveResponseLastOctet(entry.receivedFrame),
+                    positiveResponsePayload(entry.receivedFrame),
                 )
                 append(row.joinToString(";") { escapeCsv(it) })
                 appendLine()
@@ -73,7 +77,7 @@ object ObdCaptureCsv {
                     entry.sentFrame.orEmpty(),
                     entry.rawFrame,
                     entry.message.orEmpty(),
-                    positiveResponseLastOctet(entry.rawFrame),
+                    positiveResponsePayload(entry.rawFrame),
                 )
                 append(row.joinToString(";") { escapeCsv(it) })
                 appendLine()
@@ -83,16 +87,12 @@ object ObdCaptureCsv {
     private fun timestamp(timestampMillis: Long, zoneId: ZoneId): String =
         timestampFormatter.format(Instant.ofEpochMilli(timestampMillis).atZone(zoneId))
 
-    /** Dernier octet hexadécimal d'une réponse positive `62 …` ; vide sinon. */
-    internal fun positiveResponseLastOctet(receivedFrame: String?): String {
+    /** Payload brut après `62 <DID>` d'une réponse positive ; vide sinon. */
+    internal fun positiveResponsePayload(receivedFrame: String?): String {
         val frame = receivedFrame?.trim().orEmpty()
         if (frame.isEmpty()) return ""
-        val hexTokens = Regex("(?i)(?<![0-9A-F])[0-9A-F]{2}(?![0-9A-F])")
-            .findAll(frame)
-            .map { it.value.uppercase() }
-            .toList()
-        if (hexTokens.firstOrNull() != "62") return ""
-        return hexTokens.lastOrNull().orEmpty()
+        val match = POSITIVE_RESPONSE_PREFIX.find(frame) ?: return ""
+        return frame.substring(match.range.last + 1).trim()
     }
 
     private fun escapeCsv(raw: String): String {

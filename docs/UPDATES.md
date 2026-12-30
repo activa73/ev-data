@@ -19,7 +19,7 @@ supprimés à la publication).
   importés cochés, ligne d’état, stabilisation fixe de 500 ms avant la lecture
   simple et au démarrage de la lecture continue, clavier PIN avec Annuler dans
   la rangée et Valider pleine largeur, exports CSV unifiés (`nom_parametre`
-  après `did`, colonne `data`).
+  après `did`, colonne `data` = payload brut après `62 <DID>`).
 - Accueil : vitesse OBD retirée, flèche circulaire de relance de synchronisation,
   accès Notice par l’icône `?` (version et date de compilation dans la notice).
 - Trajets : démarrage automatique subordonné à la connexion active du Bluetooth

@@ -189,7 +189,7 @@ class ObdCaptureCsvTest {
         assertEquals(3, rows.size)
         assertEquals(
             "2026-12-29T13:14:15Z;lecture_continue;LBC (HEV);0xDB;9001;" +
-                "Charge réelle, pack;;37;22 9001;62 90 01 0B B8;;B8",
+                "Charge réelle, pack;;37;22 9001;62 90 01 0B B8;;0B B8",
             rows[1],
         )
         assertEquals(
@@ -200,14 +200,18 @@ class ObdCaptureCsvTest {
     }
 
     @Test
-    fun `data contient le dernier octet d une reponse positive uniquement`() {
-        assertEquals("03", ObdCaptureCsv.positiveResponseLastOctet("62 01 2C 03"))
-        assertEquals("B8", ObdCaptureCsv.positiveResponseLastOctet("62 90 01 0B B8"))
-        assertEquals("B8", ObdCaptureCsv.positiveResponseLastOctet("0: 62 90 01 0B B8"))
-        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet("7F 22 31"))
-        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet("NO DATA"))
-        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet(""))
-        assertEquals("", ObdCaptureCsv.positiveResponseLastOctet(null))
+    fun `data contient le payload brut d une reponse positive apres le did`() {
+        assertEquals("03", ObdCaptureCsv.positiveResponsePayload("62 01 2C 03"))
+        assertEquals("0B B8", ObdCaptureCsv.positiveResponsePayload("62 90 01 0B B8"))
+        assertEquals("0B B8", ObdCaptureCsv.positiveResponsePayload("0: 62 90 01 0B B8"))
+        assertEquals("C0006FFB", ObdCaptureCsv.positiveResponsePayload("62011cC0006FFB"))
+        assertEquals("c0006ffb", ObdCaptureCsv.positiveResponsePayload("62011cc0006ffb"))
+        assertEquals("04 BE", ObdCaptureCsv.positiveResponsePayload("62 01 29 04 BE"))
+        assertEquals("", ObdCaptureCsv.positiveResponsePayload("62 01 29"))
+        assertEquals("", ObdCaptureCsv.positiveResponsePayload("7F 22 31"))
+        assertEquals("", ObdCaptureCsv.positiveResponsePayload("NO DATA"))
+        assertEquals("", ObdCaptureCsv.positiveResponsePayload(""))
+        assertEquals("", ObdCaptureCsv.positiveResponsePayload(null))
     }
 
     @Test

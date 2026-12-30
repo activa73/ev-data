@@ -299,7 +299,7 @@ class ObdCaptureManagerTest {
         assertTrue(
             seriesCsv.contains(
                 ";lecture_continue;EVC-HCM-VCM;0xDA;0001;Tension pack;;0;" +
-                    "22 0001;62 00 01 0B B8;;B8",
+                    "22 0001;62 00 01 0B B8;;0B B8",
             ),
         )
         assertTrue(
