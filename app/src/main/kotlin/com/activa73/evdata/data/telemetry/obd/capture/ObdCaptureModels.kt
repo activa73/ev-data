@@ -43,6 +43,8 @@ data class ObdCaptureState(
     val continuous: Boolean = false,
     val intervalMs: Long = 80L,
     val manualResult: String? = null,
+    val manualSentFrame: String? = null,
+    val manualReceivedFrame: String? = null,
     val latestReadings: Map<String, ObdCaptureReading> = emptyMap(),
     val seriesCount: Int = 0,
     val seriesTruncated: Boolean = false,
@@ -97,12 +99,30 @@ object ObdCaptureFormatting {
 
     fun formatEcuAddress(address: Int): String = "0x${hex2(address)}"
 
+    /** Formate une trame hexadécimale en octets séparés par des espaces. */
+    fun formatHexBytes(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        val tokens = trimmed.split(Regex("\\s+"))
+        val isHexFrame = tokens.all { token ->
+            token.isNotEmpty() &&
+                token.length % 2 == 0 &&
+                token.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        }
+        if (!isHexFrame) return trimmed
+        return tokens.joinToString(" ") { token ->
+            token.uppercase(Locale.ROOT).chunked(2).joinToString(" ")
+        }
+    }
+
     fun formatResponse(response: ObdUdsResponse): String = when (response) {
         is ObdUdsResponse.Data -> {
             val payload = response.payload.joinToString(" ") { hex2(it) }
             buildString {
                 append("62 ")
-                append(hex4(response.did))
+                append(hex2((response.did shr 8) and 0xFF))
+                append(' ')
+                append(hex2(response.did and 0xFF))
                 if (payload.isNotEmpty()) {
                     append(' ')
                     append(payload)

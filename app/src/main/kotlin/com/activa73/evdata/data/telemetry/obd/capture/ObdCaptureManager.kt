@@ -169,6 +169,8 @@ class ObdCaptureManager(
                 importMessage = null,
                 continuous = false,
                 manualResult = null,
+                manualSentFrame = null,
+                manualReceivedFrame = null,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
                 seriesTruncated = false,
@@ -481,16 +483,28 @@ class ObdCaptureManager(
             return
         }
 
-        _state.update { it.copy(busy = true, manualResult = null) }
+        _state.update {
+            it.copy(
+                busy = true,
+                manualResult = null,
+                manualSentFrame = null,
+                manualReceivedFrame = null,
+            )
+        }
         try {
             // Laisse le calculateur et l'adaptateur se stabiliser avant la mesure.
             sleep(FIRST_READING_SETTLE_MS)
             val probe = activeSession.query(address, did)
             appendProbe(probe, ObdCaptureEvent.QUERY)
+            val receivedFrame = probe.receivedFrame.ifBlank {
+                ObdCaptureFormatting.formatResponse(probe.response)
+            }
             _state.update {
                 it.copy(
                     busy = false,
                     manualResult = ObdCaptureFormatting.formatResponse(probe.response),
+                    manualSentFrame = ObdCaptureFormatting.formatHexBytes(probe.sentFrame),
+                    manualReceivedFrame = ObdCaptureFormatting.formatHexBytes(receivedFrame),
                 )
             }
         } catch (error: CancellationException) {
@@ -520,16 +534,31 @@ class ObdCaptureManager(
                         connected = false,
                         busy = false,
                         manualResult = "Lien OBD interrompu : $message",
+                        manualSentFrame = null,
+                        manualReceivedFrame = null,
                     )
                 }
             } else {
-                _state.update { it.copy(busy = false, manualResult = message) }
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        manualResult = message,
+                        manualSentFrame = null,
+                        manualReceivedFrame = null,
+                    )
+                }
             }
         }
     }
 
     private fun setManualResult(message: String?) {
-        _state.update { it.copy(manualResult = message) }
+        _state.update {
+            it.copy(
+                manualResult = message,
+                manualSentFrame = null,
+                manualReceivedFrame = null,
+            )
+        }
     }
 
     fun clearLog() {

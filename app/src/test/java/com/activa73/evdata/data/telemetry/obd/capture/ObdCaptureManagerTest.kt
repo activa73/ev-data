@@ -137,10 +137,14 @@ class ObdCaptureManagerTest {
         assertTrue(access.isCaptureActive())
 
         manager.queryManual("DA", "012C")
+        assertEquals("22 01 2C", manager.state.value.manualSentFrame)
+        assertEquals("62 01 2C 03", manager.state.value.manualReceivedFrame)
         manager.queryManual("DB", "012C")
         assertEquals(listOf(250L, 300L, 500L, 500L), waits)
 
         val state = manager.state.value
+        assertEquals("22 01 2C", state.manualSentFrame)
+        assertEquals("7F 22 31", state.manualReceivedFrame)
         assertEquals(3, state.logs.size)
         val queries = state.logs.filter { it.event == ObdCaptureEvent.QUERY }
         assertEquals(2, queries.size)

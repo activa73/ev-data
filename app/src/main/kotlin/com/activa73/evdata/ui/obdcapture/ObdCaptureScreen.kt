@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -417,6 +418,36 @@ fun ObdCaptureScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                                 )
+                                state.manualSentFrame?.let { frame ->
+                                    Text(
+                                        text = "Trame envoyée : $frame",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                                    )
+                                }
+                                state.manualReceivedFrame?.let { frame ->
+                                    Text(
+                                        text = "Trame reçue : $frame",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                                    )
+                                }
+                                if (state.manualSentFrame == null &&
+                                    state.manualReceivedFrame == null
+                                ) {
+                                    state.manualResult?.let { result ->
+                                        Text(
+                                            text = result,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                                        )
+                                    }
+                                }
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 OutlinedTextField(
@@ -427,14 +458,6 @@ fun ObdCaptureScreen(
                                     enabled = !state.busy && !state.continuous,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                                state.manualResult?.let { result ->
-                                    Text(
-                                        text = result,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                                    )
-                                }
                             }
                         }
                     }
