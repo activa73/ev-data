@@ -465,18 +465,13 @@ fun ObdCaptureScreen(
                                 )
                             }
                         }
-                        state.manualSentFrame?.let { frame ->
+                        val frameSummary = listOfNotNull(
+                            state.manualSentFrame?.let { "TX $it" },
+                            state.manualReceivedFrame?.let { "RX $it" },
+                        ).joinToString(" · ")
+                        if (frameSummary.isNotEmpty()) {
                             Text(
-                                text = "Trame envoyée : $frame",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        state.manualReceivedFrame?.let { frame ->
-                            Text(
-                                text = "Trame reçue : $frame",
+                                text = frameSummary,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -1165,8 +1160,7 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
     val details = remember(entry) {
         buildList {
             entry.ecuAddress?.let { address ->
-                val name = entry.ecuName ?: ObdCaptureFormatting.ecuName(address)
-                add("ECU ${ObdCaptureFormatting.formatEcuAddress(address)} ($name)")
+                add("ECU ${ObdCaptureFormatting.formatEcuAddress(address)}")
             }
             entry.did?.let { did -> add("DID ${ObdCaptureFormatting.hex4(did)}") }
             val sent = entry.sentFrame?.takeIf { it.isNotBlank() } ?: entry.request
