@@ -162,6 +162,15 @@ class ObdCaptureViewModel @Inject constructor(
         )
     }
 
+    fun buildSelectionCsvExport(nowMillis: Long = System.currentTimeMillis()): ObdCaptureCsvExport? {
+        val parameters = manager.selectedParametersSnapshot()
+        if (parameters.isEmpty()) return null
+        return ObdCaptureCsvExport(
+            fileName = ObdCaptureCsv.selectionFileName(nowMillis),
+            content = ObdCaptureCsv.buildParameterSelection(parameters),
+        )
+    }
+
     fun closeAndLock() {
         manager.stopContinuous()
         continuousJob?.cancel()

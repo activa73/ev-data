@@ -548,7 +548,7 @@ fun ObdCaptureScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 380.dp),
+                                    .heightIn(max = 190.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 if (filteredParameters.isEmpty()) {
@@ -588,6 +588,16 @@ fun ObdCaptureScreen(
                                         }
                                     }
                                 }
+                            }
+                            Button(
+                                onClick = {
+                                    val export = viewModel.buildSelectionCsvExport() ?: return@Button
+                                    launchExport(export, false)
+                                },
+                                enabled = state.selectedParameterKeys.isNotEmpty() && !state.continuous,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Enregistrer la liste", textAlign = TextAlign.Center)
                             }
                         }
                         Text(

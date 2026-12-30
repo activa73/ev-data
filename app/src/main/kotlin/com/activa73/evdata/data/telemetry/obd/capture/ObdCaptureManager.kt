@@ -172,12 +172,24 @@ class ObdCaptureManager(
         _state.update {
             it.copy(
                 parameters = result.parameters,
-                selectedParameterKeys = emptySet(),
+                selectedParameterKeys = if (result.preselectAll) {
+                    result.parameters.map { parameter -> parameter.key }.toSet()
+                } else {
+                    emptySet()
+                },
                 importMessage = result.message,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
                 seriesTruncated = false,
             )
+        }
+    }
+
+    fun selectedParametersSnapshot(): List<ObdCaptureParameter> {
+        val state = _state.value
+        val selected = state.selectedParameterKeys
+        return state.parameters.filter { parameter ->
+            parameter.key in selected && !ObdPrivacyPolicy.isBlocked(parameter.did)
         }
     }
 

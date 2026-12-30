@@ -23,12 +23,15 @@ data class ObdCaptureParameter(
     val didHex: String get() = ObdCaptureFormatting.hex4(did)
 }
 
+internal const val OBD_LIST_SELECTION_MARKER = "evdata_selection"
+
 data class ObdCaptureImportResult(
     val parameters: List<ObdCaptureParameter>,
     val imported: Int,
     val filtered: Int,
     val ignored: Int,
     val error: String? = null,
+    val preselectAll: Boolean = false,
 ) {
     val message: String
         get() = error ?: (
@@ -69,13 +72,23 @@ object ObdCaptureParametersCsv {
         val confidenceIndex = header.indexOf("confidence")
         val meaningFrIndex = header.indexOf("meaning_fr")
         val meaningEnIndex = header.indexOf("meaning_en")
+        val notesFrIndex = header.indexOf("notes_fr")
+        val notesEnIndex = header.indexOf("notes_en")
 
         var filtered = 0
         var ignored = 0
+        var preselectAll = false
         val seenKeys = mutableSetOf<String>()
         val parameters = mutableListOf<ObdCaptureParameter>()
 
         rows.drop(1).forEach { row ->
+            val notesFr = row.getOrNull(notesFrIndex)?.trim().orEmpty()
+            val notesEn = row.getOrNull(notesEnIndex)?.trim().orEmpty()
+            if (notesFr.equals(OBD_LIST_SELECTION_MARKER, ignoreCase = true) ||
+                notesEn.equals(OBD_LIST_SELECTION_MARKER, ignoreCase = true)
+            ) {
+                preselectAll = true
+            }
             val ecuCode = row.getOrNull(ecuIndex)?.trim()?.uppercase(Locale.ROOT).orEmpty()
             val option = ObdCaptureFormatting.ecuOptions.firstOrNull { it.ecu.code == ecuCode }
             if (option == null) {
@@ -126,6 +139,7 @@ object ObdCaptureParametersCsv {
             imported = parameters.size,
             filtered = filtered,
             ignored = ignored,
+            preselectAll = preselectAll,
         )
     }
 

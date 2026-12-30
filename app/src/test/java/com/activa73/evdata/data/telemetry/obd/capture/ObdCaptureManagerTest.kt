@@ -441,6 +441,32 @@ class ObdCaptureManagerTest {
     }
 
     @Test
+    fun `import d une liste exportee coche automatiquement les did`() = runBlocking {
+        val transport = FakeObdTransport()
+        val manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = ObdDeviceAccess(),
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {},
+        )
+        val source = "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+            "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n" +
+            "DB,18DADBF1,9001,2,identified,5,measured,BSOC,Charge réelle\n"
+        val exported = ObdCaptureCsv.buildParameterSelection(
+            ObdCaptureParametersCsv.parse(source).parameters,
+        )
+
+        manager.importParametersFile("20261230-120000_Liste.csv", exported)
+
+        assertEquals(
+            setOf("DA-0001", "DB-9001"),
+            manager.state.value.selectedParameterKeys,
+        )
+        assertEquals(2, manager.selectedParametersSnapshot().size)
+    }
+
+    @Test
     fun `ecu inconnu ou did invalide ne declenchent aucune requete`() = runBlocking {
         val transport = FakeObdTransport()
         val access = ObdDeviceAccess()

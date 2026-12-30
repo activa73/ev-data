@@ -47,6 +47,33 @@ class ObdCaptureParametersTest {
         assertTrue(result.message.contains("3 paramètre(s) importé(s)"))
         assertTrue(result.message.contains("1 filtré(s)"))
         assertTrue(result.message.contains("4 ignoré(s)"))
+        assertFalse(result.preselectAll)
+    }
+
+    @Test
+    fun `export liste selection puis reimport restaure les parametres coches`() {
+        val source = "\uFEFF$header\r\n" +
+            "DB,18DADBF1,9001,2,identified,5,measured,\"Battery SOC\",\"Charge réelle, pack\",raw x 0,01,,,,\r\n" +
+            "DA,18DADAF1,0003,2,identified,4,source,\"Tension, pack\",\"Quote \"\"test\"\"\",,,,,,\r\n" +
+            "DA,18DADAF1,012C,1,identified,5,measured,Wake,Wake,,,,,\r\n"
+        val parsed = ObdCaptureParametersCsv.parse(source)
+        val selected = listOf(parsed.parameters[0], parsed.parameters[1])
+
+        val exported = ObdCaptureCsv.buildParameterSelection(selected)
+
+        assertTrue(exported.startsWith("\uFEFF${ObdCaptureCsv.PARAMETERS_HEADER}\n"))
+        assertTrue(exported.contains("DB,18DADBF1,9001,2,identified,5,,,\"Charge réelle, pack\""))
+        assertTrue(exported.contains(OBD_LIST_SELECTION_MARKER))
+        val reimported = ObdCaptureParametersCsv.parse(exported)
+        assertTrue(reimported.preselectAll)
+        assertEquals(listOf("DB-9001", "DA-0003"), reimported.parameters.map { it.key })
+        assertEquals(
+            listOf("Charge réelle, pack", "Quote \"test\""),
+            reimported.parameters.map { it.name },
+        )
+        assertEquals(2, reimported.parameters[0].lengthBytes)
+        assertEquals("identified", reimported.parameters[0].status)
+        assertEquals(5, reimported.parameters[0].confidence)
     }
 
     @Test

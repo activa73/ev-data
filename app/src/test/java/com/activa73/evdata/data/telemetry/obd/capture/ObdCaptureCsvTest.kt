@@ -15,7 +15,7 @@ class ObdCaptureCsvTest {
     @Test
     fun `nom de fichier horodate au format attendu`() {
         assertEquals(
-            "20261229-131415_OBDCapture.csv",
+            "20261229-131415_Simple.csv",
             ObdCaptureCsv.fileName(timestamp, utc),
         )
     }
@@ -139,8 +139,16 @@ class ObdCaptureCsvTest {
     @Test
     fun `nom de fichier serie continue horodate au format attendu`() {
         assertEquals(
-            "20261229-131415_OBDCaptureSeries.csv",
+            "20261229-131415_Continue.csv",
             ObdCaptureCsv.seriesFileName(timestamp, utc),
+        )
+    }
+
+    @Test
+    fun `nom de fichier liste selection horodate au format attendu`() {
+        assertEquals(
+            "20261229-131415_Liste.csv",
+            ObdCaptureCsv.selectionFileName(timestamp, utc),
         )
     }
 
