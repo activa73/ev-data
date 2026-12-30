@@ -1,5 +1,6 @@
 package com.activa73.evdata.data.telemetry.obd.capture
 
+import com.activa73.evdata.data.telemetry.obd.ObdCaptureGrant
 import com.activa73.evdata.data.telemetry.obd.ObdDeviceAccess
 import com.activa73.evdata.data.telemetry.obd.ObdPrivacyPolicy
 import com.activa73.evdata.data.telemetry.obd.ObdTransport
@@ -52,23 +53,40 @@ class ObdCaptureManager(
             return
         }
         if (_state.value.connected || _state.value.busy) return
-        if (!deviceAccess.beginCapture()) {
-            setMessage("Une capture OBD est déjà active.")
-            return
+        val grant = when (val result = deviceAccess.beginCapture(mac)) {
+            ObdCaptureGrant.AlreadyActive -> {
+                setMessage("Une capture OBD est déjà active.")
+                return
+            }
+            is ObdCaptureGrant.Granted -> result
         }
 
         _state.update { it.copy(busy = true, message = "Connexion au dongle OBD…") }
         var createdTransport: ObdTransport? = null
         try {
-            sleep(STANDARD_RELEASE_SETTLE_MS)
-            val newTransport = transportFactory.create(mac)
-            createdTransport = newTransport
-            val newSession = ObdCaptureSession(
-                transport = newTransport,
-                sleep = sleep,
-                nowMillis = timeProvider,
-            )
-            newSession.connectAndInitialize()
+            val newTransport: ObdTransport
+            val newSession: ObdCaptureSession
+            val existingTransport = grant.existingTransport
+            if (existingTransport != null) {
+                newTransport = existingTransport
+                createdTransport = newTransport
+                newSession = ObdCaptureSession(
+                    transport = newTransport,
+                    sleep = sleep,
+                    nowMillis = timeProvider,
+                    initiallyInitialized = true,
+                )
+            } else {
+                sleep(STANDARD_RELEASE_SETTLE_MS)
+                newTransport = transportFactory.create(mac)
+                createdTransport = newTransport
+                newSession = ObdCaptureSession(
+                    transport = newTransport,
+                    sleep = sleep,
+                    nowMillis = timeProvider,
+                )
+                newSession.connectAndInitialize()
+            }
             transport = newTransport
             session = newSession
             appendLog(

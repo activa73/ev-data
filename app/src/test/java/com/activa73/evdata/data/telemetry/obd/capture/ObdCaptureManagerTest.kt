@@ -163,6 +163,58 @@ class ObdCaptureManagerTest {
     }
 
     @Test
+    fun `ouverture capture reutilise le socket deja connecte sans reconnecter`() = runBlocking {
+        var selected = ""
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("ATSH") -> {
+                        selected = command.removePrefix("ATSH")
+                        "OK\r\r>"
+                    }
+                    command.startsWith("AT") -> "OK\r\r>"
+                    command == "22012C" -> when (selected) {
+                        "DADAF1" -> "62 01 2C 03\r\r>"
+                        else -> "NO DATA\r\r>"
+                    }
+                    else -> "NO DATA\r\r>"
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        val supervisor = ObdConnectionSupervisor(
+            transportFactory = ObdTransportFactory { transport },
+            sleep = {},
+            deviceAccess = access,
+        )
+        val standard = supervisor.withConnection(mac) { "ok" }
+        assertTrue(standard is ObdSupervisorResult.Success)
+        assertEquals(1, transport.connectCalls)
+        assertEquals(0, transport.disconnectCalls)
+
+        val manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { error("ne doit pas recréer le transport") },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {},
+        )
+        manager.connect(mac)
+
+        assertTrue(manager.state.value.connected)
+        assertEquals(1, transport.connectCalls)
+        assertEquals(0, transport.disconnectCalls)
+        manager.queryManual("DA", "012C")
+        assertEquals("reponse_positive", manager.state.value.logs.last().result)
+
+        manager.disconnect()
+        assertFalse(manager.state.value.connected)
+        assertEquals(1, transport.disconnectCalls)
+        assertFalse(access.isCaptureActive())
+    }
+
+    @Test
     fun `did bloque et vin sont filtres avant journal et export`() = runBlocking {
         val transport = FakeObdTransport(
             exchangeHandler = { command, _ ->

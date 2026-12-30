@@ -116,7 +116,7 @@ class ObdConnectionSupervisor(
     private var circuitOpenUntilMillis = 0L
 
     init {
-        deviceAccess.registerStandardReleaser { disconnect() }
+        deviceAccess.registerStandardReleaser { macAddress -> detachForCapture(macAddress) }
     }
 
     suspend fun <T> withConnection(
@@ -279,6 +279,36 @@ class ObdConnectionSupervisor(
             _state.value = ObdConnectionState(ObdConnectionStatus.DISCONNECTED)
         }
     }
+
+    /**
+     * Cède le socket déjà ouvert à `OBD capture` si la session standard cible la
+     * même MAC, sans fermer la connexion Bluetooth.
+     */
+    private suspend fun detachForCapture(macAddress: String): ObdTransport? =
+        withContext(NonCancellable) {
+            val normalizedMac = macAddress.trim().uppercase()
+            mutex.withLock {
+                val transport = activeTransport
+                val session = activeSession
+                val active = activeMac
+                when {
+                    transport == null || session == null -> null
+                    !active.equals(normalizedMac, ignoreCase = true) -> {
+                        closeActive()
+                        _state.value = ObdConnectionState(ObdConnectionStatus.DISCONNECTED)
+                        null
+                    }
+                    else -> {
+                        activeTransport = null
+                        activeSession = null
+                        activeMac = null
+                        resetFailureState()
+                        _state.value = ObdConnectionState(ObdConnectionStatus.DISCONNECTED)
+                        transport
+                    }
+                }
+            }
+        }
 
     /**
      * Réinitialise le compteur d'échecs, le backoff et le circuit breaker.

@@ -30,11 +30,12 @@ class ObdCaptureSession(
     private val timeouts: ObdTransportTimeouts = ObdTransportTimeouts(),
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    initiallyInitialized: Boolean = false,
 ) {
     var adapterVersion: String? = null
         private set
 
-    private var initialized = false
+    private var initialized = initiallyInitialized
     private var selectedAddress: Int? = null
 
     suspend fun connectAndInitialize() {

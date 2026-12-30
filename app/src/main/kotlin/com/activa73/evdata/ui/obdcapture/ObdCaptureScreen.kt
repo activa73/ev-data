@@ -3,7 +3,6 @@ package com.activa73.evdata.ui.obdcapture
 import android.Manifest
 import android.content.pm.PackageManager
 import android.provider.OpenableColumns
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -27,7 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,6 +44,8 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,12 +103,14 @@ fun ObdCaptureScreen(
     val microphoneMessage by viewModel.microphoneMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var didInput by remember { mutableStateOf("02D2") }
     var selectedEcu by remember { mutableStateOf(ObdCaptureFormatting.ecuOptions.first()) }
     var ecuMenuExpanded by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var pendingAudioExport by remember { mutableStateOf<ObdCaptureAudioExport?>(null) }
+    var pendingCsvFileName by remember { mutableStateOf<String?>(null) }
     var filePickerActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
@@ -122,11 +126,11 @@ fun ObdCaptureScreen(
             recordMicrophone = true
         } else {
             recordMicrophone = false
-            Toast.makeText(
-                context,
-                "Permission microphone requise pour enregistrer l'audio.",
-                Toast.LENGTH_SHORT,
-            ).show()
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Permission microphone requise pour enregistrer l’audio.",
+                )
+            }
         }
     }
 
@@ -142,7 +146,9 @@ fun ObdCaptureScreen(
         ActivityResultContracts.CreateDocument("audio/mp4"),
     ) { uri ->
         val audio = pendingAudioExport
+        val csvFileName = pendingCsvFileName
         pendingAudioExport = null
+        pendingCsvFileName = null
         if (uri != null && audio != null) {
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
@@ -154,23 +160,25 @@ fun ObdCaptureScreen(
                     }.isSuccess
                 }
                 filePickerActive = false
-                Toast.makeText(
-                    context,
+                snackbarHostState.showSnackbar(
                     if (saved) {
-                        "Export CSV et audio enregistrés"
+                        "Enregistré : ${csvFileName ?: "CSV"} et ${audio.fileName}"
                     } else {
-                        "Échec de l'export audio"
+                        "CSV enregistré : ${csvFileName ?: "CSV"} · échec audio"
                     },
-                    Toast.LENGTH_SHORT,
-                ).show()
+                )
             }
         } else {
             filePickerActive = false
-            Toast.makeText(
-                context,
-                "Export CSV enregistré, audio non exporté",
-                Toast.LENGTH_SHORT,
-            ).show()
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    if (csvFileName != null) {
+                        "CSV enregistré : $csvFileName · audio non exporté"
+                    } else {
+                        "Export CSV enregistré · audio non exporté"
+                    },
+                )
+            }
         }
     }
 
@@ -181,6 +189,7 @@ fun ObdCaptureScreen(
         val audio = pendingAudioExport
         pendingExport = null
         if (uri != null && export != null) {
+            pendingCsvFileName = export.fileName
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
@@ -191,28 +200,25 @@ fun ObdCaptureScreen(
                 }
                 if (!saved) {
                     pendingAudioExport = null
+                    pendingCsvFileName = null
                     filePickerActive = false
-                    Toast.makeText(
-                        context,
-                        "Échec de l'export CSV",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    snackbarHostState.showSnackbar("Échec de l’export CSV : ${export.fileName}")
                 } else if (audio != null) {
                     pendingAudioExport = audio
                     filePickerActive = true
                     audioExportLauncher.launch(audio.fileName)
                 } else {
                     pendingAudioExport = null
+                    pendingCsvFileName = null
                     filePickerActive = false
-                    Toast.makeText(
-                        context,
-                        "Export CSV enregistré",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    snackbarHostState.showSnackbar(
+                        "Fichier enregistré : ${export.fileName}",
+                    )
                 }
             }
         } else {
             pendingAudioExport = null
+            pendingCsvFileName = null
             filePickerActive = false
         }
     }
@@ -246,12 +252,13 @@ fun ObdCaptureScreen(
                 val (fileName, content) = imported
                 if (content != null) {
                     viewModel.importParametersFile(fileName, content)
+                    snackbarHostState.showSnackbar(
+                        "Fichier importé : ${fileName ?: "CSV"}",
+                    )
                 } else {
-                    Toast.makeText(
-                        context,
-                        "Lecture du fichier impossible",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    snackbarHostState.showSnackbar(
+                        "Import impossible : lecture du fichier",
+                    )
                 }
             }
         }
@@ -308,6 +315,7 @@ fun ObdCaptureScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -327,17 +335,28 @@ fun ObdCaptureScreen(
                         "OBD : déconnecté — ${state.message}"
                     else -> "OBD : déconnecté"
                 }
-                val statusColor = when {
-                    state.connected -> MaterialTheme.colorScheme.primary
-                    state.busy -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.error
+                val statusContainerColor = when {
+                    state.connected -> MaterialTheme.colorScheme.primaryContainer
+                    state.busy -> MaterialTheme.colorScheme.surfaceVariant
+                    else -> MaterialTheme.colorScheme.errorContainer
                 }
-                Text(
-                    text = statusLine,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = statusColor,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val statusContentColor = when {
+                    state.connected -> MaterialTheme.colorScheme.onPrimaryContainer
+                    state.busy -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onErrorContainer
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(statusContainerColor, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = statusLine,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = statusContentColor,
+                    )
+                }
             }
 
             item {
@@ -468,7 +487,7 @@ fun ObdCaptureScreen(
                             "Requêtes continue",
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        Button(
+                        OutlinedButton(
                             onClick = {
                                 filePickerActive = true
                                 importLauncher.launch(
@@ -490,11 +509,40 @@ fun ObdCaptureScreen(
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         if (state.parameters.isNotEmpty()) {
-                            Text(
-                                "${state.parameters.size} paramètre(s) · " +
-                                    "${state.selectedParameterKeys.size} sélectionné(s)",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            val selectedCount = state.selectedParameterKeys.size
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${state.parameters.size} paramètre(s)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            color = if (selectedCount > 0) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            },
+                                            shape = RoundedCornerShape(50),
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        "$selectedCount sélectionné(s)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selectedCount > 0) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
@@ -560,11 +608,20 @@ fun ObdCaptureScreen(
                                         )
                                     }
                                 } else {
-                                    items(filteredParameters, key = { it.key }) { parameter ->
+                                    itemsIndexed(
+                                        items = filteredParameters,
+                                        key = { _, parameter -> parameter.key },
+                                    ) { index, parameter ->
                                         val selected = parameter.key in state.selectedParameterKeys
+                                        val rowBackground = if (index % 2 == 1) {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        } else {
+                                            Color.Transparent
+                                        }
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .background(rowBackground, RoundedCornerShape(4.dp))
                                                 .clickable(enabled = !state.continuous) {
                                                     viewModel.toggleParameter(parameter.key)
                                                 },
@@ -589,9 +646,9 @@ fun ObdCaptureScreen(
                                     }
                                 }
                             }
-                            Button(
+                            OutlinedButton(
                                 onClick = {
-                                    val export = viewModel.buildSelectionCsvExport() ?: return@Button
+                                    val export = viewModel.buildSelectionCsvExport() ?: return@OutlinedButton
                                     launchExport(export, false)
                                 },
                                 enabled = state.selectedParameterKeys.isNotEmpty() && !state.continuous,
@@ -737,9 +794,9 @@ fun ObdCaptureScreen(
                             )
                             Text(
                                 if (microphoneRecording) {
-                                    "Enregistrer le microphone (actif)"
+                                    "Capture audio (active)"
                                 } else {
-                                    "Enregistrer le microphone"
+                                    "Capture audio"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (microphoneRecording) {
@@ -878,7 +935,7 @@ private fun ScrollableLogField(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(end = 10.dp),
+                    .padding(end = 12.dp),
             ) {
                 entries.forEachIndexed { index, entry ->
                     LogEntryRow(entry)
@@ -894,11 +951,11 @@ private fun ScrollableLogField(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(vertical = 4.dp, horizontal = 2.dp)
-                    .width(6.dp)
+                    .width(8.dp)
                     .fillMaxHeight()
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(3.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = RoundedCornerShape(4.dp),
                     ),
             ) {
                 val density = LocalDensity.current
@@ -929,12 +986,12 @@ private fun ScrollableLogField(
                 }
                 Box(
                     modifier = Modifier
-                        .width(6.dp)
+                        .width(8.dp)
                         .height(with(density) { thumbHeightPx.toDp() })
                         .offset { IntOffset(0, thumbOffsetPx.roundToInt()) }
                         .background(
                             color = MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(3.dp),
+                            shape = RoundedCornerShape(4.dp),
                         )
                         .draggable(
                             state = dragState,
