@@ -520,6 +520,12 @@ class ObdCaptureManagerTest {
             manager.state.value.selectedParameterKeys,
         )
         assertEquals(2, manager.selectedParametersSnapshot().size)
+
+        manager.clearParameterSelection()
+        assertTrue(manager.state.value.selectedParameterKeys.isEmpty())
+
+        manager.selectAllParameters()
+        assertEquals(setOf("DA-0001", "DB-9001"), manager.state.value.selectedParameterKeys)
     }
 
     @Test

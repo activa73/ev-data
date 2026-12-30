@@ -205,6 +205,21 @@ class ObdCaptureManager(
         }
     }
 
+    fun selectAllParameters() {
+        val current = _state.value
+        if (current.continuous) return
+        val keys = current.parameters
+            .filterNot { parameter -> ObdPrivacyPolicy.isBlocked(parameter.did) }
+            .map { parameter -> parameter.key }
+            .toSet()
+        _state.update { it.copy(selectedParameterKeys = keys) }
+    }
+
+    fun clearParameterSelection() {
+        if (_state.value.continuous) return
+        _state.update { it.copy(selectedParameterKeys = emptySet()) }
+    }
+
     fun selectedParametersSnapshot(): List<ObdCaptureParameter> {
         val state = _state.value
         val selected = state.selectedParameterKeys

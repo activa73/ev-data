@@ -70,6 +70,10 @@ class ObdCaptureViewModel @Inject constructor(
 
     fun toggleParameter(key: String) = manager.toggleParameter(key)
 
+    fun selectAllParameters() = manager.selectAllParameters()
+
+    fun clearParameterSelection() = manager.clearParameterSelection()
+
     fun startContinuous(
         rawIntervalMs: String,
         withMicrophone: Boolean,

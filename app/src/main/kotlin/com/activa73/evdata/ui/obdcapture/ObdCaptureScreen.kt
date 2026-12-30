@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -594,6 +595,26 @@ fun ObdCaptureScreen(
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                     )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                TextButton(
+                                    onClick = viewModel::selectAllParameters,
+                                    enabled = !state.continuous &&
+                                        selectedCount < state.parameters.size,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Tout sélectionner", textAlign = TextAlign.Center)
+                                }
+                                TextButton(
+                                    onClick = viewModel::clearParameterSelection,
+                                    enabled = !state.continuous && selectedCount > 0,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Tout désélectionner", textAlign = TextAlign.Center)
                                 }
                             }
                             CompactTextField(
@@ -1175,10 +1196,12 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
             if (!entry.message.isNullOrBlank()) add(entry.message)
         }.joinToString(" · ")
     }
+    val horizontalScroll = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(LOG_ROW_HEIGHT)
+            .horizontalScroll(horizontalScroll)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -1186,14 +1209,14 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
             text = headline,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
         )
         if (details.isNotEmpty()) {
             Text(
                 text = details,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
             )
         }
     }
