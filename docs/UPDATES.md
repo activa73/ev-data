@@ -3,11 +3,12 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.3.8** (versionCode 99). Seule la dernière version
-est conservée dans les releases GitHub (les anciennes releases et tags sont
-supprimés à la publication).
+Release préparée : **0.3.9** (versionCode 100), **non publiée**. Dernière version
+publiée : **0.3.8** (versionCode 99). Seule la dernière version est conservée
+dans les releases GitHub (les anciennes releases et tags sont supprimés à la
+publication).
 
-## Changements depuis la pré-release 0.3.8 (à publier en 0.3.9)
+## Changements de la release 0.3.9
 
 - OBD2 simplifié dans les Réglages (libellés « OBD2 », bloc Configuration Renault
   placé avant OBD2), MAC du dongle unifiée avec `OBD capture`, DID par défaut
