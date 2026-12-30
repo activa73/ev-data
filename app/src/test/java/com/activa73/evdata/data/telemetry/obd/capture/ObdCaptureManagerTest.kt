@@ -118,12 +118,13 @@ class ObdCaptureManagerTest {
             sleep = {},
             deviceAccess = access,
         )
+        val waits = mutableListOf<Long>()
         val manager = ObdCaptureManager(
             transportFactory = ObdTransportFactory { transport },
             settingsRepository = FakeSettingsRepository("aa:bb:cc:dd:ee:ff"),
             deviceAccess = access,
             timeProvider = { 1_700_000_000_000L },
-            sleep = {},
+            sleep = { waits += it },
         )
 
         assertEquals("AA:BB:CC:DD:EE:FF", manager.readConfiguredMac())
@@ -137,6 +138,7 @@ class ObdCaptureManagerTest {
 
         manager.queryManual("DA", "012C")
         manager.queryManual("DB", "012C")
+        assertEquals(listOf(250L, 300L, 500L, 500L), waits)
 
         val state = manager.state.value
         assertEquals(3, state.logs.size)

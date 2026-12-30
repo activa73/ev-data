@@ -404,6 +404,8 @@ class ObdCaptureManager(
 
         _state.update { it.copy(busy = true, manualResult = null) }
         try {
+            // Laisse le calculateur et l'adaptateur se stabiliser avant la mesure.
+            sleep(FIRST_READING_SETTLE_MS)
             val probe = activeSession.query(address, did)
             appendProbe(probe, ObdCaptureEvent.QUERY)
             _state.update {

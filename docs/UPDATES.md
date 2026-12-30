@@ -13,8 +13,10 @@ supprimés à la publication).
   placé avant OBD2), MAC du dongle unifiée avec `OBD capture`, DID par défaut
   `02D2`, cadence de lecture continue à 80 ms par défaut/minimum, avec durée
   dynamique entre deux lectures d’un même paramètre selon le nombre sélectionné.
-- `OBD capture` : résultat de lecture simple sous le champ DID, ligne d’état de
-  lecture continue, stabilisation fixe de 500 ms avant la première mesure,
+- `OBD capture` : résultat de lecture simple sous le champ DID, historique des
+  lectures simples défilant sur 2 lignes avec ascenseur et boutons
+  « Enregistrer » / « Vider », ligne d’état de lecture continue, stabilisation
+  fixe de 500 ms avant la lecture simple et au démarrage de la lecture continue,
   clavier PIN avec Annuler dans la rangée et Valider pleine largeur, exports CSV
   unifiés (`nom_parametre` après `did`, colonne `data`).
 - Accueil : vitesse OBD retirée, flèche circulaire de relance de synchronisation,
