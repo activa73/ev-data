@@ -92,10 +92,10 @@ class ObdCaptureCsvTest {
         assertEquals(12, rows[1].split(";").size)
         assertTrue(rows[1].contains("connexion"))
         assertTrue(
-            rows[2].contains(";requete_uds22;Superviseur DA;0xDA;012C;Tension;;42;22 012C;62 01 2C 03;;03"),
+            rows[2].contains(";requete_uds22;Superviseur DA;DA;01 2C;Tension;;42;22 01 2C;62 01 2C 03;;03"),
         )
         assertTrue(
-            rows[3].contains(";requete_uds22;ECU DB;0xDB;0001;;;1500;22 0001;NO DATA;NO DATA;"),
+            rows[3].contains(";requete_uds22;ECU DB;DB;00 01;;;1500;22 00 01;NO DATA;NO DATA;"),
         )
         assertTrue(rows[4].contains("\"ligne;avec \"\"guillemets\"\"\""))
     }
@@ -133,7 +133,7 @@ class ObdCaptureCsvTest {
         assertFalse(csv.contains("VF1"))
         val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
         assertEquals(2, rows.size)
-        assertTrue(rows[1].contains("ECU DB;0xDB;012C"))
+        assertTrue(rows[1].contains("ECU DB;DB;01 2C"))
     }
 
     @Test
@@ -196,13 +196,13 @@ class ObdCaptureCsvTest {
         val rows = csv.removePrefix("\uFEFF").trimEnd('\n').split('\n')
         assertEquals(3, rows.size)
         assertEquals(
-            "2026-12-29T13:14:15Z;lecture_continue;LBC (HEV);0xDB;9001;" +
-                "Charge réelle, pack;;37;22 9001;62 90 01 0B B8;;0B B8",
+            "2026-12-29T13:14:15Z;lecture_continue;LBC (HEV);DB;90 01;" +
+                "Charge réelle, pack;;37;22 90 01;62 90 01 0B B8;;0B B8",
             rows[1],
         )
         assertEquals(
-            "2026-12-29T13:14:16Z;lecture_continue;EVC-HCM-VCM;0xDA;0001;" +
-                "\"Nom;avec \"\"guillemets\"\"\";;12;22 0001;NO DATA;NO DATA;",
+            "2026-12-29T13:14:16Z;lecture_continue;EVC-HCM-VCM;DA;00 01;" +
+                "\"Nom;avec \"\"guillemets\"\"\";;12;22 00 01;NO DATA;NO DATA;",
             rows[2],
         )
     }

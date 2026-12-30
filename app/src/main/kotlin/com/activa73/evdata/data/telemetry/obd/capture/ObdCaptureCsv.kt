@@ -4,6 +4,7 @@ import com.activa73.evdata.data.telemetry.obd.ObdPrivacyPolicy
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 object ObdCaptureCsv {
     const val HEADER =
@@ -76,12 +77,12 @@ object ObdCaptureCsv {
                     timestamp(entry.timestampMillis, zoneId),
                     entry.event.csvValue,
                     entry.ecuName.orEmpty(),
-                    entry.ecuAddress?.let(ObdCaptureFormatting::formatEcuAddress).orEmpty(),
-                    entry.did?.let(ObdCaptureFormatting::hex4).orEmpty(),
+                    entry.ecuAddress?.let(ObdCaptureFormatting::hex2).orEmpty(),
+                    entry.did?.let(::formatDid).orEmpty(),
                     entry.parameterName.orEmpty(),
                     entry.nrc?.let(ObdCaptureFormatting::hex2).orEmpty(),
                     entry.durationMs?.toString().orEmpty(),
-                    entry.sentFrame.orEmpty(),
+                    formatSentFrame(entry.sentFrame),
                     entry.receivedFrame.orEmpty(),
                     entry.message.orEmpty(),
                     positiveResponsePayload(entry.receivedFrame),
@@ -104,12 +105,12 @@ object ObdCaptureCsv {
                     timestamp(entry.timestampMillis, zoneId),
                     CONTINUOUS_EVENT,
                     entry.ecuName ?: ObdCaptureFormatting.ecuName(entry.ecuAddress),
-                    ObdCaptureFormatting.formatEcuAddress(entry.ecuAddress),
-                    ObdCaptureFormatting.hex4(entry.did),
+                    ObdCaptureFormatting.hex2(entry.ecuAddress),
+                    formatDid(entry.did),
                     entry.parameterName,
                     entry.nrc?.let(ObdCaptureFormatting::hex2).orEmpty(),
                     entry.durationMs?.toString().orEmpty(),
-                    entry.sentFrame.orEmpty(),
+                    formatSentFrame(entry.sentFrame),
                     entry.rawFrame,
                     entry.message.orEmpty(),
                     positiveResponsePayload(entry.rawFrame),
@@ -121,6 +122,19 @@ object ObdCaptureCsv {
 
     private fun timestamp(timestampMillis: Long, zoneId: ZoneId): String =
         timestampFormatter.format(Instant.ofEpochMilli(timestampMillis).atZone(zoneId))
+
+    private fun formatDid(did: Int): String {
+        val hex = ObdCaptureFormatting.hex4(did)
+        return "${hex.substring(0, 2)} ${hex.substring(2, 4)}"
+    }
+
+    private fun formatSentFrame(raw: String?): String {
+        val hex = raw.orEmpty()
+            .uppercase(Locale.ROOT)
+            .filter { it in '0'..'9' || it in 'A'..'F' }
+        if (hex.isEmpty()) return ""
+        return hex.chunked(2).joinToString(" ")
+    }
 
     /** Payload brut après `62 <DID>` d'une réponse positive ; vide sinon. */
     internal fun positiveResponsePayload(receivedFrame: String?): String {

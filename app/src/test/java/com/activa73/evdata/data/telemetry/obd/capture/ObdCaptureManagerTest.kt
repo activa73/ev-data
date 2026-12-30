@@ -298,14 +298,14 @@ class ObdCaptureManagerTest {
         assertTrue(seriesCsv.startsWith("\uFEFF${ObdCaptureCsv.HEADER}\n"))
         assertTrue(
             seriesCsv.contains(
-                ";lecture_continue;EVC-HCM-VCM;0xDA;0001;Tension pack;;0;" +
-                    "22 0001;62 00 01 0B B8;;0B B8",
+                ";lecture_continue;EVC-HCM-VCM;DA;00 01;Tension pack;;0;" +
+                    "22 00 01;62 00 01 0B B8;;0B B8",
             ),
         )
         assertTrue(
             seriesCsv.contains(
-                ";lecture_continue;LBC (HEV);0xDB;9001;Charge réelle;;0;" +
-                    "22 9001;62 90 01 03;;03",
+                ";lecture_continue;LBC (HEV);DB;90 01;Charge réelle;;0;" +
+                    "22 90 01;62 90 01 03;;03",
             ),
         )
         assertFalse(seriesCsv.contains("F802"))
