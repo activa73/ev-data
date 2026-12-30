@@ -47,6 +47,7 @@ data class ObdCaptureState(
     val manualReceivedFrame: String? = null,
     val latestReadings: Map<String, ObdCaptureReading> = emptyMap(),
     val seriesCount: Int = 0,
+    val seriesDurationMs: Long = 0L,
     val seriesTruncated: Boolean = false,
 )
 

@@ -32,6 +32,7 @@ class ObdCaptureManager(
     private var transport: ObdTransport? = null
     private var session: ObdCaptureSession? = null
     private var nextLogId = 1L
+    private var seriesStartedAtMs = 0L
     private val seriesEntries = ArrayDeque<ObdCaptureSeriesEntry>()
 
     suspend fun readConfiguredMac(): String? = try {
@@ -173,9 +174,11 @@ class ObdCaptureManager(
                 manualReceivedFrame = null,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
+                seriesDurationMs = 0L,
                 seriesTruncated = false,
             )
         }
+        seriesStartedAtMs = 0L
     }
 
     fun importParametersFile(fileName: String?, content: String) {
@@ -200,9 +203,11 @@ class ObdCaptureManager(
                 importMessage = result.message,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
+                seriesDurationMs = 0L,
                 seriesTruncated = false,
             )
         }
+        seriesStartedAtMs = 0L
     }
 
     fun selectAllParameters() {
@@ -287,11 +292,13 @@ class ObdCaptureManager(
             null
         }
         synchronized(seriesEntries) { seriesEntries.clear() }
+        seriesStartedAtMs = timeProvider()
         _state.update {
             it.copy(
                 continuous = true,
                 latestReadings = emptyMap(),
                 seriesCount = 0,
+                seriesDurationMs = 0L,
                 seriesTruncated = false,
                 message = null,
             )
@@ -451,9 +458,11 @@ class ObdCaptureManager(
             rawFrame = rawFrame,
             result = ObdCaptureFormatting.resultOf(response),
         )
+        val acquisitionDurationMs = (timestamp - seriesStartedAtMs).coerceAtLeast(0L)
         _state.update { current ->
             current.copy(
                 seriesCount = count,
+                seriesDurationMs = acquisitionDurationMs,
                 seriesTruncated = current.seriesTruncated || truncated,
                 latestReadings = current.latestReadings + (parameter.key to reading),
             )

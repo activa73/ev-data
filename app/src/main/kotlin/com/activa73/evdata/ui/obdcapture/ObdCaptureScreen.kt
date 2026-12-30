@@ -951,7 +951,9 @@ fun ObdCaptureScreen(
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            "${state.seriesCount} lecture(s) en série en mémoire",
+                            "Durée d’acquisition : " +
+                                "${formatAcquisitionDuration(state.seriesDurationMs)}, " +
+                                "Nb samples = ${state.seriesCount}",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         if (state.seriesTruncated) {
@@ -1220,6 +1222,14 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
             )
         }
     }
+}
+
+private fun formatAcquisitionDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
 }
 
 private fun eventLabel(event: ObdCaptureEvent): String = when (event) {
