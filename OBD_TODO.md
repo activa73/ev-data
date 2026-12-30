@@ -277,5 +277,5 @@ Les DIDs `PROBABLE` restent hors des profils de production.
   réimport, exports `*_Simple.csv` / `*_Continue.csv` et colonne `data` =
   payload brut après `62 <DID>`. Notifications batterie faible fiabilisées
   (valeurs 0 %/hors plage rejetées, confirmation sur 2 relevés, annulation
-  automatique). Release 0.3.10 (versionCode 101) préparée et installée sur le
+  automatique). Release 0.3.10 (versionCode 101) publiée et installée sur le
   Pixel ; validation véhicule 26b toujours à poursuivre.

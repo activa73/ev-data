@@ -3,10 +3,9 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Release préparée : **0.3.10** (versionCode 101), **non publiée**. Dernière version
-publiée : **0.3.8** (versionCode 99). Seule la dernière version est conservée
-dans les releases GitHub (les anciennes releases et tags sont supprimés à la
-publication).
+Version actuelle publiée : **0.3.10** (versionCode 101). Seule la dernière
+version est conservée dans les releases GitHub (les anciennes releases et tags
+sont supprimés à la publication).
 
 ## Changements de la release 0.3.10
 
