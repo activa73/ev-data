@@ -408,6 +408,11 @@ fun ObdCaptureScreen(
                                                     selectedEcu = option
                                                     ecuMenuExpanded = false
                                                 },
+                                                modifier = Modifier.height(36.dp),
+                                                contentPadding = PaddingValues(
+                                                    horizontal = 12.dp,
+                                                    vertical = 0.dp,
+                                                ),
                                             )
                                         }
                                     }
@@ -418,36 +423,6 @@ fun ObdCaptureScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                                 )
-                                state.manualSentFrame?.let { frame ->
-                                    Text(
-                                        text = "Trame envoyée : $frame",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                                    )
-                                }
-                                state.manualReceivedFrame?.let { frame ->
-                                    Text(
-                                        text = "Trame reçue : $frame",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-                                    )
-                                }
-                                if (state.manualSentFrame == null &&
-                                    state.manualReceivedFrame == null
-                                ) {
-                                    state.manualResult?.let { result ->
-                                        Text(
-                                            text = result,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                                        )
-                                    }
-                                }
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 OutlinedTextField(
@@ -456,6 +431,36 @@ fun ObdCaptureScreen(
                                     label = { Text("DID (hex)") },
                                     singleLine = true,
                                     enabled = !state.busy && !state.continuous,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        state.manualSentFrame?.let { frame ->
+                            Text(
+                                text = "Trame envoyée : $frame",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        state.manualReceivedFrame?.let { frame ->
+                            Text(
+                                text = "Trame reçue : $frame",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (state.manualSentFrame == null &&
+                            state.manualReceivedFrame == null
+                        ) {
+                            state.manualResult?.let { result ->
+                                Text(
+                                    text = result,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -604,6 +609,11 @@ fun ObdCaptureScreen(
                                             ecuFilterCode = null
                                             ecuFilterMenuExpanded = false
                                         },
+                                        modifier = Modifier.height(36.dp),
+                                        contentPadding = PaddingValues(
+                                            horizontal = 12.dp,
+                                            vertical = 0.dp,
+                                        ),
                                     )
                                     ObdCaptureFormatting.ecuOptions.forEach { option ->
                                         DropdownMenuItem(
@@ -612,6 +622,11 @@ fun ObdCaptureScreen(
                                                 ecuFilterCode = option.ecu.code
                                                 ecuFilterMenuExpanded = false
                                             },
+                                            modifier = Modifier.height(36.dp),
+                                            contentPadding = PaddingValues(
+                                                horizontal = 12.dp,
+                                                vertical = 0.dp,
+                                            ),
                                         )
                                     }
                                 }
@@ -1033,6 +1048,13 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
             Instant.ofEpochMilli(entry.timestampMillis).atZone(ZoneId.systemDefault()),
         )
     }
+    val headline = remember(entry) {
+        if (entry.event == ObdCaptureEvent.QUERY) {
+            "$timestamp · ${resultLabel(entry.result)}"
+        } else {
+            "$timestamp · ${eventLabel(entry.event)} · ${resultLabel(entry.result)}"
+        }
+    }
     val details = remember(entry) {
         buildList {
             entry.ecuAddress?.let { address ->
@@ -1040,9 +1062,13 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
                 add("ECU ${ObdCaptureFormatting.formatEcuAddress(address)} ($name)")
             }
             entry.did?.let { did -> add("DID ${ObdCaptureFormatting.hex4(did)}") }
-            if (!entry.request.isNullOrBlank()) add("TX ${entry.request}")
-            if (!entry.sentFrame.isNullOrBlank()) add("Trame envoyée ${entry.sentFrame}")
-            if (!entry.receivedFrame.isNullOrBlank()) add("RX ${entry.receivedFrame}")
+            val sent = entry.sentFrame?.takeIf { it.isNotBlank() } ?: entry.request
+            if (!sent.isNullOrBlank()) {
+                add("TX ${ObdCaptureFormatting.formatHexBytes(sent)}")
+            }
+            if (!entry.receivedFrame.isNullOrBlank()) {
+                add("RX ${ObdCaptureFormatting.formatHexBytes(entry.receivedFrame)}")
+            }
             entry.durationMs?.let { add("Durée ${it} ms") }
             entry.nrc?.let { nrc -> add("NRC 0x${ObdCaptureFormatting.hex2(nrc)}") }
             if (!entry.message.isNullOrBlank()) add(entry.message)
@@ -1056,7 +1082,7 @@ private fun LogEntryRow(entry: ObdCaptureLogEntry) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "$timestamp · ${eventLabel(entry.event)} · ${resultLabel(entry.result)}",
+            text = headline,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
