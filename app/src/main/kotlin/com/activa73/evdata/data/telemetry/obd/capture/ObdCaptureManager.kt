@@ -554,6 +554,6 @@ class ObdCaptureManager(
         const val MAX_SERIES_ENTRIES = 100_000
         private const val FIRST_READING_SETTLE_MS = 500L
         private const val STANDARD_RELEASE_SETTLE_MS = 250L
-        private const val MAX_LOG_ENTRIES = 5000
+        private const val MAX_LOG_ENTRIES = 100
     }
 }

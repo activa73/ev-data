@@ -806,7 +806,7 @@ private fun LogEntryCard(entry: ObdCaptureLogEntry) {
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val timestamp = remember(entry.timestampMillis) {
-                DateTimeFormatter.ofPattern("HH:mm:ss.SSS").format(
+                DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").format(
                     Instant.ofEpochMilli(entry.timestampMillis).atZone(ZoneId.systemDefault()),
                 )
             }
