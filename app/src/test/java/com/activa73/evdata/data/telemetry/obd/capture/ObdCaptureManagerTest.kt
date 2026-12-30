@@ -315,6 +315,45 @@ class ObdCaptureManagerTest {
     }
 
     @Test
+    fun `lecture continue accepte une cible ecu did saisie sans import`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    command == "22012C" -> "62 01 2C 03\r\r>"
+                    else -> "NO DATA\r\r>"
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        lateinit var manager: ObdCaptureManager
+        manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {
+                if (manager.state.value.seriesCount >= 1) manager.stopContinuous()
+            },
+        )
+        manager.connect(mac)
+
+        manager.runContinuous(manualEcuCode = "DA", manualDid = "012C")
+
+        val state = manager.state.value
+        assertFalse(state.continuous)
+        assertEquals(1, state.seriesCount)
+        val entry = manager.seriesSnapshot().single()
+        assertEquals("DA", entry.ecuCode)
+        assertEquals(0x012C, entry.did)
+        assertEquals("62 01 2C 03", entry.rawFrame)
+        assertEquals("3", state.latestReadings["DA-012C"]?.rawValue)
+        manager.close()
+        assertFalse(access.isCaptureActive())
+    }
+
+    @Test
     fun `timeout en lecture continue arrete la boucle libere le verrou et journalise`() = runBlocking {
         val transport = FakeObdTransport(
             exchangeHandler = { command, _ ->

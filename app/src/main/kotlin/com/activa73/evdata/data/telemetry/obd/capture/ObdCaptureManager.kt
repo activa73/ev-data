@@ -214,16 +214,30 @@ class ObdCaptureManager(
      * trame brute et valeur brute uniquement. S'arrête sur arrêt demandé, perte du
      * lien ou erreur de transport (avec libération du verrou SPP).
      */
-    suspend fun runContinuous() {
+    suspend fun runContinuous(
+        manualEcuCode: String? = null,
+        manualDid: String? = null,
+    ) {
         val initial = _state.value
         if (initial.continuous) return
         if (!initial.connected || session == null) {
             setMessage("Connectez le dongle OBD d'abord.")
             return
         }
-        if (orderedSelectedParameters(initial).isEmpty()) {
-            setMessage("Sélectionnez au moins un paramètre.")
-            return
+        val selectedParameters = orderedSelectedParameters(initial)
+        val manualParameter = if (selectedParameters.isEmpty()) {
+            val rawEcu = manualEcuCode?.trim().orEmpty()
+            val rawDid = manualDid?.trim().orEmpty()
+            if (rawEcu.isEmpty() && rawDid.isEmpty()) {
+                setMessage("Sélectionnez au moins un paramètre.")
+                return
+            }
+            resolveManualContinuousParameter(rawEcu, rawDid).getOrElse { error ->
+                setMessage(error.message ?: "Cible de lecture invalide.")
+                return
+            }
+        } else {
+            null
         }
         synchronized(seriesEntries) { seriesEntries.clear() }
         _state.update {
@@ -240,7 +254,9 @@ class ObdCaptureManager(
             sleep(FIRST_READING_SETTLE_MS)
             while (_state.value.continuous) {
                 val cycleStartedAt = timeProvider()
-                val parameters = orderedSelectedParameters(_state.value)
+                val parameters = orderedSelectedParameters(_state.value).ifEmpty {
+                    listOfNotNull(manualParameter)
+                }
                 if (parameters.isEmpty()) {
                     setMessage("Aucun paramètre sélectionné.")
                     break
@@ -308,6 +324,39 @@ class ObdCaptureManager(
         return state.parameters
             .filter { it.key in selected }
             .sortedWith(compareBy({ order[it.ecu.code] ?: Int.MAX_VALUE }, { it.did }))
+    }
+
+    private fun resolveManualContinuousParameter(
+        rawEcuCode: String,
+        rawDid: String,
+    ): Result<ObdCaptureParameter> {
+        val code = rawEcuCode.trim().uppercase().removePrefix("0X")
+        val option = ObdCaptureFormatting.ecuOptions.firstOrNull { it.ecu.code == code }
+            ?: return Result.failure(
+                IllegalArgumentException("ECU inconnu : choisissez un ECU de la liste."),
+            )
+        val did = ObdCaptureFormatting.parseDid(rawDid)
+            ?: return Result.failure(
+                IllegalArgumentException(
+                    "DID invalide (4 chiffres hexadécimaux, ex. 012C).",
+                ),
+            )
+        if (ObdPrivacyPolicy.isBlocked(did)) {
+            return Result.failure(IllegalArgumentException("DID bloqué — confidentiel"))
+        }
+        val didHex = ObdCaptureFormatting.hex4(did)
+        return Result.success(
+            ObdCaptureParameter(
+                key = "${option.ecu.code}-$didHex",
+                ecu = option.ecu,
+                did = did,
+                name = parameterNameOf(option.address, did) ?: "Cible ${option.ecu.code} $didHex",
+                lengthBytes = null,
+                status = "manual",
+                confidence = null,
+                requestId = option.ecu.requestId,
+            ),
+        )
     }
 
     private fun recordSeriesReading(parameter: ObdCaptureParameter, probe: ObdCaptureProbe) {

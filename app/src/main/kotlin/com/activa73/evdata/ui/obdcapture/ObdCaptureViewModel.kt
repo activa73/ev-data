@@ -70,7 +70,12 @@ class ObdCaptureViewModel @Inject constructor(
 
     fun toggleParameter(key: String) = manager.toggleParameter(key)
 
-    fun startContinuous(rawIntervalMs: String, withMicrophone: Boolean) {
+    fun startContinuous(
+        rawIntervalMs: String,
+        withMicrophone: Boolean,
+        manualEcuCode: String? = null,
+        manualDid: String? = null,
+    ) {
         val interval = rawIntervalMs.trim().toLongOrNull()
         if (interval == null || interval < ObdCaptureManager.MIN_INTERVAL_MS) {
             manager.setMessage("Cadence minimale : ${ObdCaptureManager.MIN_INTERVAL_MS} ms.")
@@ -83,7 +88,10 @@ class ObdCaptureViewModel @Inject constructor(
         continuousJob = viewModelScope.launch {
             if (withMicrophone) startMicrophone()
             try {
-                manager.runContinuous()
+                manager.runContinuous(
+                    manualEcuCode = manualEcuCode,
+                    manualDid = manualDid,
+                )
             } finally {
                 stopMicrophone()
             }

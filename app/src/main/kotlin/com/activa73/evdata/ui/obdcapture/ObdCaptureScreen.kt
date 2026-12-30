@@ -112,6 +112,7 @@ fun ObdCaptureScreen(
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
     var ecuFilterMenuExpanded by remember { mutableStateOf(false) }
     var intervalInput by remember { mutableStateOf("80") }
+    var cadenceExpanded by remember { mutableStateOf(false) }
     var recordMicrophone by remember { mutableStateOf(false) }
 
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
@@ -131,6 +132,10 @@ fun ObdCaptureScreen(
 
     LaunchedEffect(unlocked) {
         if (!unlocked) onClose()
+    }
+
+    LaunchedEffect(state.continuous) {
+        if (state.continuous) cadenceExpanded = false
     }
 
     val audioExportLauncher = rememberLauncherForActivityResult(
@@ -341,7 +346,7 @@ fun ObdCaptureScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Requête manuelle", style = MaterialTheme.typography.titleMedium)
+                        Text("Cible de lecture", style = MaterialTheme.typography.titleMedium)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -413,6 +418,17 @@ fun ObdCaptureScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Requête simple", style = MaterialTheme.typography.titleMedium)
                         Button(
                             onClick = { viewModel.queryManual(selectedEcu.ecu.code, didInput) },
                             enabled = state.connected && !state.busy && !state.continuous,
@@ -575,44 +591,66 @@ fun ObdCaptureScreen(
                             }
                         }
                         Text(
-                            "Lit en boucle les paramètres sélectionnés, sans décodage : trame brute " +
-                                "et valeur brute uniquement. Cadence minimale " +
+                            "Lit en boucle en UDS 0x22, sans décodage (trame brute et valeur brute " +
+                                "uniquement) : soit la cible ECU/DID définie en haut dans « Cible de " +
+                                "lecture », soit les paramètres cochés après import CSV/CSP (les " +
+                                "paramètres cochés sont prioritaires). Cadence minimale " +
                                 "${ObdCaptureManager.MIN_INTERVAL_MS} ms.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        OutlinedTextField(
-                            value = intervalInput,
-                            onValueChange = { input ->
-                                if (input.all { it.isDigit() } && input.length <= 6) {
-                                    intervalInput = input
-                                }
-                            },
-                            label = { Text("Cadence (ms)") },
-                            singleLine = true,
-                            enabled = !state.continuous,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val selectedParameterCount = state.selectedParameterKeys.size
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !state.continuous) {
+                                    cadenceExpanded = !cadenceExpanded
+                                },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Cadence : ${intervalInput.ifBlank { "—" }} ms",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                if (cadenceExpanded) "Masquer" else "Modifier",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (cadenceExpanded) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Cadence", style = MaterialTheme.typography.bodyMedium)
+                                OutlinedTextField(
+                                    value = intervalInput,
+                                    onValueChange = { input ->
+                                        if (input.all { it.isDigit() } && input.length <= 6) {
+                                            intervalInput = input
+                                        }
+                                    },
+                                    singleLine = true,
+                                    enabled = !state.continuous,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                    ),
+                                    modifier = Modifier.width(104.dp),
+                                )
+                                Text("ms", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        val manualTargetActive = state.selectedParameterKeys.isEmpty() &&
+                            ObdCaptureFormatting.parseDid(didInput) != null
+                        val selectedParameterCount = state.selectedParameterKeys.size +
+                            if (manualTargetActive) 1 else 0
                         val cadenceMs = intervalInput.toLongOrNull()
                         val repeatPeriodMs = cadenceMs?.takeIf {
                             it >= ObdCaptureManager.MIN_INTERVAL_MS
                         }?.let {
                             sameParameterPeriodMs(it, selectedParameterCount)
-                        }
-                        if (repeatPeriodMs != null) {
-                            val parametersLabel = if (selectedParameterCount > 1) {
-                                "$selectedParameterCount paramètres sélectionnés"
-                            } else {
-                                "1 paramètre sélectionné"
-                            }
-                            Text(
-                                text = "$parametersLabel : 1 lecture du même paramètre toutes " +
-                                    "les $repeatPeriodMs ms (minimum théorique).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                         Row(
                             modifier = Modifier
@@ -674,6 +712,20 @@ fun ObdCaptureScreen(
                         microphoneMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
+                        if (repeatPeriodMs != null) {
+                            val parametersLabel = when {
+                                manualTargetActive -> "Cible de lecture"
+                                selectedParameterCount > 1 ->
+                                    "$selectedParameterCount paramètres sélectionnés"
+                                else -> "1 paramètre sélectionné"
+                            }
+                            Text(
+                                text = "$parametersLabel : 1 lecture du même paramètre toutes " +
+                                    "les $repeatPeriodMs ms (minimum théorique).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         if (state.continuous) {
                             Text(
                                 text = "● Lecture continue en cours — ${state.intervalMs} ms",
@@ -690,11 +742,17 @@ fun ObdCaptureScreen(
                         } else {
                             Button(
                                 onClick = {
-                                    viewModel.startContinuous(intervalInput, recordMicrophone)
+                                    viewModel.startContinuous(
+                                        rawIntervalMs = intervalInput,
+                                        withMicrophone = recordMicrophone,
+                                        manualEcuCode = selectedEcu.ecu.code,
+                                        manualDid = didInput,
+                                    )
                                 },
                                 enabled = state.connected &&
                                     !state.busy &&
-                                    state.selectedParameterKeys.isNotEmpty(),
+                                    (state.selectedParameterKeys.isNotEmpty() ||
+                                        didInput.trim().isNotEmpty()),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("Lecture continue", textAlign = TextAlign.Center)
