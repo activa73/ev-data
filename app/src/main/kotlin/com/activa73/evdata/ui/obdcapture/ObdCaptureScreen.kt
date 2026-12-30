@@ -373,30 +373,59 @@ fun ObdCaptureScreen(
                             verticalAlignment = Alignment.Top,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                val ecuFieldEnabled = !state.busy && !state.continuous
                                 ExposedDropdownMenuBox(
                                     expanded = ecuMenuExpanded,
                                     onExpandedChange = {
-                                        if (!state.busy && !state.continuous) {
+                                        if (ecuFieldEnabled) {
                                             ecuMenuExpanded = !ecuMenuExpanded
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    OutlinedTextField(
-                                        value = selectedEcu.displayLabel,
-                                        onValueChange = {},
-                                        readOnly = true,
-                                        label = { Text("ECU (hex)") },
-                                        trailingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                            .fillMaxWidth()
+                                            .height(40.dp)
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (ecuFieldEnabled) {
+                                                    MaterialTheme.colorScheme.outline
+                                                } else {
+                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)
+                                                },
+                                                shape = RoundedCornerShape(4.dp),
+                                            )
+                                            .padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    "ECU ",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Text(
+                                                    selectedEcu.displayLabel,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = if (ecuFieldEnabled) {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                                    },
+                                                )
+                                            }
                                             ExposedDropdownMenuDefaults.TrailingIcon(
                                                 expanded = ecuMenuExpanded,
                                             )
-                                        },
-                                        enabled = !state.busy && !state.continuous,
-                                        modifier = Modifier
-                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                            .fillMaxWidth(),
-                                    )
+                                        }
+                                    }
                                     ExposedDropdownMenu(
                                         expanded = ecuMenuExpanded,
                                         onDismissRequest = { ecuMenuExpanded = false },
@@ -585,20 +614,41 @@ fun ObdCaptureScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                OutlinedTextField(
-                                    value = ecuFilterCode ?: "Tous",
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Filtrer par ECU") },
-                                    trailingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outline,
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "Filtrer ECU ",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                ecuFilterCode ?: "Tous",
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
                                         ExposedDropdownMenuDefaults.TrailingIcon(
                                             expanded = ecuFilterMenuExpanded,
                                         )
-                                    },
-                                    modifier = Modifier
-                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                        .fillMaxWidth(),
-                                )
+                                    }
+                                }
                                 ExposedDropdownMenu(
                                     expanded = ecuFilterMenuExpanded,
                                     onDismissRequest = { ecuFilterMenuExpanded = false },
