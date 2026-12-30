@@ -113,7 +113,7 @@ fun NoticeScreen(
                     "Il utilise l’adresse MAC OBD enregistrée dans les réglages. La lecture simple interroge un ECU et un DID UDS 0x22 et affiche le résultat sous le champ DID ; " +
                     "le journal brut conserve les requêtes en mémoire. " +
                     "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés, puis un ou plusieurs paramètres sélectionnés pour une lecture continue " +
-                    "(cadence réglable, 50 ms minimum). L’écran « Exporter série continue » produit un CSV et, si l’option microphone est cochée, un fichier audio .m4a de même nom. " +
+                    "(cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). L’écran « Exporter série continue » produit un CSV et, si l’option microphone est cochée, un fichier audio .m4a de même nom. " +
                     "Les journaux et l’audio restent locaux, en mémoire ou dans le stockage de l’application, sans envoi cloud.",
             )
             NoticeCard(

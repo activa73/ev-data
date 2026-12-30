@@ -60,6 +60,7 @@ import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureEvent
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureFormatting
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureLogEntry
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureManager
+import com.activa73.evdata.data.telemetry.obd.capture.sameParameterPeriodMs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,7 +93,7 @@ fun ObdCaptureScreen(
     var searchQuery by remember { mutableStateOf("") }
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
     var ecuFilterMenuExpanded by remember { mutableStateOf(false) }
-    var intervalInput by remember { mutableStateOf("50") }
+    var intervalInput by remember { mutableStateOf("80") }
     var recordMicrophone by remember { mutableStateOf(false) }
 
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
@@ -576,7 +577,8 @@ fun ObdCaptureScreen(
                         )
                         Text(
                             "Lit en boucle les paramètres sélectionnés, sans décodage : trame brute " +
-                                "et valeur brute uniquement. Cadence minimale 50 ms.",
+                                "et valeur brute uniquement. Cadence minimale " +
+                                "${ObdCaptureManager.MIN_INTERVAL_MS} ms.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -593,6 +595,26 @@ fun ObdCaptureScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        val selectedParameterCount = state.selectedParameterKeys.size
+                        val cadenceMs = intervalInput.toLongOrNull()
+                        val repeatPeriodMs = cadenceMs?.takeIf {
+                            it >= ObdCaptureManager.MIN_INTERVAL_MS
+                        }?.let {
+                            sameParameterPeriodMs(it, selectedParameterCount)
+                        }
+                        if (repeatPeriodMs != null) {
+                            val parametersLabel = if (selectedParameterCount > 1) {
+                                "$selectedParameterCount paramètres sélectionnés"
+                            } else {
+                                "1 paramètre sélectionné"
+                            }
+                            Text(
+                                text = "$parametersLabel : 1 lecture du même paramètre toutes " +
+                                    "les $repeatPeriodMs ms (minimum théorique).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

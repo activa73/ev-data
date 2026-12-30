@@ -28,6 +28,10 @@ data class ObdCaptureLogEntry(
     val message: String? = null,
 )
 
+/** Durée théorique entre deux lectures d'un même paramètre pour un cycle complet. */
+internal fun sameParameterPeriodMs(intervalMs: Long, parameterCount: Int): Long? =
+    if (intervalMs <= 0L || parameterCount <= 0) null else intervalMs * parameterCount
+
 data class ObdCaptureState(
     val connected: Boolean = false,
     val busy: Boolean = false,
@@ -37,7 +41,7 @@ data class ObdCaptureState(
     val selectedParameterKeys: Set<String> = emptySet(),
     val importMessage: String? = null,
     val continuous: Boolean = false,
-    val intervalMs: Long = 50L,
+    val intervalMs: Long = 80L,
     val manualResult: String? = null,
     val latestReadings: Map<String, ObdCaptureReading> = emptyMap(),
     val seriesCount: Int = 0,

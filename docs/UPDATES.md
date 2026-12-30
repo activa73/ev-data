@@ -11,15 +11,18 @@ supprimés à la publication).
 
 - OBD2 simplifié dans les Réglages (libellés « OBD2 », bloc Configuration Renault
   placé avant OBD2), MAC du dongle unifiée avec `OBD capture`, DID par défaut
-  `02D2`, cadence de lecture continue à 50 ms par défaut/minimum.
+  `02D2`, cadence de lecture continue à 80 ms par défaut/minimum, avec durée
+  dynamique entre deux lectures d’un même paramètre selon le nombre sélectionné.
 - `OBD capture` : résultat de lecture simple sous le champ DID, ligne d’état de
-  lecture continue, clavier PIN avec Annuler dans la rangée et Valider pleine
-  largeur, exports CSV unifiés (`nom_parametre` après `did`, colonne `data`).
+  lecture continue, stabilisation fixe de 500 ms avant la première mesure,
+  clavier PIN avec Annuler dans la rangée et Valider pleine largeur, exports CSV
+  unifiés (`nom_parametre` après `did`, colonne `data`).
 - Accueil : vitesse OBD retirée, flèche circulaire de relance de synchronisation,
   accès Notice par l’icône `?` (version et date de compilation dans la notice).
-- Trajets : arrêt automatique après 2 min d’immobilité (10 min si Bluetooth
-  véhicule connecté), confirmation de déconnexion Bluetooth à 20 s, drapeaux de
-  carte réduits, légende Conso / Regen (rouge/vert/bleu).
+- Trajets : démarrage automatique subordonné à la connexion active du Bluetooth
+  du véhicule configuré, arrêt automatique après 2 min d’immobilité (10 min si
+  Bluetooth véhicule connecté), confirmation de déconnexion Bluetooth à 20 s,
+  drapeaux de carte réduits, légende Conso / Regen (rouge/vert/bleu).
 - Suppressions : diagnostic OBD complet local, bloc « À propos » des Réglages,
   bouton Notice des Réglages, ancien bouton MAC auto d’OBD capture.
 

@@ -236,6 +236,8 @@ class ObdCaptureManager(
             )
         }
         try {
+            // Laisse le calculateur et l'adaptateur se stabiliser avant la première mesure.
+            sleep(FIRST_READING_SETTLE_MS)
             while (_state.value.continuous) {
                 val cycleStartedAt = timeProvider()
                 val parameters = orderedSelectedParameters(_state.value)
@@ -548,8 +550,9 @@ class ObdCaptureManager(
     }
 
     companion object {
-        const val MIN_INTERVAL_MS = 50L
+        const val MIN_INTERVAL_MS = 80L
         const val MAX_SERIES_ENTRIES = 100_000
+        private const val FIRST_READING_SETTLE_MS = 500L
         private const val STANDARD_RELEASE_SETTLE_MS = 250L
         private const val MAX_LOG_ENTRIES = 5000
     }

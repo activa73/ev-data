@@ -271,10 +271,10 @@ class ObdCaptureManagerTest {
         stateAfterImport.parameters.forEach { manager.toggleParameter(it.key) }
 
         manager.setIntervalMs(40L)
-        assertEquals(50L, manager.state.value.intervalMs)
-        assertTrue(manager.state.value.message?.contains("50") == true)
-        manager.setIntervalMs(50L)
-        assertEquals(50L, manager.state.value.intervalMs)
+        assertEquals(80L, manager.state.value.intervalMs)
+        assertTrue(manager.state.value.message?.contains("80") == true)
+        manager.setIntervalMs(80L)
+        assertEquals(80L, manager.state.value.intervalMs)
         manager.setIntervalMs(200L)
 
         manager.runContinuous()
@@ -282,7 +282,7 @@ class ObdCaptureManagerTest {
         val state = manager.state.value
         assertFalse(state.continuous)
         assertEquals(2, state.seriesCount)
-        assertEquals(listOf(250L, 300L, 200L), waits)
+        assertEquals(listOf(250L, 300L, 500L, 200L), waits)
         val entries = manager.seriesSnapshot()
         assertEquals(listOf("DA", "DB"), entries.map { it.ecuCode })
         assertEquals("Tension pack", entries[0].parameterName)
@@ -373,7 +373,7 @@ class ObdCaptureManagerTest {
             deviceAccess = access,
             timeProvider = { 1_700_000_000_000L },
             sleep = { waitMs ->
-                if (waitMs != 250L && waitMs != 300L) {
+                if (waitMs != 250L && waitMs != 300L && waitMs != 500L) {
                     sleepEntered.complete(Unit)
                     releaseSleep.await()
                     manager.stopContinuous()

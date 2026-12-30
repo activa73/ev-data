@@ -1,17 +1,12 @@
 package com.activa73.evdata.service
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.content.ContextCompat
+import com.activa73.evdata.data.bluetooth.VehicleBluetoothConnection
 
 /** Écoute la connexion/déconnexion du Bluetooth véhicule pendant l'enregistrement. */
 internal class TripBluetoothLinkMonitor(
@@ -84,34 +79,8 @@ internal class TripBluetoothLinkMonitor(
         isConnected = false
     }
 
-    @SuppressLint("MissingPermission")
     private fun refreshConnectionState() {
-        val configured = vehicleMac?.trim()?.takeIf { it.isNotEmpty() }
-        if (configured == null ||
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.BLUETOOTH_CONNECT,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            isConnected = false
-            return
-        }
-        isConnected = runCatching {
-            val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-            if (manager == null) return@runCatching false
-            listOf(
-                BluetoothProfile.GATT,
-                BluetoothProfile.GATT_SERVER,
-                BluetoothProfile.A2DP,
-                BluetoothProfile.HEADSET,
-            ).any { profile ->
-                runCatching {
-                    manager.getConnectedDevices(profile).any {
-                        it.address.equals(configured, ignoreCase = true)
-                    }
-                }.getOrDefault(false)
-            }
-        }.getOrDefault(false)
+        isConnected = VehicleBluetoothConnection.isConnected(context, vehicleMac)
     }
 }
 

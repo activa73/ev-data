@@ -45,7 +45,9 @@ Pour démarrer un trajet sans ouvrir l’application, EV Data doit disposer de :
 - l’**optimisation batterie désactivée** (Batterie > Sans restriction / Autoriser
   en arrière-plan) ;
 - les **notifications autorisées** ;
-- la **MAC Bluetooth du véhicule** renseignée dans Réglages avancés.
+- la **MAC Bluetooth du véhicule** renseignée dans Réglages avancés et **connectée** :
+  un trajet ne démarre automatiquement que lorsque le Bluetooth de ce véhicule est
+  effectivement relié au téléphone.
 
 Un bandeau sur l’accueil et le statut dans Réglages avancés signalent les éléments
 manquants. Sur Samsung, vérifier aussi que l’application n’est pas mise en veille

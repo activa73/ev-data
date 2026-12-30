@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.activa73.evdata.data.bluetooth.VehicleBluetoothConnection
 import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.location.PHONE_MOVEMENT_CONFIRMATION_DELAY_MS
 import com.activa73.evdata.data.location.PhoneMotionSample
@@ -43,11 +44,24 @@ class TripAutoDetectionManager @Inject constructor(
     private var lastStartAttemptMs = 0L
 
     override suspend fun evaluateCurrent(): TripDetectionDecision {
-        val source = runCatching { settingsRepository.settings.first().telemetrySource }.getOrNull()
+        val settings = runCatching { settingsRepository.settings.first() }.getOrNull()
+        val source = settings?.telemetrySource
         // Mode démo local : aucune détection automatique de trajet.
         if (source == TelemetrySource.MOCK) return TripDetectionDecision.NONE
         val activeTrip = runCatching { tripRepository.findActiveTrip() }.getOrNull() != null
         if (activeTrip) return TripDetectionDecision.NONE
+
+        // Un trajet ne démarre automatiquement que dans le véhicule suivi :
+        // sa connexion Bluetooth configurée doit être active.
+        val vehicleMac = settings?.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
+        if (vehicleMac == null) {
+            Log.d(TAG, "Démarrage automatique ignoré : Bluetooth du véhicule non configuré")
+            return TripDetectionDecision.NONE
+        }
+        if (!VehicleBluetoothConnection.isConnected(context, vehicleMac)) {
+            Log.d(TAG, "Démarrage automatique ignoré : Bluetooth du véhicule non connecté")
+            return TripDetectionDecision.NONE
+        }
 
         val firstSample = phoneMotionSampler.currentSample() ?: return TripDetectionDecision.NONE
         logSample("premier relevé", firstSample)
