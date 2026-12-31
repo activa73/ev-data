@@ -7,6 +7,8 @@ import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAudioExport
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureCsv
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureCsvExport
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureGpsExport
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureGpsRecorder
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureManager
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureMicrophoneRecorder
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureState
@@ -32,6 +34,7 @@ class ObdCaptureViewModel @Inject constructor(
     val unlocked: StateFlow<Boolean> = access.unlocked
 
     private val microphoneRecorder = ObdCaptureMicrophoneRecorder(appContext)
+    private val gpsRecorder = ObdCaptureGpsRecorder(appContext)
 
     private val _microphoneRecording = MutableStateFlow(false)
     val microphoneRecording: StateFlow<Boolean> = _microphoneRecording.asStateFlow()
@@ -39,11 +42,18 @@ class ObdCaptureViewModel @Inject constructor(
     private val _microphoneMessage = MutableStateFlow<String?>(null)
     val microphoneMessage: StateFlow<String?> = _microphoneMessage.asStateFlow()
 
+    private val _gpsRecording = MutableStateFlow(false)
+    val gpsRecording: StateFlow<Boolean> = _gpsRecording.asStateFlow()
+
+    private val _gpsMessage = MutableStateFlow<String?>(null)
+    val gpsMessage: StateFlow<String?> = _gpsMessage.asStateFlow()
+
     private val _configuredMac = MutableStateFlow("")
     val configuredMac: StateFlow<String> = _configuredMac.asStateFlow()
 
     private var continuousJob: Job? = null
     private var lastRecordedAudioPath: String? = null
+    private var lastRecordedGpxPath: String? = null
 
     init {
         viewModelScope.launch {
@@ -77,6 +87,7 @@ class ObdCaptureViewModel @Inject constructor(
     fun startContinuous(
         rawIntervalMs: String,
         withMicrophone: Boolean,
+        withGps: Boolean = false,
         manualEcuCode: String? = null,
         manualDid: String? = null,
     ) {
@@ -88,9 +99,12 @@ class ObdCaptureViewModel @Inject constructor(
         if (continuousJob?.isActive == true) return
         manager.setIntervalMs(interval)
         _microphoneMessage.value = null
+        _gpsMessage.value = null
         lastRecordedAudioPath = null
+        lastRecordedGpxPath = null
         continuousJob = viewModelScope.launch {
             if (withMicrophone) startMicrophone()
+            if (withGps) startGps()
             try {
                 manager.runContinuous(
                     manualEcuCode = manualEcuCode,
@@ -98,6 +112,7 @@ class ObdCaptureViewModel @Inject constructor(
                 )
             } finally {
                 stopMicrophone()
+                stopGps()
             }
         }
     }
@@ -107,6 +122,7 @@ class ObdCaptureViewModel @Inject constructor(
         continuousJob?.cancel()
         continuousJob = null
         stopMicrophone()
+        stopGps()
     }
 
     private fun startMicrophone() {
@@ -134,6 +150,35 @@ class ObdCaptureViewModel @Inject constructor(
         }
     }
 
+    private fun startGps() {
+        gpsRecorder.start()
+            .onSuccess {
+                _gpsRecording.value = true
+                _gpsMessage.value = "GPS : enregistrement en cours."
+            }
+            .onFailure { error ->
+                _gpsRecording.value = false
+                _gpsMessage.value =
+                    "GPS indisponible : ${error.message ?: "erreur inconnue"}"
+            }
+    }
+
+    private fun stopGps() {
+        val wasRecording = _gpsRecording.value
+        val path = gpsRecorder.stop()
+        _gpsRecording.value = false
+        if (path != null) {
+            lastRecordedGpxPath = path
+        }
+        if (wasRecording) {
+            _gpsMessage.value = if (path != null) {
+                "GPS enregistré : $path"
+            } else {
+                "Aucun point GPS enregistré."
+            }
+        }
+    }
+
     fun buildAudioExport(csvFileName: String): ObdCaptureAudioExport? {
         if (_microphoneRecording.value) return null
         val path = lastRecordedAudioPath ?: return null
@@ -142,6 +187,18 @@ class ObdCaptureViewModel @Inject constructor(
         val baseName = csvFileName.removeSuffix(".csv")
         return ObdCaptureAudioExport(
             fileName = "$baseName.m4a",
+            sourcePath = file.absolutePath,
+        )
+    }
+
+    fun buildGpsExport(csvFileName: String): ObdCaptureGpsExport? {
+        if (_gpsRecording.value) return null
+        val path = lastRecordedGpxPath ?: return null
+        val file = File(path)
+        if (!file.isFile || file.length() <= 0L) return null
+        val baseName = csvFileName.removeSuffix(".csv")
+        return ObdCaptureGpsExport(
+            fileName = "$baseName.gpx",
             sourcePath = file.absolutePath,
         )
     }
@@ -180,8 +237,11 @@ class ObdCaptureViewModel @Inject constructor(
         continuousJob?.cancel()
         continuousJob = null
         stopMicrophone()
+        stopGps()
         _microphoneMessage.value = null
+        _gpsMessage.value = null
         lastRecordedAudioPath = null
+        lastRecordedGpxPath = null
         manager.close()
         manager.clearAllMemory()
         access.lock()

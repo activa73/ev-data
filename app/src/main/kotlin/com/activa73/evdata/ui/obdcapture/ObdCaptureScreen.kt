@@ -82,6 +82,7 @@ import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAudioExport
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureCsvExport
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureEvent
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureFormatting
+import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureGpsExport
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureLogEntry
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureManager
 import com.activa73.evdata.data.telemetry.obd.capture.sameParameterPeriodMs
@@ -105,6 +106,8 @@ fun ObdCaptureScreen(
     val configuredMac by viewModel.configuredMac.collectAsStateWithLifecycle()
     val microphoneRecording by viewModel.microphoneRecording.collectAsStateWithLifecycle()
     val microphoneMessage by viewModel.microphoneMessage.collectAsStateWithLifecycle()
+    val gpsRecording by viewModel.gpsRecording.collectAsStateWithLifecycle()
+    val gpsMessage by viewModel.gpsMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -114,7 +117,12 @@ fun ObdCaptureScreen(
     var ecuMenuExpanded by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var pendingAudioExport by remember { mutableStateOf<ObdCaptureAudioExport?>(null) }
+    var pendingGpsExport by remember { mutableStateOf<ObdCaptureGpsExport?>(null) }
     var pendingCsvFileName by remember { mutableStateOf<String?>(null) }
+    var exportedAudioName by remember { mutableStateOf<String?>(null) }
+    var exportedAudioOk by remember { mutableStateOf(false) }
+    var exportedGpsName by remember { mutableStateOf<String?>(null) }
+    var exportedGpsOk by remember { mutableStateOf(false) }
     var filePickerActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
@@ -122,6 +130,7 @@ fun ObdCaptureScreen(
     var intervalInput by remember { mutableStateOf("80") }
     var cadenceExpanded by remember { mutableStateOf(false) }
     var recordMicrophone by remember { mutableStateOf(false) }
+    var recordGps by remember { mutableStateOf(false) }
 
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -138,6 +147,53 @@ fun ObdCaptureScreen(
         }
     }
 
+    val recordGpsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            recordGps = true
+        } else {
+            recordGps = false
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Permission de localisation requise pour enregistrer le GPS.",
+                )
+            }
+        }
+    }
+
+    val toggleRecordMicrophone: (Boolean) -> Unit = { checked ->
+        if (!checked) {
+            recordMicrophone = false
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                recordMicrophone = true
+            } else {
+                recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val toggleRecordGps: (Boolean) -> Unit = { checked ->
+        if (!checked) {
+            recordGps = false
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                recordGps = true
+            } else {
+                recordGpsPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+        }
+    }
+
     LaunchedEffect(unlocked) {
         if (!unlocked) onClose()
     }
@@ -146,16 +202,69 @@ fun ObdCaptureScreen(
         if (state.continuous) cadenceExpanded = false
     }
 
+    fun finalizeExportSnackbar() {
+        val csv = pendingCsvFileName
+        val audioName = exportedAudioName
+        val audioOk = exportedAudioOk
+        val gpsName = exportedGpsName
+        val gpsOk = exportedGpsOk
+        pendingCsvFileName = null
+        pendingAudioExport = null
+        pendingGpsExport = null
+        exportedAudioName = null
+        exportedAudioOk = false
+        exportedGpsName = null
+        exportedGpsOk = false
+        filePickerActive = false
+        val saved = buildList {
+            csv?.let { add(it) }
+            audioName?.takeIf { audioOk }?.let { add(it) }
+            gpsName?.takeIf { gpsOk }?.let { add(it) }
+        }
+        val failed = buildList {
+            audioName?.takeIf { !audioOk }?.let { add(it) }
+            gpsName?.takeIf { !gpsOk }?.let { add(it) }
+        }
+        val message = when {
+            saved.isEmpty() -> "Export annulé"
+            failed.isEmpty() -> "Enregistré : ${saved.joinToString(", ")}"
+            else -> "${saved.joinToString(", ")} · non exporté : ${failed.joinToString(", ")}"
+        }
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    val gpsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/gpx+xml"),
+    ) { uri ->
+        val gps = pendingGpsExport
+        pendingGpsExport = null
+        if (uri != null && gps != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val source = File(gps.sourcePath)
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            source.inputStream().use { input -> input.copyTo(output) }
+                        } ?: error("Flux de sortie indisponible")
+                    }.isSuccess
+                }
+                exportedGpsOk = saved
+                finalizeExportSnackbar()
+            }
+        } else {
+            exportedGpsOk = false
+            finalizeExportSnackbar()
+        }
+    }
+
     val audioExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("audio/mp4"),
     ) { uri ->
         val audio = pendingAudioExport
-        val csvFileName = pendingCsvFileName
         pendingAudioExport = null
-        pendingCsvFileName = null
-        if (uri != null && audio != null) {
-            scope.launch {
-                val saved = withContext(Dispatchers.IO) {
+        scope.launch {
+            val saved = if (uri != null && audio != null) {
+                withContext(Dispatchers.IO) {
                     runCatching {
                         val source = File(audio.sourcePath)
                         context.contentResolver.openOutputStream(uri)?.use { output ->
@@ -163,25 +272,16 @@ fun ObdCaptureScreen(
                         } ?: error("Flux de sortie indisponible")
                     }.isSuccess
                 }
-                filePickerActive = false
-                snackbarHostState.showSnackbar(
-                    if (saved) {
-                        "Enregistré : ${csvFileName ?: "CSV"} et ${audio.fileName}"
-                    } else {
-                        "CSV enregistré : ${csvFileName ?: "CSV"} · échec audio"
-                    },
-                )
+            } else {
+                false
             }
-        } else {
-            filePickerActive = false
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    if (csvFileName != null) {
-                        "CSV enregistré : $csvFileName · audio non exporté"
-                    } else {
-                        "Export CSV enregistré · audio non exporté"
-                    },
-                )
+            exportedAudioOk = saved
+            val gps = pendingGpsExport
+            if (gps != null) {
+                filePickerActive = true
+                gpsExportLauncher.launch(gps.fileName)
+            } else {
+                finalizeExportSnackbar()
             }
         }
     }
@@ -191,6 +291,7 @@ fun ObdCaptureScreen(
     ) { uri ->
         val export = pendingExport
         val audio = pendingAudioExport
+        val gps = pendingGpsExport
         pendingExport = null
         if (uri != null && export != null) {
             pendingCsvFileName = export.fileName
@@ -204,25 +305,33 @@ fun ObdCaptureScreen(
                 }
                 if (!saved) {
                     pendingAudioExport = null
+                    pendingGpsExport = null
                     pendingCsvFileName = null
+                    exportedAudioName = null
+                    exportedAudioOk = false
+                    exportedGpsName = null
+                    exportedGpsOk = false
                     filePickerActive = false
                     snackbarHostState.showSnackbar("Échec de l’export CSV : ${export.fileName}")
                 } else if (audio != null) {
                     pendingAudioExport = audio
                     filePickerActive = true
                     audioExportLauncher.launch(audio.fileName)
+                } else if (gps != null) {
+                    filePickerActive = true
+                    gpsExportLauncher.launch(gps.fileName)
                 } else {
-                    pendingAudioExport = null
-                    pendingCsvFileName = null
-                    filePickerActive = false
-                    snackbarHostState.showSnackbar(
-                        "Fichier enregistré : ${export.fileName}",
-                    )
+                    finalizeExportSnackbar()
                 }
             }
         } else {
             pendingAudioExport = null
+            pendingGpsExport = null
             pendingCsvFileName = null
+            exportedAudioName = null
+            exportedAudioOk = false
+            exportedGpsName = null
+            exportedGpsOk = false
             filePickerActive = false
         }
     }
@@ -292,13 +401,22 @@ fun ObdCaptureScreen(
         }
     }
 
-    val launchExport: (ObdCaptureCsvExport, Boolean) -> Unit = { export, includeAudio ->
+    val launchExport: (ObdCaptureCsvExport, Boolean) -> Unit = { export, includeAttachments ->
         pendingExport = export
-        pendingAudioExport = if (includeAudio && recordMicrophone) {
+        pendingAudioExport = if (includeAttachments && recordMicrophone) {
             viewModel.buildAudioExport(export.fileName)
         } else {
             null
         }
+        pendingGpsExport = if (includeAttachments && recordGps) {
+            viewModel.buildGpsExport(export.fileName)
+        } else {
+            null
+        }
+        exportedAudioName = pendingAudioExport?.fileName
+        exportedAudioOk = false
+        exportedGpsName = pendingGpsExport?.fileName
+        exportedGpsOk = false
         filePickerActive = true
         exportLauncher.launch(export.fileName)
     }
@@ -866,63 +984,68 @@ fun ObdCaptureScreen(
                             )
                         }
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !state.continuous) {
-                                    if (recordMicrophone) {
-                                        recordMicrophone = false
-                                    } else {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.RECORD_AUDIO,
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) {
-                                            recordMicrophone = true
-                                        } else {
-                                            recordAudioPermissionLauncher.launch(
-                                                Manifest.permission.RECORD_AUDIO,
-                                            )
-                                        }
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Checkbox(
-                                checked = recordMicrophone,
-                                onCheckedChange = { checked ->
-                                    if (!checked) {
-                                        recordMicrophone = false
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(enabled = !state.continuous) {
+                                        toggleRecordMicrophone(!recordMicrophone)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = recordMicrophone,
+                                    onCheckedChange = toggleRecordMicrophone,
+                                    enabled = !state.continuous,
+                                )
+                                Text(
+                                    if (microphoneRecording) {
+                                        "Capture audio (active)"
                                     } else {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.RECORD_AUDIO,
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) {
-                                            recordMicrophone = true
-                                        } else {
-                                            recordAudioPermissionLauncher.launch(
-                                                Manifest.permission.RECORD_AUDIO,
-                                            )
-                                        }
-                                    }
-                                },
-                                enabled = !state.continuous,
-                            )
-                            Text(
-                                if (microphoneRecording) {
-                                    "Capture audio (active)"
-                                } else {
-                                    "Capture audio"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (microphoneRecording) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
+                                        "Capture audio"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (microphoneRecording) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable(enabled = !state.continuous) {
+                                        toggleRecordGps(!recordGps)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = recordGps,
+                                    onCheckedChange = toggleRecordGps,
+                                    enabled = !state.continuous,
+                                )
+                                Text(
+                                    if (gpsRecording) {
+                                        "Capture GPS (active)"
+                                    } else {
+                                        "Capture GPS"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (gpsRecording) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
                         }
                         microphoneMessage?.let { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                        }
+                        gpsMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         if (state.continuous) {
@@ -944,6 +1067,7 @@ fun ObdCaptureScreen(
                                     viewModel.startContinuous(
                                         rawIntervalMs = intervalInput,
                                         withMicrophone = recordMicrophone,
+                                        withGps = recordGps,
                                         manualEcuCode = selectedEcu.ecu.code,
                                         manualDid = didInput,
                                     )

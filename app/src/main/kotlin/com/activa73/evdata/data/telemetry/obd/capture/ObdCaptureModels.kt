@@ -69,6 +69,11 @@ data class ObdCaptureAudioExport(
     val sourcePath: String,
 )
 
+data class ObdCaptureGpsExport(
+    val fileName: String,
+    val sourcePath: String,
+)
+
 object ObdCaptureFormatting {
     val ecuOptions: List<ObdCaptureEcuOption> = listOf(
         ObdCaptureEcuOption(ObdEcu.DA, "EVC-HCM-VCM"),
