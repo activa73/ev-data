@@ -11,11 +11,12 @@ import android.os.Environment
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.activa73.evdata.data.gpx.GpxExport
+import com.activa73.evdata.data.gpx.GpxPoint
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 data class ObdCaptureGpsPoint(
     val timestampMillis: Long,
@@ -27,32 +28,18 @@ data class ObdCaptureGpsPoint(
 
 /** Génère une trace GPX 1.1 à partir des points capturés. */
 object ObdCaptureGpx {
-    fun build(points: List<ObdCaptureGpsPoint>): String = buildString {
-        appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
-        appendLine(
-            """<gpx version="1.1" creator="EV Data" """ +
-                """xmlns="http://www.topografix.com/GPX/1/1">""",
-        )
-        appendLine("  <trk>")
-        appendLine("    <name>EV Data OBD capture</name>")
-        appendLine("    <trkseg>")
-        points.forEach { point ->
-            val lat = String.format(Locale.ROOT, "%.7f", point.latitude)
-            val lon = String.format(Locale.ROOT, "%.7f", point.longitude)
-            appendLine("""      <trkpt lat="$lat" lon="$lon">""")
-            point.altitudeM?.let { altitude ->
-                appendLine("        <ele>${String.format(Locale.ROOT, "%.2f", altitude)}</ele>")
-            }
-            appendLine("        <time>${Instant.ofEpochMilli(point.timestampMillis)}</time>")
-            point.speedMps?.let { speed ->
-                appendLine("        <speed>${String.format(Locale.ROOT, "%.3f", speed)}</speed>")
-            }
-            appendLine("      </trkpt>")
-        }
-        appendLine("    </trkseg>")
-        appendLine("  </trk>")
-        appendLine("</gpx>")
-    }
+    fun build(points: List<ObdCaptureGpsPoint>): String = GpxExport.build(
+        points = points.map { point ->
+            GpxPoint(
+                timestampMillis = point.timestampMillis,
+                latitude = point.latitude,
+                longitude = point.longitude,
+                altitudeM = point.altitudeM,
+                speedMps = point.speedMps,
+            )
+        },
+        trackName = "EV Data OBD capture",
+    )
 }
 
 /**
