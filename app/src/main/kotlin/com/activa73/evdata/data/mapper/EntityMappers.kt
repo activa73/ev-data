@@ -8,6 +8,7 @@ import com.activa73.evdata.data.local.entity.TripPointEntity
 import com.activa73.evdata.domain.model.Charge
 import com.activa73.evdata.domain.model.ChargeSample
 import com.activa73.evdata.domain.model.ChargingPlace
+import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.TripMetrics
 import com.activa73.evdata.domain.model.TripPoint
@@ -31,6 +32,9 @@ fun TripEntity.toSummary() = TripSummary(
     updatedAt = updatedAt,
     deletedAt = deletedAt,
     duplicateOf = duplicateOf,
+    telemetrySource = telemetrySource?.let { raw ->
+        runCatching { TelemetrySource.valueOf(raw) }.getOrNull()
+    },
 )
 
 fun TripEntity.toMetrics() = TripMetrics(
@@ -89,6 +93,7 @@ fun Trip.toEntity() = TripEntity(
     updatedAt = summary.updatedAt,
     deletedAt = summary.deletedAt,
     duplicateOf = summary.duplicateOf,
+    telemetrySource = summary.telemetrySource?.name,
 )
 
 fun TripPoint.toEntity(tripId: String) = TripPointEntity(

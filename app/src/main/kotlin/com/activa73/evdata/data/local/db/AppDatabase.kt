@@ -22,7 +22,7 @@ import com.activa73.evdata.data.local.entity.TripPointEntity
         ChargingPlaceEntity::class,
         ChargeSampleEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

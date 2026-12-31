@@ -3,6 +3,9 @@ package com.activa73.evdata.data.telemetry.obd
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Verrou d'accès exclusif au dongle SPP entre la télémétrie OBD standard et
@@ -17,7 +20,9 @@ sealed interface ObdCaptureGrant {
 
 @Singleton
 class ObdDeviceAccess @Inject constructor() {
-    private val captureActive = AtomicBoolean(false)
+    private val activeFlag = AtomicBoolean(false)
+    private val _captureActive = MutableStateFlow(false)
+    val captureActive: StateFlow<Boolean> = _captureActive.asStateFlow()
 
     @Volatile
     private var releaseStandard: (suspend (String) -> ObdTransport?)? = null
@@ -27,9 +32,10 @@ class ObdDeviceAccess @Inject constructor() {
     }
 
     suspend fun beginCapture(macAddress: String): ObdCaptureGrant {
-        if (!captureActive.compareAndSet(false, true)) {
+        if (!activeFlag.compareAndSet(false, true)) {
             return ObdCaptureGrant.AlreadyActive
         }
+        _captureActive.value = true
         val existingTransport = runCatching {
             releaseStandard?.invoke(macAddress)
         }.getOrNull()
@@ -37,8 +43,9 @@ class ObdDeviceAccess @Inject constructor() {
     }
 
     fun endCapture() {
-        captureActive.set(false)
+        activeFlag.set(false)
+        _captureActive.value = false
     }
 
-    fun isCaptureActive(): Boolean = captureActive.get()
+    fun isCaptureActive(): Boolean = activeFlag.get()
 }

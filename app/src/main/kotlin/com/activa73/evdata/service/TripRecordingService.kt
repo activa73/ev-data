@@ -19,12 +19,15 @@ import com.activa73.evdata.data.datastore.TripDetectionStore
 import com.activa73.evdata.data.trip.TripStateReconciler
 import com.activa73.evdata.data.worker.SyncScheduling
 import com.activa73.evdata.data.worker.TripPostStopRefreshWorker
+import com.activa73.evdata.domain.model.TelemetrySnapshot
+import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.Trip
 import com.activa73.evdata.domain.model.TripAutoStartFailureReason
 import com.activa73.evdata.domain.model.TripMetrics
 import com.activa73.evdata.domain.model.TripPoint
 import com.activa73.evdata.domain.model.TripSummary
 import com.activa73.evdata.domain.model.VehicleSpecs
+import com.activa73.evdata.domain.model.hasMeasurement
 import com.activa73.evdata.domain.repository.ChargeRepository
 import com.activa73.evdata.domain.repository.SettingsRepository
 import com.activa73.evdata.domain.repository.TelemetryRepository
@@ -167,6 +170,7 @@ class TripRecordingService : Service() {
     private var stopRequested = false
     private var startJob: Job? = null
     private var liveBatteryPct: Int? = null
+    private var telemetrySource: TelemetrySource? = null
     private var tripCostPricing: TripCostPricing? = null
     private var batteryObservationJob: Job? = null
     private var idleWatchdogJob: Job? = null
@@ -242,8 +246,11 @@ class TripRecordingService : Service() {
             val settings = settingsRepository.settings.first()
             bluetoothMonitor.vehicleMac = settings.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
             bluetoothMonitor.obdDeviceMac = settings.obdDeviceMacAddress?.trim()?.takeIf { it.isNotEmpty() }
-            val startBattery = readBatteryPct(preferCache = true)
+            val startSnapshot = readTelemetrySnapshot(preferCache = true)
+            val startBattery = startSnapshot?.batteryPct
             liveBatteryPct = startBattery
+            val startSource = startSnapshot?.recordableSource()
+            telemetrySource = startSource
             val now = Clock.System.now()
             val newSummary = TripSummary(
                 id = UUID.randomUUID().toString(),
@@ -255,6 +262,7 @@ class TripRecordingService : Service() {
                 category = "PERSO",
                 isSynced = false,
                 driverLabel = settings.driverName.trim().takeIf { it.isNotEmpty() },
+                telemetrySource = startSource,
             )
 
             tripCostPricing = runCatching {
@@ -321,6 +329,7 @@ class TripRecordingService : Service() {
                     runCatching { telemetryRepository.snapshot() }.getOrNull()
                 }
                 if (summary?.id != tripId) break
+                snapshot?.recordableSource()?.let { telemetrySource = it }
                 snapshot?.details?.battery?.temperatureC
                     ?.takeIf { it.isFinite() }
                     ?.let { value ->
@@ -375,7 +384,9 @@ class TripRecordingService : Service() {
             val cost = calculateTripCost(consumption, metrics, tripCostPricing)
             tripRepository.updateTrip(
                 Trip(
-                    summary = currentSummary,
+                    summary = currentSummary.copy(
+                        telemetrySource = telemetrySource ?: currentSummary.telemetrySource,
+                    ),
                     metrics = metrics.copy(
                         consumptionKwh100Km = consumption,
                         estimatedCostEur = cost,
@@ -477,7 +488,9 @@ class TripRecordingService : Service() {
             val cost = calculateTripCost(consumption, metrics, tripCostPricing)
             tripRepository.updateTrip(
                 Trip(
-                    summary = activeSummary,
+                    summary = activeSummary.copy(
+                        telemetrySource = telemetrySource ?: activeSummary.telemetrySource,
+                    ),
                     metrics = metrics.copy(
                         consumptionKwh100Km = consumption,
                         estimatedCostEur = cost,
@@ -586,7 +599,9 @@ class TripRecordingService : Service() {
             }
 
             val specs = profile
-            val endBattery = readBatteryPct(preferCache = false)
+            val endSnapshot = readTelemetrySnapshot(preferCache = false)
+            endSnapshot?.recordableSource()?.let { telemetrySource = it }
+            val endBattery = endSnapshot?.batteryPct
             val endTime = endTimeOverride ?: Clock.System.now()
             val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
             val consumption = calculateTripConsumption(
@@ -604,6 +619,7 @@ class TripRecordingService : Service() {
                         summary = finishedSummary.copy(
                             endTime = endTime,
                             endBatteryPct = endBattery,
+                            telemetrySource = telemetrySource ?: finishedSummary.telemetrySource,
                         ),
                         metrics = metrics.copy(
                             consumptionKwh100Km = consumption,
@@ -626,16 +642,25 @@ class TripRecordingService : Service() {
         }
     }
 
-    private suspend fun readBatteryPct(preferCache: Boolean): Int? {
-        suspend fun cached(): Int? = withTimeoutOrNull(CACHE_SNAPSHOT_TIMEOUT_MS) {
-            telemetryRepository.observeSnapshot().first().batteryPct
+    private suspend fun readTelemetrySnapshot(preferCache: Boolean): TelemetrySnapshot? {
+        suspend fun cached(): TelemetrySnapshot? = withTimeoutOrNull(CACHE_SNAPSHOT_TIMEOUT_MS) {
+            runCatching { telemetryRepository.observeSnapshot().first() }.getOrNull()
         }
 
-        suspend fun fresh(): Int? = withTimeoutOrNull(FRESH_SNAPSHOT_TIMEOUT_MS) {
-            runCatching { telemetryRepository.snapshot() }.getOrNull()?.batteryPct
+        suspend fun fresh(): TelemetrySnapshot? = withTimeoutOrNull(FRESH_SNAPSHOT_TIMEOUT_MS) {
+            runCatching { telemetryRepository.snapshot() }.getOrNull()
         }
 
         return if (preferCache) cached() ?: fresh() else fresh() ?: cached()
+    }
+
+    private fun TelemetrySnapshot.recordableSource(): TelemetrySource? {
+        val hasData = batteryPct != null ||
+            rangeKm != null ||
+            odometerKm != null ||
+            details?.battery != null ||
+            obd?.hasMeasurement() == true
+        return if (hasData) source else null
     }
 
     override fun onDestroy() {

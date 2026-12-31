@@ -58,6 +58,7 @@ data class BackupTrip(
     val updatedAt: String,
     val deletedAt: String?,
     val duplicateOf: String?,
+    val telemetrySource: String? = null,
     val points: List<BackupPoint> = emptyList(),
 )
 

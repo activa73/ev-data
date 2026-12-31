@@ -1,5 +1,6 @@
 package com.activa73.evdata.data.telemetry
 
+import com.activa73.evdata.data.telemetry.obd.ObdDeviceAccess
 import com.activa73.evdata.domain.model.TelemetryFetchMode
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
@@ -38,6 +39,7 @@ class ActiveTelemetryProvider(
     private val kamereonProvider: TelemetryProvider,
     private val obdProvider: TelemetryProvider,
     private val obdMaxAgeMs: Long = OBD_SNAPSHOT_MAX_AGE_MS,
+    private val obdDeviceAccess: ObdDeviceAccess = ObdDeviceAccess(),
 ) : TelemetryProvider {
 
     @Inject
@@ -47,6 +49,7 @@ class ActiveTelemetryProvider(
         @Named("mock") mockProvider: TelemetryProvider,
         @Named("kamereon") kamereonProvider: TelemetryProvider,
         @Named("obd") obdProvider: TelemetryProvider,
+        obdDeviceAccess: ObdDeviceAccess,
     ) : this(
         settingsRepository = settingsRepository,
         renaultCredentialsRepository = renaultCredentialsRepository,
@@ -54,12 +57,14 @@ class ActiveTelemetryProvider(
         kamereonProvider = kamereonProvider,
         obdProvider = obdProvider,
         obdMaxAgeMs = OBD_SNAPSHOT_MAX_AGE_MS,
+        obdDeviceAccess = obdDeviceAccess,
     )
 
     private data class Selection(
         val source: TelemetrySource,
         val obdEnabled: Boolean,
         val obdMac: String?,
+        val captureActive: Boolean = false,
     ) {
         val obdRequested: Boolean
             get() = source != TelemetrySource.MOCK &&
@@ -78,7 +83,10 @@ class ActiveTelemetryProvider(
                 )
             },
             renaultCredentialsRepository.credentials.map { it.isConfigured },
-        ) { selection, renaultConfigured -> selection to renaultConfigured }
+            obdDeviceAccess.captureActive,
+        ) { selection, renaultConfigured, captureActive ->
+            selection.copy(captureActive = captureActive) to renaultConfigured
+        }
             .distinctUntilChanged()
             .flatMapLatest { (selection, renaultConfigured) ->
                 resolve(selection, renaultConfigured)
@@ -90,11 +98,18 @@ class ActiveTelemetryProvider(
             source = settings.telemetrySource,
             obdEnabled = settings.obdEnabled,
             obdMac = settings.obdDeviceMacAddress?.trim()?.takeIf { it.isNotEmpty() },
+            captureActive = obdDeviceAccess.captureActive.value,
         )
         val renaultConfigured = renaultCredentialsRepository.currentCredentials().isConfigured
         return when {
             selection.source == TelemetrySource.MOCK -> mockProvider.currentTelemetry(mode)
             selection.source == TelemetrySource.MQTT -> unavailableSnapshot(selection.source)
+            selection.obdRequested && selection.captureActive ->
+                if (renaultConfigured) {
+                    kamereonProvider.currentTelemetry(mode)
+                } else {
+                    unavailableSnapshot(selection.source)
+                }
             selection.obdRequested && selection.obdMac != null -> {
                 val obdSnapshot = obdProvider.currentTelemetry(mode)
                 if (obdSnapshot.isFreshValidObd(Clock.System.now().toEpochMilliseconds(), obdMaxAgeMs)) {
@@ -115,6 +130,8 @@ class ActiveTelemetryProvider(
     private fun resolve(selection: Selection, renaultConfigured: Boolean): Flow<TelemetrySnapshot> = when {
         selection.source == TelemetrySource.MOCK -> mockProvider.observeTelemetry()
         selection.source == TelemetrySource.MQTT -> flowOf(unavailableSnapshot(selection.source))
+        selection.obdRequested && selection.captureActive ->
+            fallbackToKamereonOrUnavailable(selection.source, renaultConfigured)
         selection.obdRequested && selection.obdMac != null ->
             obdProvider.observeTelemetry().transformLatest { obdSnapshot ->
                 // Même base temporelle pour la validité et le minuteur TTL.

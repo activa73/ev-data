@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.activa73.evdata.data.gpx.TripGpx
+import com.activa73.evdata.ui.dashboard.TelemetryProvenanceBadge
 import com.activa73.evdata.ui.common.DriverLabelEditDialog
 import com.activa73.evdata.ui.common.SyncStatusDot
 import com.activa73.evdata.ui.common.formatFrenchDateTime
@@ -136,11 +137,18 @@ fun TripDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = formatFrenchDateTime(currentTrip.summary.startTime),
-                    style = MaterialTheme.typography.titleMedium,
+                Column(
                     modifier = Modifier.weight(1f),
-                )
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = formatFrenchDateTime(currentTrip.summary.startTime),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    currentTrip.summary.telemetrySource?.let { source ->
+                        TelemetryProvenanceBadge(source = source)
+                    }
+                }
                 Surface(
                     modifier = Modifier.clickable(enabled = currentTrip.points.isNotEmpty()) {
                         pendingGpxContent = TripGpx.build(currentTrip)

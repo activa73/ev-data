@@ -55,6 +55,7 @@ internal fun TripDto.toEntity(existing: TripEntity?): TripEntity? {
         updatedAt = updated,
         deletedAt = parseRemoteInstant(deletedAt),
         duplicateOf = duplicateOf,
+        telemetrySource = existing?.telemetrySource,
     )
 }
 

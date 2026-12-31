@@ -20,6 +20,7 @@ data class TripSummary(
     val updatedAt: Instant = createdAt,
     val deletedAt: Instant? = null,
     val duplicateOf: String? = null,
+    val telemetrySource: TelemetrySource? = null,
 )
 
 /** Métriques calculées, séparées de l'identité du trajet. */

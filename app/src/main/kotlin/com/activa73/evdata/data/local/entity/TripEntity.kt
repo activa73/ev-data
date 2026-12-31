@@ -40,4 +40,5 @@ data class TripEntity(
     @ColumnInfo(defaultValue = "0") val updatedAt: Instant = createdAt,
     val deletedAt: Instant? = null,
     val duplicateOf: String? = null,
+    val telemetrySource: String? = null,
 )

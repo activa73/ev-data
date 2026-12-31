@@ -40,6 +40,7 @@ internal fun TripEntity.toBackup(points: List<TripPointEntity>): BackupTrip = Ba
     updatedAt = updatedAt.toString(),
     deletedAt = deletedAt?.toString(),
     duplicateOf = duplicateOf,
+    telemetrySource = telemetrySource,
     points = points.sortedBy { it.sequence }.map { it.toBackup() },
 )
 
@@ -82,6 +83,7 @@ internal fun BackupTrip.toEntity(): TripEntity = TripEntity(
     updatedAt = requireInstant(updatedAt, "updatedAt trajet"),
     deletedAt = optionalInstant(deletedAt, "deletedAt trajet"),
     duplicateOf = duplicateOf,
+    telemetrySource = telemetrySource,
 )
 
 internal fun BackupTrip.toPointEntities(): List<TripPointEntity> =

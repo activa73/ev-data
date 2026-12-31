@@ -15,6 +15,7 @@ import com.activa73.evdata.data.local.db.MIGRATION_2_3
 import com.activa73.evdata.data.local.db.MIGRATION_3_4
 import com.activa73.evdata.data.local.db.MIGRATION_4_5
 import com.activa73.evdata.data.local.db.MIGRATION_5_6
+import com.activa73.evdata.data.local.db.MIGRATION_6_7
 import com.activa73.evdata.data.repository.BackupRepositoryImpl
 import com.activa73.evdata.data.repository.ChargeRepositoryImpl
 import com.activa73.evdata.data.repository.ChargeSampleRepositoryImpl
@@ -161,7 +162,14 @@ abstract class AppModule {
         @Singleton
         fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "r5_companion.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                )
                 .build()
 
         @Provides
