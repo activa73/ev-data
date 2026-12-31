@@ -597,25 +597,36 @@ fun ObdCaptureScreen(
                                     )
                                 }
                             }
+                            val allSelected =
+                                selectedCount == state.parameters.size &&
+                                    state.parameters.isNotEmpty()
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !state.continuous) {
+                                        if (allSelected) {
+                                            viewModel.clearParameterSelection()
+                                        } else {
+                                            viewModel.selectAllParameters()
+                                        }
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                TextButton(
-                                    onClick = viewModel::selectAllParameters,
-                                    enabled = !state.continuous &&
-                                        selectedCount < state.parameters.size,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("Tout sélectionner", textAlign = TextAlign.Center)
-                                }
-                                TextButton(
-                                    onClick = viewModel::clearParameterSelection,
-                                    enabled = !state.continuous && selectedCount > 0,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("Tout désélectionner", textAlign = TextAlign.Center)
-                                }
+                                Checkbox(
+                                    checked = allSelected,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            viewModel.selectAllParameters()
+                                        } else {
+                                            viewModel.clearParameterSelection()
+                                        }
+                                    },
+                                    enabled = !state.continuous,
+                                )
+                                Text(
+                                    "Tout sélectionner",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                             CompactTextField(
                                 value = searchQuery,
