@@ -286,10 +286,16 @@ class ObdTelemetryMapperTest {
         assertEquals(TelemetrySource.OBD, snapshot.source)
         assertSame(obd, snapshot.obd)
         assertNull(snapshot.rangeKm)
-        assertNull(snapshot.details)
         assertNull(snapshot.latitude)
         assertNull(snapshot.longitude)
         assertNotNull(snapshot.obd)
+        val battery = snapshot.details?.battery
+        assertNotNull(battery)
+        requireNotNull(battery)
+        assertEquals(81, battery.levelPct)
+        assertEquals(11.2, battery.chargingPowerKw!!, 1e-9)
+        assertNull(battery.temperatureC)
+        assertNull(battery.plugStatus)
 
         assertEquals(
             ChargingStatus.IDLE,
@@ -306,5 +312,43 @@ class ObdTelemetryMapperTest {
         assertNull(empty.speedKmh)
         assertNull(empty.chargingPowerKw)
         assertEquals(ChargingStatus.UNKNOWN, empty.chargingStatus)
+        assertNull(empty.details)
+    }
+
+    @Test
+    fun `conversion en snapshot mappe la batterie et la prise`() {
+        val base = ObdTelemetry(
+            updatedAt = timestamp,
+            batteryAvgTempC = 18.5,
+            availableEnergyKwh = 32.4,
+            plugType = ObdPlugType.AC,
+        )
+        val ac = ObdTelemetryMapper.toSnapshot(base).details!!.battery!!
+        assertEquals(18.5, ac.temperatureC!!, 1e-9)
+        assertEquals(32.4, ac.availableEnergyKwh!!, 1e-9)
+        assertEquals(1, ac.plugStatus)
+        assertEquals(timestamp, ac.updatedAt)
+
+        assertEquals(
+            0,
+            ObdTelemetryMapper.toSnapshot(base.copy(plugType = ObdPlugType.NONE))
+                .details!!.battery!!.plugStatus,
+        )
+        assertEquals(
+            1,
+            ObdTelemetryMapper.toSnapshot(base.copy(plugType = ObdPlugType.DC))
+                .details!!.battery!!.plugStatus,
+        )
+        assertNull(
+            ObdTelemetryMapper.toSnapshot(base.copy(plugType = ObdPlugType.UNKNOWN))
+                .details!!.battery!!.plugStatus,
+        )
+        assertEquals(
+            22.0,
+            ObdTelemetryMapper.toSnapshot(
+                base.copy(batteryAvgTempC = null, batteryMaxTempC = 22.0),
+            ).details!!.battery!!.temperatureC!!,
+            1e-9,
+        )
     }
 }

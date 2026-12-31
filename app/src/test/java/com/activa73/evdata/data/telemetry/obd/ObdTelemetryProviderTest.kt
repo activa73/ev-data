@@ -124,6 +124,7 @@ class ObdTelemetryProviderTest {
         "2201F0" to "62 01 F0 0B B8\r\r>",
         "229002" to "62 90 02 13 88\r\r>",
         "229005" to "62 90 05 0F A0\r\r>",
+        "22925F" to "62 92 5F 00 12 D6 80\r\r>",
     )
 
     @Test
@@ -137,6 +138,7 @@ class ObdTelemetryProviderTest {
         assertEquals(fixedInstant, snapshot.timestamp)
         assertEquals(50, snapshot.batteryPct)
         assertEquals(30.0, snapshot.speedKmh!!, 1e-9)
+        assertEquals(12345.6, snapshot.odometerKm!!, 1e-9)
         val obd = snapshot.obd
         assertNotNull(obd)
         requireNotNull(obd)
@@ -147,6 +149,7 @@ class ObdTelemetryProviderTest {
         val queries = transport.commands.filter { it.startsWith("22") }
         assertEquals("22012C", queries.first())
         assertTrue(queries.indexOf("223050") < queries.indexOf("2201F0"))
+        assertTrue(queries.contains("22925F"))
         assertEquals(1, transport.connectCalls)
     }
 

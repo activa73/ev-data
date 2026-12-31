@@ -71,7 +71,9 @@ class ObdPollingProfileTest {
         assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DA, 0x01F0) })
         assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9284) })
         assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9002) })
-        assertFalse(fast.pids.any { it.key == ObdDid(ObdEcu.DB, 0x925F) })
+        assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DB, 0x925F) })
+        assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DA, 0x305A) })
+        assertTrue(fast.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9012) })
 
         val slow = ObdPollingProfiles.build(ObdPollingProfileId.DRIVE_SLOW)
         assertTrue(slow.pids.any { it.key == ObdDid(ObdEcu.DB, 0x925F) })
@@ -84,6 +86,7 @@ class ObdPollingProfileTest {
         assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DA, 0x305A) })
         assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9018) })
         assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DD, 0x5000) })
+        assertTrue(charge.pids.any { it.key == ObdDid(ObdEcu.DB, 0x925F) })
         assertTrue(charge.pids.none { it.ecu == ObdEcu.TWO_D })
     }
 }

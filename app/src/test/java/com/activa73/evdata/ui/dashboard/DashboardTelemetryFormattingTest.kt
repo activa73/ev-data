@@ -270,4 +270,20 @@ class DashboardTelemetryFormattingTest {
         assertEquals("En route", vehicleStatusLabel(null, tripActive = true))
         assertEquals("—", vehicleStatusLabel(null, tripActive = false))
     }
+
+    @Test
+    fun `vehicle status shows en route from obd speed without active trip`() {
+        val moving = TelemetrySnapshot(
+            timestamp = Instant.parse("2026-12-23T09:47:00Z"),
+            source = TelemetrySource.OBD,
+            chargingStatus = ChargingStatus.IDLE,
+            speedKmh = 42.0,
+        )
+        val parked = moving.copy(speedKmh = 0.0)
+        val charging = moving.copy(chargingStatus = ChargingStatus.CHARGING)
+
+        assertEquals("En route", vehicleStatusLabel(moving, tripActive = false))
+        assertEquals("Stationnée", vehicleStatusLabel(parked, tripActive = false))
+        assertEquals("En charge", vehicleStatusLabel(charging, tripActive = false))
+    }
 }

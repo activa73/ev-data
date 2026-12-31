@@ -110,7 +110,7 @@ object ObdPidRegistry {
         ) { ObdBytes.u8(it).toDouble() },
         confirmed(
             ObdEcu.DA, 0x305A, 1, 5, null, "Prise branchée (0 aucune, 1 AC, 2 DC)",
-            charge, "identified/5/measured", "recharge-en-cours",
+            allProduction, "identified/5/measured", "recharge-en-cours",
         ) { ObdBytes.u8(it).toDouble() },
         confirmed(
             ObdEcu.DA, 0x3088, 1, 5, null, "Charge rapide active (0/1)",
@@ -162,7 +162,7 @@ object ObdPidRegistry {
         ) { ObdBytes.u16(it) / 1024.0 },
         confirmed(
             ObdEcu.DB, 0x9012, 2, 5, "°C", "Température moyenne de la batterie",
-            driveSlowCharge, "identified/5/measured", "bms-db",
+            allProduction, "identified/5/measured", "bms-db",
         ) { (ObdBytes.u16(it) - 640) * 0.0625 },
         confirmed(
             ObdEcu.DB, 0x9013, 2, 5, "°C", "Température la plus basse de la batterie",
@@ -190,7 +190,7 @@ object ObdPidRegistry {
         ) { (ObdBytes.u16(it) - 640) * 0.0625 },
         confirmed(
             ObdEcu.DB, 0x925F, 4, 5, "km", "Odomètre du véhicule recopié par le BMS",
-            driveSlow, "identified/5/measured", "bms-db",
+            allProduction, "identified/5/measured", "bms-db",
         ) { ObdBytes.u32(it) / 100.0 },
         probable(
             ObdEcu.DB, 0x91CF, 4, 4, "km", "Kilométrage mémorisé par la batterie",

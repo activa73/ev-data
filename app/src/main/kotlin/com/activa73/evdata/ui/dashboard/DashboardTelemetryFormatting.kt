@@ -72,6 +72,9 @@ internal fun vehicleStatusLabel(
 ): String = when {
     telemetry?.chargingStatus == ChargingStatus.CHARGING -> "En charge"
     tripActive -> "En route"
+    telemetry != null &&
+        telemetry.source == TelemetrySource.OBD &&
+        (telemetry.speedKmh ?: 0.0) > 0.0 -> "En route"
     telemetry == null -> "—"
     telemetry.chargingStatus == ChargingStatus.COMPLETE -> "Charge terminée"
     telemetry.chargingStatus == ChargingStatus.IDLE -> "Stationnée"

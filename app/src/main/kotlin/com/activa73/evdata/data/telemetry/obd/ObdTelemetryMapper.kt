@@ -1,11 +1,13 @@
 package com.activa73.evdata.data.telemetry.obd
 
+import com.activa73.evdata.domain.model.BatteryTelemetry
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.ObdPlugType
 import com.activa73.evdata.domain.model.ObdTelemetry
 import com.activa73.evdata.domain.model.ObdWakeState
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
+import com.activa73.evdata.domain.model.VehicleTelemetryDetails
 import kotlinx.datetime.Instant
 import kotlin.math.roundToInt
 
@@ -114,20 +116,47 @@ object ObdTelemetryMapper {
         )
     }
 
-    fun toSnapshot(obd: ObdTelemetry): TelemetrySnapshot = TelemetrySnapshot(
-        timestamp = obd.updatedAt,
-        batteryPct = obd.socDisplayPct,
-        odometerKm = obd.odometerKm,
-        speedKmh = obd.speedKmh,
-        chargingStatus = when (obd.charging) {
-            true -> ChargingStatus.CHARGING
-            false -> ChargingStatus.IDLE
-            null -> ChargingStatus.UNKNOWN
-        },
-        chargingPowerKw = obd.chargingPowerKw,
-        source = TelemetrySource.OBD,
-        obd = obd,
-    )
+    fun toSnapshot(obd: ObdTelemetry): TelemetrySnapshot {
+        val battery = BatteryTelemetry(
+            levelPct = obd.socDisplayPct,
+            temperatureC = obd.batteryAvgTempC ?: obd.batteryMaxTempC,
+            availableEnergyKwh = obd.availableEnergyKwh,
+            plugStatus = plugStatusOf(obd.plugType),
+            chargingPowerKw = obd.chargingPowerKw,
+            updatedAt = obd.updatedAt,
+        )
+        val hasBatteryDetails = battery.levelPct != null ||
+            battery.temperatureC != null ||
+            battery.availableEnergyKwh != null ||
+            battery.plugStatus != null ||
+            battery.chargingPowerKw != null
+        return TelemetrySnapshot(
+            timestamp = obd.updatedAt,
+            batteryPct = obd.socDisplayPct,
+            odometerKm = obd.odometerKm,
+            speedKmh = obd.speedKmh,
+            chargingStatus = when (obd.charging) {
+                true -> ChargingStatus.CHARGING
+                false -> ChargingStatus.IDLE
+                null -> ChargingStatus.UNKNOWN
+            },
+            chargingPowerKw = obd.chargingPowerKw,
+            details = if (hasBatteryDetails) {
+                VehicleTelemetryDetails(battery = battery)
+            } else {
+                null
+            },
+            source = TelemetrySource.OBD,
+            obd = obd,
+        )
+    }
+
+    /** Conversion OBD de la prise vers l'échelle Kamereon (`0` débranché, `1` branché). */
+    private fun plugStatusOf(plugType: ObdPlugType?): Int? = when (plugType) {
+        ObdPlugType.NONE -> 0
+        ObdPlugType.AC, ObdPlugType.DC -> 1
+        ObdPlugType.UNKNOWN, null -> null
+    }
 
     /** SoC tableau de bord estimé depuis la charge utilisateur (loi expérimentale upstream). */
     fun displaySocPct(userSocPct: Double): Int =
