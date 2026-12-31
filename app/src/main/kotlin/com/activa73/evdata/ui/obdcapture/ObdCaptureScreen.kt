@@ -1,7 +1,10 @@
 package com.activa73.evdata.ui.obdcapture
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.OutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -118,11 +121,6 @@ fun ObdCaptureScreen(
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var pendingAudioExport by remember { mutableStateOf<ObdCaptureAudioExport?>(null) }
     var pendingGpsExport by remember { mutableStateOf<ObdCaptureGpsExport?>(null) }
-    var pendingCsvFileName by remember { mutableStateOf<String?>(null) }
-    var exportedAudioName by remember { mutableStateOf<String?>(null) }
-    var exportedAudioOk by remember { mutableStateOf(false) }
-    var exportedGpsName by remember { mutableStateOf<String?>(null) }
-    var exportedGpsOk by remember { mutableStateOf(false) }
     var filePickerActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var ecuFilterCode by remember { mutableStateOf<String?>(null) }
@@ -202,87 +200,33 @@ fun ObdCaptureScreen(
         if (state.continuous) cadenceExpanded = false
     }
 
-    fun finalizeExportSnackbar() {
-        val csv = pendingCsvFileName
-        val audioName = exportedAudioName
-        val audioOk = exportedAudioOk
-        val gpsName = exportedGpsName
-        val gpsOk = exportedGpsOk
-        pendingCsvFileName = null
+    val multiExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { treeUri ->
+        val export = pendingExport
+        val audio = pendingAudioExport
+        val gps = pendingGpsExport
+        pendingExport = null
         pendingAudioExport = null
         pendingGpsExport = null
-        exportedAudioName = null
-        exportedAudioOk = false
-        exportedGpsName = null
-        exportedGpsOk = false
         filePickerActive = false
-        val saved = buildList {
-            csv?.let { add(it) }
-            audioName?.takeIf { audioOk }?.let { add(it) }
-            gpsName?.takeIf { gpsOk }?.let { add(it) }
-        }
-        val failed = buildList {
-            audioName?.takeIf { !audioOk }?.let { add(it) }
-            gpsName?.takeIf { !gpsOk }?.let { add(it) }
-        }
-        val message = when {
-            saved.isEmpty() -> "Export annulé"
-            failed.isEmpty() -> "Enregistré : ${saved.joinToString(", ")}"
-            else -> "${saved.joinToString(", ")} · non exporté : ${failed.joinToString(", ")}"
-        }
-        scope.launch { snackbarHostState.showSnackbar(message) }
-    }
-
-    val gpsExportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/gpx+xml"),
-    ) { uri ->
-        val gps = pendingGpsExport
-        pendingGpsExport = null
-        if (uri != null && gps != null) {
+        if (treeUri != null && export != null) {
             scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val source = File(gps.sourcePath)
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            source.inputStream().use { input -> input.copyTo(output) }
-                        } ?: error("Flux de sortie indisponible")
-                    }.isSuccess
+                val result = withContext(Dispatchers.IO) {
+                    saveExportBundle(context, treeUri, export, audio, gps)
                 }
-                exportedGpsOk = saved
-                finalizeExportSnackbar()
+                val message = when {
+                    result.saved.isEmpty() -> "Échec de l’enregistrement des fichiers"
+                    result.failed.isEmpty() ->
+                        "Enregistré : ${result.saved.joinToString(", ")}"
+                    else ->
+                        "${result.saved.joinToString(", ")} · " +
+                            "échec : ${result.failed.joinToString(", ")}"
+                }
+                snackbarHostState.showSnackbar(message)
             }
         } else {
-            exportedGpsOk = false
-            finalizeExportSnackbar()
-        }
-    }
-
-    val audioExportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("audio/mp4"),
-    ) { uri ->
-        val audio = pendingAudioExport
-        pendingAudioExport = null
-        scope.launch {
-            val saved = if (uri != null && audio != null) {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val source = File(audio.sourcePath)
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            source.inputStream().use { input -> input.copyTo(output) }
-                        } ?: error("Flux de sortie indisponible")
-                    }.isSuccess
-                }
-            } else {
-                false
-            }
-            exportedAudioOk = saved
-            val gps = pendingGpsExport
-            if (gps != null) {
-                filePickerActive = true
-                gpsExportLauncher.launch(gps.fileName)
-            } else {
-                finalizeExportSnackbar()
-            }
+            scope.launch { snackbarHostState.showSnackbar("Export annulé") }
         }
     }
 
@@ -290,11 +234,10 @@ fun ObdCaptureScreen(
         ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri ->
         val export = pendingExport
-        val audio = pendingAudioExport
-        val gps = pendingGpsExport
         pendingExport = null
+        pendingAudioExport = null
+        pendingGpsExport = null
         if (uri != null && export != null) {
-            pendingCsvFileName = export.fileName
             scope.launch {
                 val saved = withContext(Dispatchers.IO) {
                     runCatching {
@@ -303,35 +246,16 @@ fun ObdCaptureScreen(
                         } ?: error("Flux de sortie indisponible")
                     }.isSuccess
                 }
-                if (!saved) {
-                    pendingAudioExport = null
-                    pendingGpsExport = null
-                    pendingCsvFileName = null
-                    exportedAudioName = null
-                    exportedAudioOk = false
-                    exportedGpsName = null
-                    exportedGpsOk = false
-                    filePickerActive = false
-                    snackbarHostState.showSnackbar("Échec de l’export CSV : ${export.fileName}")
-                } else if (audio != null) {
-                    pendingAudioExport = audio
-                    filePickerActive = true
-                    audioExportLauncher.launch(audio.fileName)
-                } else if (gps != null) {
-                    filePickerActive = true
-                    gpsExportLauncher.launch(gps.fileName)
-                } else {
-                    finalizeExportSnackbar()
-                }
+                filePickerActive = false
+                snackbarHostState.showSnackbar(
+                    if (saved) {
+                        "Fichier enregistré : ${export.fileName}"
+                    } else {
+                        "Échec de l’export CSV : ${export.fileName}"
+                    },
+                )
             }
         } else {
-            pendingAudioExport = null
-            pendingGpsExport = null
-            pendingCsvFileName = null
-            exportedAudioName = null
-            exportedAudioOk = false
-            exportedGpsName = null
-            exportedGpsOk = false
             filePickerActive = false
         }
     }
@@ -378,11 +302,9 @@ fun ObdCaptureScreen(
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (!filePickerActive) viewModel.closeAndLock()
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { viewModel.closeAndLock() }
+        if (!filePickerActive && !viewModel.state.value.continuous) {
+            viewModel.closeAndLock()
+        }
     }
 
     val visibleLogs = state.logs.filterNot { entry ->
@@ -402,23 +324,25 @@ fun ObdCaptureScreen(
     }
 
     val launchExport: (ObdCaptureCsvExport, Boolean) -> Unit = { export, includeAttachments ->
-        pendingExport = export
-        pendingAudioExport = if (includeAttachments && recordMicrophone) {
+        val audio = if (includeAttachments && recordMicrophone) {
             viewModel.buildAudioExport(export.fileName)
         } else {
             null
         }
-        pendingGpsExport = if (includeAttachments && recordGps) {
+        val gps = if (includeAttachments && recordGps) {
             viewModel.buildGpsExport(export.fileName)
         } else {
             null
         }
-        exportedAudioName = pendingAudioExport?.fileName
-        exportedAudioOk = false
-        exportedGpsName = pendingGpsExport?.fileName
-        exportedGpsOk = false
+        pendingExport = export
+        pendingAudioExport = audio
+        pendingGpsExport = gps
         filePickerActive = true
-        exportLauncher.launch(export.fileName)
+        if (audio != null || gps != null) {
+            multiExportLauncher.launch(null)
+        } else {
+            exportLauncher.launch(export.fileName)
+        }
     }
 
     Scaffold(
@@ -1144,6 +1068,52 @@ fun ObdCaptureScreen(
 
         }
     }
+}
+
+private data class ExportBundleResult(
+    val saved: List<String>,
+    val failed: List<String>,
+)
+
+private fun saveExportBundle(
+    context: Context,
+    treeUri: Uri,
+    export: ObdCaptureCsvExport,
+    audio: ObdCaptureAudioExport?,
+    gps: ObdCaptureGpsExport?,
+): ExportBundleResult {
+    val resolver = context.contentResolver
+    val saved = mutableListOf<String>()
+    val failed = mutableListOf<String>()
+
+    fun createAndWrite(mimeType: String, fileName: String, write: (OutputStream) -> Unit) {
+        val documentUri = runCatching {
+            val parentId = DocumentsContract.getTreeDocumentId(treeUri)
+            val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+            DocumentsContract.createDocument(resolver, parentUri, mimeType, fileName)
+                ?: error("Création impossible")
+        }.getOrNull()
+        val ok = documentUri != null && runCatching {
+            resolver.openOutputStream(documentUri)?.use(write)
+                ?: error("Flux de sortie indisponible")
+        }.isSuccess
+        if (ok) saved += fileName else failed += fileName
+    }
+
+    createAndWrite("text/csv", export.fileName) { output ->
+        output.write(export.content.toByteArray(Charsets.UTF_8))
+    }
+    audio?.let { item ->
+        createAndWrite("audio/mp4", item.fileName) { output ->
+            File(item.sourcePath).inputStream().use { input -> input.copyTo(output) }
+        }
+    }
+    gps?.let { item ->
+        createAndWrite("application/gpx+xml", item.fileName) { output ->
+            File(item.sourcePath).inputStream().use { input -> input.copyTo(output) }
+        }
+    }
+    return ExportBundleResult(saved = saved, failed = failed)
 }
 
 private val LOG_FIELD_HEIGHT = 104.dp

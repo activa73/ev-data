@@ -12,6 +12,7 @@ import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureGpsRecorder
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureManager
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureMicrophoneRecorder
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureState
+import com.activa73.evdata.service.ObdCaptureKeepAliveService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +28,7 @@ import javax.inject.Inject
 class ObdCaptureViewModel @Inject constructor(
     private val manager: ObdCaptureManager,
     private val access: ObdCaptureAccess,
-    @ApplicationContext appContext: Context,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     val state: StateFlow<ObdCaptureState> = manager.state
@@ -102,6 +103,7 @@ class ObdCaptureViewModel @Inject constructor(
         _gpsMessage.value = null
         lastRecordedAudioPath = null
         lastRecordedGpxPath = null
+        ObdCaptureKeepAliveService.start(appContext)
         continuousJob = viewModelScope.launch {
             if (withMicrophone) startMicrophone()
             if (withGps) startGps()
@@ -113,6 +115,7 @@ class ObdCaptureViewModel @Inject constructor(
             } finally {
                 stopMicrophone()
                 stopGps()
+                ObdCaptureKeepAliveService.stop(appContext)
             }
         }
     }
@@ -123,6 +126,7 @@ class ObdCaptureViewModel @Inject constructor(
         continuousJob = null
         stopMicrophone()
         stopGps()
+        ObdCaptureKeepAliveService.stop(appContext)
     }
 
     private fun startMicrophone() {
@@ -238,6 +242,7 @@ class ObdCaptureViewModel @Inject constructor(
         continuousJob = null
         stopMicrophone()
         stopGps()
+        ObdCaptureKeepAliveService.stop(appContext)
         _microphoneMessage.value = null
         _gpsMessage.value = null
         lastRecordedAudioPath = null
