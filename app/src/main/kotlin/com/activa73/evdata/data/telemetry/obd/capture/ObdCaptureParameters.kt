@@ -77,7 +77,7 @@ object ObdCaptureParametersCsv {
 
         var filtered = 0
         var ignored = 0
-        var preselectAll = false
+        var preselectAll = true
         val seenKeys = mutableSetOf<String>()
         val parameters = mutableListOf<ObdCaptureParameter>()
 
@@ -302,6 +302,7 @@ object ObdCaptureCarScannerCsp {
             imported = parameters.size,
             filtered = filtered,
             ignored = ignored,
+            preselectAll = true,
         )
     }
 

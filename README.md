@@ -28,7 +28,7 @@ Supabase dans un espace partagé.
 - Télémétrie OBD2 en lecture seule (UDS `0x22` via Bluetooth SPP) en complément
   prioritaire de Kamereon avec repli Kamereon et badge de provenance.
 - OBD capture local (accès par code depuis Réglages avancés) : import `.csv` /
-  `.csp`, lecture simple ou continue UDS `0x22`, sauvegarde/rechargement de la
+  `.csp` (tous les paramètres cochés par défaut), lecture simple ou continue UDS `0x22`, sauvegarde/rechargement de la
   liste des DID cochés (`*_Input_liste.csv`), exports simples/continus horodatés
   `AAAAMMJJ-HHmmss.csv` (avec liste des paramètres acquis jointe en
   `AAAAMMJJ-HHmmss_Input_liste.csv`) et audio/GPS optionnels.

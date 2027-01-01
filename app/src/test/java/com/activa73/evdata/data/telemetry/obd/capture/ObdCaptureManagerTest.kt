@@ -326,7 +326,10 @@ class ObdCaptureManagerTest {
         val stateAfterImport = manager.state.value
         assertEquals(2, stateAfterImport.parameters.size)
         assertTrue(stateAfterImport.importMessage?.contains("1 filtré(s)") == true)
-        stateAfterImport.parameters.forEach { manager.toggleParameter(it.key) }
+        assertEquals(
+            setOf("DA-0001", "DB-9001"),
+            stateAfterImport.selectedParameterKeys,
+        )
 
         manager.setIntervalMs(40L)
         assertEquals(80L, manager.state.value.intervalMs)
@@ -441,7 +444,6 @@ class ObdCaptureManagerTest {
             "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
                 "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
         )
-        manager.toggleParameter(manager.state.value.parameters.single().key)
 
         manager.runContinuous()
 
@@ -490,7 +492,6 @@ class ObdCaptureManagerTest {
             "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
                 "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
         )
-        manager.toggleParameter(manager.state.value.parameters.single().key)
         transport.commands.clear()
 
         val job = launch { manager.runContinuous() }

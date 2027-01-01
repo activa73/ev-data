@@ -47,7 +47,7 @@ class ObdCaptureParametersTest {
         assertTrue(result.message.contains("3 paramètre(s) importé(s)"))
         assertTrue(result.message.contains("1 filtré(s)"))
         assertTrue(result.message.contains("4 ignoré(s)"))
-        assertFalse(result.preselectAll)
+        assertTrue(result.preselectAll)
     }
 
     @Test

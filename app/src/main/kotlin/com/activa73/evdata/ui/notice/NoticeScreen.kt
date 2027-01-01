@@ -116,8 +116,9 @@ fun NoticeScreen(
                 body = "« OBD capture » est un outil de diagnostic avancé accessible depuis « Réglages avancés » avec un code d’accès. " +
                     "Il utilise l’adresse MAC OBD enregistrée dans les réglages. La lecture simple interroge un ECU et un DID UDS 0x22 et affiche le résultat sous le champ DID ; " +
                     "l’historique des lectures simples est conservé en mémoire. " +
-                    "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés, puis un ou plusieurs paramètres sélectionnés pour une lecture continue " +
-                    "(case « Tout sélectionner », cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). " +
+                    "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés ; tous les paramètres sont cochés par défaut, " +
+                    "puis peuvent être ajustés (case « Tout sélectionner ») pour une lecture continue " +
+                    "(cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). " +
                     "Pendant la capture, la lecture continue est maintenue en veille par une notification permanente. " +
                     "Les options « Capture audio » et « Capture GPS » (point environ toutes les secondes, GPS sinon réseau) sont disponibles ; " +
                     "à l’arrêt de la lecture continue, la liste des paramètres acquis est enregistrée automatiquement dans le stockage de l’application " +
