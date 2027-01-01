@@ -119,7 +119,8 @@ fun NoticeScreen(
                     "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés ; tous les paramètres sont cochés par défaut, " +
                     "puis peuvent être ajustés (case « Tout sélectionner ») pour une lecture continue " +
                     "(cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). " +
-                    "Pendant la capture, la lecture continue est maintenue en veille par une notification permanente. " +
+                    "Pendant la capture, la lecture continue est maintenue en veille par une notification permanente ; " +
+                    "en cas de coupure Bluetooth, une reconnexion automatique unique est tentée pour reprendre l’acquisition. " +
                     "Les options « Capture audio » et « Capture GPS » (point environ toutes les secondes, GPS sinon réseau) sont disponibles ; " +
                     "à l’arrêt de la lecture continue, la liste des paramètres acquis est enregistrée automatiquement dans le stockage de l’application " +
                     "au format CSV 29bit (réimportable) ; l’export enregistre aussi le CSV et cette liste, " +

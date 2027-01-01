@@ -32,6 +32,7 @@ class ObdCaptureManager(
     private var transport: ObdTransport? = null
     private var session: ObdCaptureSession? = null
     private var nextLogId = 1L
+    private var connectedMac: String? = null
     private var seriesStartedAtMs = 0L
     private val seriesEntries = ArrayDeque<ObdCaptureSeriesEntry>()
     private var lastAcquisitionParameters: List<ObdCaptureParameter> = emptyList()
@@ -91,6 +92,7 @@ class ObdCaptureManager(
             }
             transport = newTransport
             session = newSession
+            connectedMac = mac
             appendLog(
                 event = ObdCaptureEvent.CONNECTION,
                 result = "connecte",
@@ -125,6 +127,7 @@ class ObdCaptureManager(
         val oldTransport = transport
         session = null
         transport = null
+        connectedMac = null
         val wasConnected = _state.value.connected
         if (oldSession != null) {
             runCatching { oldSession.disconnect() }
@@ -150,6 +153,7 @@ class ObdCaptureManager(
         val oldTransport = transport
         session = null
         transport = null
+        connectedMac = null
         deviceAccess.endCapture()
         if (oldTransport != null) {
             runBlocking {
@@ -314,6 +318,7 @@ class ObdCaptureManager(
         try {
             // Laisse le calculateur et l'adaptateur se stabiliser avant la première mesure.
             sleep(FIRST_READING_SETTLE_MS)
+            var reconnectUsed = false
             while (_state.value.continuous) {
                 val cycleStartedAt = timeProvider()
                 val parameters = orderedSelectedParameters(_state.value).ifEmpty {
@@ -337,7 +342,12 @@ class ObdCaptureManager(
                         throw error
                     } catch (error: Exception) {
                         val failure = (error as? ObdTransportException)?.failure
-                        val reason = error.message ?: "Erreur de communication OBD"
+                        val linkLost = failure == ObdTransportFailure.IO_ERROR
+                        val reason = if (linkLost) {
+                            "liaison Bluetooth perdue"
+                        } else {
+                            error.message ?: "Erreur de communication OBD"
+                        }
                         appendLog(
                             event = ObdCaptureEvent.QUERY,
                             ecuAddress = parameter.address,
@@ -348,22 +358,61 @@ class ObdCaptureManager(
                             result = if (failure == ObdTransportFailure.TIMEOUT) "timeout" else "erreur",
                             message = reason,
                         )
-                        val message = "Lecture continue interrompue : $reason"
                         if (failure != null && failure != ObdTransportFailure.PROTOCOL_ERROR) {
+                            val mac = connectedMac
                             session = null
                             transport = null
                             deviceAccess.endCapture()
                             runCatching { activeSession.disconnect() }
-                            _state.update {
-                                it.copy(
-                                    connected = false,
-                                    busy = false,
-                                    continuous = false,
-                                    message = message,
-                                )
+                            if (linkLost && !reconnectUsed && !mac.isNullOrBlank()) {
+                                reconnectUsed = true
+                                _state.update {
+                                    it.copy(
+                                        connected = false,
+                                        busy = false,
+                                        message = "Liaison Bluetooth perdue — reconnexion automatique…",
+                                    )
+                                }
+                                connect(mac)
+                                if (_state.value.connected && session != null) {
+                                    if (_state.value.continuous) {
+                                        _state.update {
+                                            it.copy(
+                                                message = "Liaison Bluetooth rétablie — lecture continue reprise",
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    _state.update {
+                                        it.copy(
+                                            connected = false,
+                                            busy = false,
+                                            continuous = false,
+                                            message = "Lecture interrompue : liaison Bluetooth perdue",
+                                        )
+                                    }
+                                }
+                            } else {
+                                _state.update {
+                                    it.copy(
+                                        connected = false,
+                                        busy = false,
+                                        continuous = false,
+                                        message = if (linkLost) {
+                                            "Lecture interrompue : liaison Bluetooth perdue"
+                                        } else {
+                                            "Lecture continue interrompue : $reason"
+                                        },
+                                    )
+                                }
                             }
                         } else {
-                            _state.update { it.copy(continuous = false, message = message) }
+                            _state.update {
+                                it.copy(
+                                    continuous = false,
+                                    message = "Lecture continue interrompue : $reason",
+                                )
+                            }
                         }
                         break
                     }

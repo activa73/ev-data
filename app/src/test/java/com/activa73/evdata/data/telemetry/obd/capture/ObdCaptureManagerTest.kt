@@ -459,6 +459,101 @@ class ObdCaptureManagerTest {
     }
 
     @Test
+    fun `coupure SPP en lecture continue reconnecte une fois et reprend`() = runBlocking {
+        var failOnce = true
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    command == "220001" -> {
+                        if (failOnce) {
+                            failOnce = false
+                            throw ObdTransportException(
+                                ObdTransportFailure.IO_ERROR,
+                                "Erreur d'échange SPP : bt socket closed, read return -1",
+                            )
+                        }
+                        "62 00 01 03\r\r>"
+                    }
+                    else -> "NO DATA\r\r>"
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        lateinit var manager: ObdCaptureManager
+        manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {
+                if (manager.state.value.seriesCount >= 1) manager.stopContinuous()
+            },
+        )
+        manager.connect(mac)
+        manager.importParametersCsv(
+            "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+                "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
+        )
+
+        manager.runContinuous()
+
+        val state = manager.state.value
+        assertFalse(state.continuous)
+        assertTrue(state.connected)
+        assertEquals(1, state.seriesCount)
+        assertEquals(2, transport.connectCalls)
+        assertEquals("62 00 01 03", manager.seriesSnapshot().single().rawFrame)
+        assertEquals(
+            "Liaison Bluetooth rétablie — lecture continue reprise",
+            state.message,
+        )
+        assertTrue(state.logs.any { it.message == "liaison Bluetooth perdue" })
+        manager.close()
+        assertFalse(access.isCaptureActive())
+    }
+
+    @Test
+    fun `coupure SPP persistante apres reconnexion s arrete avec message clair`() = runBlocking {
+        val transport = FakeObdTransport(
+            exchangeHandler = { command, _ ->
+                when {
+                    command == "ATZ" -> "ELM327 v2.3\r\r>"
+                    command.startsWith("AT") -> "OK\r\r>"
+                    else -> throw ObdTransportException(
+                        ObdTransportFailure.IO_ERROR,
+                        "Erreur d'échange SPP : bt socket closed, read return -1",
+                    )
+                }
+            },
+        )
+        val access = ObdDeviceAccess()
+        val manager = ObdCaptureManager(
+            transportFactory = ObdTransportFactory { transport },
+            settingsRepository = FakeSettingsRepository(mac),
+            deviceAccess = access,
+            timeProvider = { 1_700_000_000_000L },
+            sleep = {},
+        )
+        manager.connect(mac)
+        manager.importParametersCsv(
+            "ecu,request_id,did,length_bytes,status,confidence,evidence,meaning_en,meaning_fr\n" +
+                "DA,18DADAF1,0001,2,identified,5,measured,Tension,Tension pack\n",
+        )
+
+        manager.runContinuous()
+
+        val state = manager.state.value
+        assertFalse(state.connected)
+        assertFalse(state.continuous)
+        assertFalse(access.isCaptureActive())
+        assertEquals(0, state.seriesCount)
+        assertEquals(2, transport.connectCalls)
+        assertEquals("Lecture interrompue : liaison Bluetooth perdue", state.message)
+    }
+
+    @Test
     fun `requete manuelle refusee pendant la lecture continue`() = runBlocking {
         val transport = FakeObdTransport(
             exchangeHandler = { command, _ ->
