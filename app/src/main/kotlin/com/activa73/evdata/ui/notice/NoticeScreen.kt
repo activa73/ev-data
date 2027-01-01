@@ -97,6 +97,8 @@ fun NoticeScreen(
                     "Le détail affiche aussi les courbes vitesse, puissance et altitude. Sur la carte, touchez un point pour le retrouver sur le graphique ; " +
                     "sur le graphique, pincez à deux doigts pour zoomer, déplacez à deux doigts pour parcourir " +
                     "le trajet et utilisez « Réinitialiser » pour revenir à la vue complète. " +
+                    "Sous la date du détail, un badge indique la source des données (OBD2 ou Kamereon) lorsque celle-ci est connue, " +
+                    "et le bouton « GPX » exporte le tracé du trajet au format GPX. " +
                     "Un appui long sur un trajet permet de le supprimer.",
             )
             NoticeCard(
@@ -105,7 +107,9 @@ fun NoticeScreen(
                     "Pour OBD2, recherchez et enregistrez l’adresse MAC du dongle Bluetooth SPP, activez la télémétrie OBD2, " +
                     "puis utilisez « Réinitialiser la connexion OBD » en cas de besoin. " +
                     "La lecture est strictement en lecture seule UDS 0x22 ; les DIDs exclus et le VIN sont filtrés. " +
-                    "L’état de connexion, le détail et le motif d’une erreur éventuelle sont affichés dans la carte OBD2.",
+                    "L’état de connexion, le détail et le motif d’une erreur éventuelle sont affichés dans la carte OBD2. " +
+                    "Pendant une lecture « OBD capture », l’OBD n’est pas interrogé par le tableau de bord : la télémétrie bascule sur Kamereon si configuré, " +
+                    "sinon elle est indisponible, puis revient automatiquement à l’OBD à la fin de la capture.",
             )
             NoticeCard(
                 title = "OBD capture",
@@ -113,8 +117,11 @@ fun NoticeScreen(
                     "Il utilise l’adresse MAC OBD enregistrée dans les réglages. La lecture simple interroge un ECU et un DID UDS 0x22 et affiche le résultat sous le champ DID ; " +
                     "l’historique des lectures simples est conservé en mémoire. " +
                     "Les fichiers de paramètres .csv et .csp (Car Scanner) peuvent être importés, puis un ou plusieurs paramètres sélectionnés pour une lecture continue " +
-                    "(cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). L’écran « Exporter série continue » produit un CSV et, si l’option « Capture audio » est cochée, un fichier audio .m4a de même nom. " +
-                    "Les journaux et l’audio restent locaux, en mémoire ou dans le stockage de l’application, sans envoi cloud.",
+                    "(case « Tout sélectionner », cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). " +
+                    "Pendant la capture, la lecture continue est maintenue en veille par une notification permanente. " +
+                    "Les options « Capture audio » et « Capture GPS » (point environ toutes les secondes, GPS sinon réseau) sont disponibles ; " +
+                    "l’export regroupe alors le CSV, l’audio .m4a et le GPX dans un dossier choisi, ou produit un simple CSV si aucune option n’est cochée. " +
+                    "Les journaux, l’audio et le GPS restent locaux, en mémoire ou dans le stockage de l’application, sans envoi cloud.",
             )
             NoticeCard(
                 title = "Recharges",

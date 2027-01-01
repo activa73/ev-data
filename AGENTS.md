@@ -2,6 +2,13 @@
 **Format des réponses**  
 - Commencer chaque réponse par une ligne `🧠 <niveau> — <raison concise>`, où `<niveau>` est l'effort de raisonnement courant (`none`, `low`, `high` ou `max`) et `<raison>` une justification en quelques mots.  
 - Exemple : `🧠 low — modification simple de documentation.`  
+**Flux de fin de tâche et boutons de validation**  
+- À la fin d'une réponse où du code a été modifié, proposer un choix via l'outil `question` **uniquement si une action de fin est pertinente** (installer, committer, pousser, publier). Ne pas poser de question pour une discussion, une lecture ou une modification sans suite utile.  
+- Adapter les boutons au contexte : correction/UI/doc → `Fin patch`, `Installer seulement`, `Rien` ; nouvelle fonctionnalité → `Fin minor` ou `Publier minor` ; rupture → `Fin major` ; itérations non validées sur téléphone → `Installer seulement`, `Rien`. Toujours inclure `Rien pour le moment`. Pré-remplir le message de commit dans la description de l'option.  
+- Ne lancer aucune action de fin sans validation explicite par clic ou texte.  
+- Script dédié : `scripts/finish.sh <none|patch|minor|major|X.Y.Z> "<message>" [--phone TARGET] [--publish] [--no-install] [--no-push] [--strict]`. Enchaîne tests + assembleRelease, `dist/`, installation, commit, push et publication GitHub optionnelle.  
+- Installation seule : `scripts/update-phone.sh <auto|pixel|samsung|IP:PORT> --apk <apk>`. Publication seule : `scripts/publish-github.sh`.  
+- Bump : `patch` = correction/UI/doc ; `minor` = nouvelle fonctionnalité rétrocompatible ; `major` = rupture ou refonte ; `none` = pas de changement de version.  
 **Contexte du projet**  
 Application Android native (**R5 Companion**) de suivi de télémétrie, trajets et recharges pour la gamme **Renault 5 E-Tech Electric** (et tout véhicule électrique compatible via profil configurable), avec synchronisation cloud Supabase et architecture extensible.  
    

@@ -72,21 +72,79 @@ if [[ -z "$ADB_BIN" ]]; then
     fi
 fi
 
+mdns_services() {
+    "$ADB_BIN" mdns services 2>/dev/null || true
+}
+
+try_connect() {
+    local addr="$1"
+    [[ -n "$addr" ]] || return 1
+    local state
+    state="$("$ADB_BIN" -s "$addr" get-state 2>/dev/null || true)"
+    if [[ "$state" != "device" ]]; then
+        "$ADB_BIN" connect "$addr" >/dev/null 2>&1 || true
+        state="$("$ADB_BIN" -s "$addr" get-state 2>/dev/null || true)"
+    fi
+    [[ "$state" == "device" ]]
+}
+
+resolve_from_mdns() {
+    local needle="$1"
+    local name addr
+    mapfile -t lines < <(mdns_services | awk '$2 ~ /^_adb/ {print $1, $3}')
+    for line in "${lines[@]}"; do
+        [[ -n "$line" ]] || continue
+        name="${line%% *}"
+        addr="${line##* }"
+        if [[ "$needle" == "any" || "$name" == *"$needle"* || "$addr" == *"$needle"* ]]; then
+            if try_connect "$addr"; then
+                echo "$addr"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+resolve_serial_by_name_or_mdns() {
+    local fixed="$1"
+    if try_connect "$fixed"; then
+        echo "$fixed"
+        return 0
+    fi
+    local found
+    if found="$(resolve_from_mdns "$fixed")"; then
+        echo "$found"
+        return 0
+    fi
+    echo "$fixed"
+}
+
 case "$target" in
     pixel)
-        serial="${PIXEL_SERIAL:-56181FDCR008WN}"
+        serial="$(resolve_serial_by_name_or_mdns "${PIXEL_SERIAL:-56181FDCR008WN}")"
         ;;
     samsung)
-        serial="${SAMSUNG_SERIAL:-R5CWC2G2NCJ}"
+        serial="$(resolve_serial_by_name_or_mdns "${SAMSUNG_SERIAL:-R5CWC2G2NCJ}")"
         ;;
     auto)
         mapfile -t devices < <("$ADB_BIN" devices | awk 'NR>1 && $2=="device"{print $1}')
-        if [[ ${#devices[@]} -ne 1 ]]; then
-            echo "Il faut exactement un appareil connecté pour 'auto'." >&2
+        if [[ ${#devices[@]} -eq 1 ]]; then
+            serial="${devices[0]}"
+        elif [[ ${#devices[@]} -gt 1 ]]; then
+            echo "Plusieurs appareils connectés pour 'auto' ; précisez pixel, samsung ou IP:PORT." >&2
             "$ADB_BIN" devices -l
             exit 1
+        elif serial="$(resolve_from_mdns any)"; then
+            echo "Appareil découvert via mDNS : $serial"
+        else
+            echo "Aucun appareil connecté (y compris via mDNS)." >&2
+            "$ADB_BIN" devices -l
+            if "$ADB_BIN" devices | awk 'NR>1 && $2=="unauthorized"{found=1} END{exit !found}'; then
+                echo "Un appareil est unauthorized : acceptez la boîte « Autoriser le débogage USB » sur le téléphone." >&2
+            fi
+            exit 1
         fi
-        serial="${devices[0]}"
         ;;
     *)
         serial="$target"

@@ -6,14 +6,17 @@ cd "$ROOT_DIR"
 
 usage() {
     cat <<'EOF'
-Usage: scripts/release.sh [versionName]
+Usage: scripts/release.sh [patch|minor|major|versionName]
 
-Incrémente VERSION_CODE (et VERSION_NAME, ou utilise versionName fourni),
+Incrémente VERSION_CODE et VERSION_NAME (patch par défaut, ou version explicite),
 lance les tests unitaires, construit l'APK release signé, puis copie les
 artefacts dans dist/.
 
 Exemples :
   scripts/release.sh            # bump patch (0.1.0 -> 0.1.1)
+  scripts/release.sh patch      # bump patch
+  scripts/release.sh minor      # bump minor (0.1.0 -> 0.2.0)
+  scripts/release.sh major      # bump major (0.1.0 -> 1.0.0)
   scripts/release.sh 0.2.0      # version explicite
 EOF
 }
@@ -21,6 +24,11 @@ EOF
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     usage
     exit 0
+fi
+
+if [[ -z "${JAVA_HOME:-}" && -x "$HOME/.local/jdk-17/bin/java" ]]; then
+    export JAVA_HOME="$HOME/.local/jdk-17"
+    export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
 VERSION_FILE="$ROOT_DIR/version.properties"
@@ -37,15 +45,36 @@ if [[ ! "$current_code" =~ ^[0-9]+$ ]]; then
 fi
 
 next_code=$((current_code + 1))
-if [[ -n "${1:-}" ]]; then
-    next_name="$1"
-else
-    if [[ "$current_name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-        next_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
-    else
-        next_name="$current_name"
-    fi
-fi
+bump="${1:-patch}"
+case "$bump" in
+    patch)
+        if [[ "$current_name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            next_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+        else
+            echo "VERSION_NAME non semver : $current_name" >&2
+            exit 1
+        fi
+        ;;
+    minor)
+        if [[ "$current_name" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+            next_name="${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1)).0"
+        else
+            echo "VERSION_NAME non semver : $current_name" >&2
+            exit 1
+        fi
+        ;;
+    major)
+        if [[ "$current_name" =~ ^([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+            next_name="$((BASH_REMATCH[1] + 1)).0.0"
+        else
+            echo "VERSION_NAME non semver : $current_name" >&2
+            exit 1
+        fi
+        ;;
+    *)
+        next_name="$bump"
+        ;;
+esac
 
 backup="$(mktemp)"
 cp "$VERSION_FILE" "$backup"
