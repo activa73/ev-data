@@ -87,7 +87,19 @@ trap 'restore_version; exit 1' ERR INT TERM
 printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$next_code" "$next_name" > "$VERSION_FILE"
 
 echo "Construction EV Data $next_name (versionCode $next_code)…"
-./gradlew testDebugUnitTest assembleRelease --no-daemon
+if [[ "${RELEASE_QUIET:-0}" == "1" ]]; then
+    build_log="$(mktemp)"
+    if ! ./gradlew testDebugUnitTest assembleRelease >"$build_log" 2>&1; then
+        echo "Échec des tests ou du build :" >&2
+        cat "$build_log" >&2
+        rm -f "$build_log"
+        exit 1
+    fi
+    rm -f "$build_log"
+    echo "Tests + build release OK."
+else
+    ./gradlew testDebugUnitTest assembleRelease
+fi
 
 APK_SRC="$ROOT_DIR/app/build/outputs/apk/release/app-release.apk"
 if [[ ! -f "$APK_SRC" ]]; then

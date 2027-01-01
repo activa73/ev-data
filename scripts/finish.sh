@@ -115,12 +115,20 @@ branch="$(git rev-parse --abbrev-ref HEAD)"
 
 if [[ "$mode" == "none" ]]; then
     echo "▶ Tests + build release (sans bump)…"
-    ./gradlew testDebugUnitTest assembleRelease --no-daemon
+    build_log="$(mktemp)"
+    if ! ./gradlew testDebugUnitTest assembleRelease >"$build_log" 2>&1; then
+        echo "Échec des tests ou du build :" >&2
+        cat "$build_log" >&2
+        rm -f "$build_log"
+        exit 1
+    fi
+    rm -f "$build_log"
+    echo "Tests + build release OK."
     apk="$ROOT_DIR/app/build/outputs/apk/release/app-release.apk"
     [[ -f "$apk" ]] || { echo "APK release introuvable : $apk" >&2; exit 1; }
 else
     echo "▶ Release $mode (tests + build + dist/)…"
-    scripts/release.sh "$mode"
+    RELEASE_QUIET=1 scripts/release.sh "$mode"
     version_name="$(grep -E '^VERSION_NAME=' version.properties | cut -d= -f2- | tr -d '[:space:]')"
     version_code="$(grep -E '^VERSION_CODE=' version.properties | cut -d= -f2 | tr -d '[:space:]')"
     apk="$ROOT_DIR/dist/ev-data-${version_name}-${version_code}.apk"

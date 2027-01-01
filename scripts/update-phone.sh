@@ -90,17 +90,24 @@ try_connect() {
 
 resolve_from_mdns() {
     local needle="$1"
-    local name addr
-    mapfile -t lines < <(mdns_services | awk '$2 ~ /^_adb/ {print $1, $3}')
-    for line in "${lines[@]}"; do
-        [[ -n "$line" ]] || continue
-        name="${line%% *}"
-        addr="${line##* }"
-        if [[ "$needle" == "any" || "$name" == *"$needle"* || "$addr" == *"$needle"* ]]; then
-            if try_connect "$addr"; then
-                echo "$addr"
-                return 0
+    local attempt line name addr
+    local retries="${ADB_MDNS_RETRIES:-5}"
+    local delay="${ADB_MDNS_DELAY:-1}"
+    for ((attempt = 1; attempt <= retries; attempt++)); do
+        mapfile -t lines < <(mdns_services | awk '$2 ~ /^_adb/ {print $1, $3}')
+        for line in "${lines[@]}"; do
+            [[ -n "$line" ]] || continue
+            name="${line%% *}"
+            addr="${line##* }"
+            if [[ "$needle" == "any" || "$name" == *"$needle"* || "$addr" == *"$needle"* ]]; then
+                if try_connect "$addr"; then
+                    echo "$addr"
+                    return 0
+                fi
             fi
+        done
+        if (( attempt < retries )); then
+            sleep "$delay"
         fi
     done
     return 1

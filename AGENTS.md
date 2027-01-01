@@ -9,6 +9,8 @@
 - Script dédié : `scripts/finish.sh <none|patch|minor|major|X.Y.Z> "<message>" [--phone TARGET] [--publish] [--no-install] [--no-push] [--strict]`. Enchaîne tests + assembleRelease, `dist/`, installation, commit, push et publication GitHub optionnelle.  
 - Installation seule : `scripts/update-phone.sh <auto|pixel|samsung|IP:PORT> --apk <apk>`. Publication seule : `scripts/publish-github.sh`.  
 - Bump : `patch` = correction/UI/doc ; `minor` = nouvelle fonctionnalité rétrocompatible ; `major` = rupture ou refonte ; `none` = pas de changement de version.  
+- Rythme de publication : utiliser `none` pour les commits intermédiaires, `patch`/`minor` pour un ensemble cohérent validé sur téléphone, et `--publish` uniquement aux jalons destinés à Obtainium ou à une diffusion explicite. Ne pas publier de release GitHub à chaque correctif.  
+- Réponses de fin de tâche : résumé court (fichiers modifiés, tests/vérifications, actions effectuées), sans réexpliquer le code déjà connu.  
 **Contexte du projet**  
 Application Android native (**R5 Companion**) de suivi de télémétrie, trajets et recharges pour la gamme **Renault 5 E-Tech Electric** (et tout véhicule électrique compatible via profil configurable), avec synchronisation cloud Supabase et architecture extensible.  
    
