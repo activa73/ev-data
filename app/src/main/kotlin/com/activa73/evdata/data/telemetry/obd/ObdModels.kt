@@ -22,7 +22,7 @@ data class ObdDid(val ecu: ObdEcu, val did: Int) {
 enum class ObdPidStatus { CONFIRME, PROBABLE, ERRATIQUE, EXCLU }
 
 /** Groupe logique de polling. `WAKE` est toujours interrogé en premier. */
-enum class ObdPollGroup { WAKE, DRIVE_FAST, DRIVE_SLOW, CHARGE, DIAG_ONLY }
+enum class ObdPollGroup { WAKE, DRIVE_FAST, DRIVE_SLOW, CHARGE }
 
 data class ObdPid(
     val ecu: ObdEcu,
@@ -35,7 +35,7 @@ data class ObdPid(
     /** Référence upstream vérifiée (commit + chemin + statut CSV). */
     val upstreamRef: String,
     val pollGroups: Set<ObdPollGroup>,
-    /** Garde-fou de mapping s'il existe (ex. `DA 3048` n'est pas la puissance reçue). */
+    /** Garde-fou de mapping s'il existe (ex. vitesse `2D 4B04` ignorée en charge). */
     val mappingGuard: String? = null,
     val decoder: (List<Int>) -> Double,
 ) {

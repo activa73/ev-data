@@ -30,7 +30,6 @@ object ObdPidRegistry {
     private val driveFastCharge = setOf(ObdPollGroup.DRIVE_FAST, ObdPollGroup.CHARGE)
     private val driveSlowCharge = setOf(ObdPollGroup.DRIVE_SLOW, ObdPollGroup.CHARGE)
     private val charge = setOf(ObdPollGroup.CHARGE)
-    private val diagOnly = setOf(ObdPollGroup.DIAG_ONLY)
 
     private fun pid(
         ecu: ObdEcu,
@@ -76,23 +75,6 @@ object ObdPidRegistry {
         pollGroups, csv, section, guard, decoder,
     )
 
-    private fun probable(
-        ecu: ObdEcu,
-        did: Int,
-        length: Int,
-        confidence: Int,
-        unit: String?,
-        label: String,
-        pollGroups: Set<ObdPollGroup>,
-        csv: String,
-        section: String,
-        guard: String? = null,
-        decoder: (List<Int>) -> Double,
-    ) = pid(
-        ecu, did, length, ObdPidStatus.PROBABLE, confidence, unit, label,
-        pollGroups, csv, section, guard, decoder,
-    )
-
     /** Ordre : superviseur `DA` (éveil en tête), puis `DB`, `DD`, `2D`. */
     val pids: List<ObdPid> = listOf(
         // --- Superviseur DA ---
@@ -116,11 +98,6 @@ object ObdPidRegistry {
             ObdEcu.DA, 0x3088, 1, 5, null, "Charge rapide active (0/1)",
             charge, "identified/5/measured", "recharge-en-cours",
         ) { ObdBytes.u8(it).toDouble() },
-        probable(
-            ObdEcu.DA, 0x3087, 1, 4, null, "Charge alternative active (0/1)",
-            diagOnly, "probable/4/measured", "recharge-en-cours",
-            guard = "DID probable : hors profils de production, diagnostic local uniquement",
-        ) { ObdBytes.u8(it).toDouble() },
         confirmed(
             ObdEcu.DA, 0xF4B3, 19, 4, "kW", "Puissance de charge réelle de la batterie",
             charge, "identified/4/measured", "recharge-en-cours",
@@ -129,12 +106,6 @@ object ObdPidRegistry {
             ObdEcu.DA, 0xF4A6, 4, 5, "km", "Odomètre (repli superviseur)",
             driveSlow, "identified/5/measured", "conduite",
         ) { ObdBytes.u32(it) / 10.0 },
-        confirmed(
-            ObdEcu.DA, 0x3048, 2, 5, "kW", "Puissance de charge prévue ou permise",
-            diagOnly, "identified/5/measured", "recharge-en-cours",
-            guard = "Ne jamais mapper vers chargingPowerKw : puissance prévue/permise, pas reçue",
-        ) { ObdBytes.u16(it).toDouble() },
-
         // --- BMS DB ---
         confirmed(
             ObdEcu.DB, 0x9002, 2, 5, "%", "Charge utilisateur",
@@ -192,17 +163,6 @@ object ObdPidRegistry {
             ObdEcu.DB, 0x925F, 4, 5, "km", "Odomètre du véhicule recopié par le BMS",
             allProduction, "identified/5/measured", "bms-db",
         ) { ObdBytes.u32(it) / 100.0 },
-        probable(
-            ObdEcu.DB, 0x91CF, 4, 4, "km", "Kilométrage mémorisé par la batterie",
-            diagOnly, "probable/4/source", "bms-db",
-            guard = "Probable et réécrit par paliers : ne jamais utiliser comme odomètre",
-        ) { (ObdBytes.u32(it) - 0x80000000L) / 32.0 },
-        probable(
-            ObdEcu.DB, 0x9003, 2, 4, "%", "État de santé du pack (source seule)",
-            diagOnly, "identified/4/source", "bms-db",
-            guard = "Source seule, non mesuré : pas de SoH exposé en production",
-        ) { ObdBytes.u16(it) * 0.01 },
-
         // --- Chargeur et DC/DC DD ---
         confirmed(
             ObdEcu.DD, 0x3004, 2, 5, "V", "Tension de sortie du convertisseur 14 V",

@@ -23,8 +23,6 @@ import kotlin.math.roundToInt
  *   ou inconnu, tous les états du superviseur sont neutralisés.
  * - `2D 4B04` n'est pas utilisé comme repli de vitesse pendant une charge
  *   (le calculateur de frein répond mal pendant les charges, upstream).
- * - `DA 3048` (puissance prévue/permise), `DB 91CF` (kilométrage batterie) et
- *   `DB 9003` (SoH) ne sont jamais mappés.
  * - Tous les champs absents restent `null`.
  */
 object ObdTelemetryMapper {

@@ -43,7 +43,6 @@ class ObdTelemetryMapperTest {
                 did(ObdEcu.DA, 0x305A) to 1.0,
                 did(ObdEcu.DA, 0xF4B3) to 11.2,
                 did(ObdEcu.DA, 0xF4A6) to 12345.6,
-                did(ObdEcu.DA, 0x3048) to 7.0,
                 did(ObdEcu.TWO_D, 0x4B04) to 5.0,
                 did(ObdEcu.DB, 0x9002) to 80.0,
                 did(ObdEcu.DB, 0x9001) to 77.0,
@@ -59,8 +58,6 @@ class ObdTelemetryMapperTest {
                 did(ObdEcu.DB, 0x91C8) to 52.0,
                 did(ObdEcu.DB, 0x9018) to 110.0,
                 did(ObdEcu.DB, 0x925F) to 12345.5,
-                did(ObdEcu.DB, 0x91CF) to 999999.0,
-                did(ObdEcu.DB, 0x9003) to 95.0,
                 did(ObdEcu.DD, 0x3004) to 14.2,
                 did(ObdEcu.DD, 0x3013) to 300.0,
                 did(ObdEcu.DD, 0x3022) to 35.0,
@@ -96,7 +93,7 @@ class ObdTelemetryMapperTest {
         assertEquals(230.0, mapped.acSupplyVoltageV!!, 1e-9)
         // En charge, la vitesse 2D est ignorée ; seule 01F0 du superviseur est utilisée.
         assertEquals(0.0, mapped.speedKmh!!, 1e-9)
-        // 925F du BMS est préféré à F4A6 ; 91CF n'est jamais utilisé.
+        // 925F du BMS est préféré à F4A6.
         assertEquals(12345.5, mapped.odometerKm!!, 1e-9)
     }
 

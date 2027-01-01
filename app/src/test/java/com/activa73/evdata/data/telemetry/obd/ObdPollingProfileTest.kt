@@ -45,23 +45,13 @@ class ObdPollingProfileTest {
     }
 
     @Test
-    fun `profils de production sans did probable ni diagnostic`() {
+    fun `profils de production uniquement confirmes`() {
         for (id in productionProfiles) {
             val profile = ObdPollingProfiles.build(id)
             assertTrue(
-                "$id ne doit contenir aucun DID probable",
-                profile.pids.none { it.status == ObdPidStatus.PROBABLE },
+                "$id ne doit contenir que des DID confirmés",
+                profile.pids.all { it.status == ObdPidStatus.CONFIRME },
             )
-            assertTrue(
-                "$id ne doit contenir aucun DID diag-only",
-                profile.pids.none { pid ->
-                    pid.pollGroups == setOf(ObdPollGroup.DIAG_ONLY) &&
-                        ObdPollGroup.WAKE !in pid.pollGroups
-                },
-            )
-            assertFalse(profile.pids.any { it.key == ObdDid(ObdEcu.DA, 0x3048) })
-            assertFalse(profile.pids.any { it.key == ObdDid(ObdEcu.DB, 0x91CF) })
-            assertFalse(profile.pids.any { it.key == ObdDid(ObdEcu.DB, 0x9003) })
         }
     }
 
