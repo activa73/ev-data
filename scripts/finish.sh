@@ -17,7 +17,7 @@ Enchaîne la fin de tâche :
   6. publication de la pré-release GitHub si --publish.
 
 Options :
-  --phone TARGET   pixel|samsung|auto|SERIAL|IP:PORT (défaut : auto)
+  --phone TARGET   all|pixel|samsung|auto|SERIAL|IP:PORT (défaut : all, Pixel puis Samsung)
   --publish        publie/mets à jour la pré-release GitHub après le push
   --no-install     n'installe pas sur le téléphone
   --no-push        ne pousse pas vers origin
@@ -39,7 +39,7 @@ fi
 
 mode=""
 message=""
-phone="auto"
+phone="all"
 publish=0
 no_install=0
 no_push=0

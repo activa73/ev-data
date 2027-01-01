@@ -7,7 +7,7 @@
 - Adapter les boutons au contexte : correction/UI/doc → `Fin patch`, `Installer seulement`, `Rien` ; nouvelle fonctionnalité → `Fin minor` ou `Publier minor` ; rupture → `Fin major` ; itérations non validées sur téléphone → `Installer seulement`, `Rien`. Toujours inclure `Rien pour le moment`. Pré-remplir le message de commit dans la description de l'option.  
 - Ne lancer aucune action de fin sans validation explicite par clic ou texte.  
 - Script dédié : `scripts/finish.sh <none|patch|minor|major|X.Y.Z> "<message>" [--phone TARGET] [--publish] [--no-install] [--no-push] [--strict]`. Enchaîne tests + assembleRelease, `dist/`, installation, commit, push et publication GitHub optionnelle.  
-- Installation seule : `scripts/update-phone.sh <auto|pixel|samsung|IP:PORT> --apk <apk>`. Publication seule : `scripts/publish-github.sh`.  
+- Installation seule : `scripts/update-phone.sh <all|auto|pixel|samsung|IP:PORT> --apk <apk>` (par défaut `all` : tente Pixel puis Samsung). Publication seule : `scripts/publish-github.sh`.  
 - Bump : `patch` = correction/UI/doc ; `minor` = nouvelle fonctionnalité rétrocompatible ; `major` = rupture ou refonte ; `none` = pas de changement de version.  
 - Rythme de publication : utiliser `none` pour les commits intermédiaires, `patch`/`minor` pour un ensemble cohérent validé sur téléphone, et `--publish` uniquement aux jalons destinés à Obtainium ou à une diffusion explicite. Ne pas publier de release GitHub à chaque correctif.  
 - Réponses de fin de tâche : résumé court (fichiers modifiés, tests/vérifications, actions effectuées), sans réexpliquer le code déjà connu.  
