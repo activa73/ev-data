@@ -3,11 +3,11 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée en pré-release : **0.3.15** (versionCode 106). Seule la
+Version actuelle publiée en pré-release : **0.3.16** (versionCode 107). Seule la
 dernière version est conservée dans les releases GitHub (les anciennes releases et
 tags sont supprimés à la publication).
 
-## Changements des versions 0.3.11 à 0.3.15
+## Changements des versions 0.3.11 à 0.3.16
 
 - **0.3.11** : notice d’utilisation complétée (GPX trajet, source de télémétrie,
   OBD capture, export groupé, veille) ; pendant une capture OBD, les trajets et
@@ -28,6 +28,9 @@ tags sont supprimés à la publication).
   (`bt socket closed`), message clair « Liaison Bluetooth perdue », tentative
   unique de reconnexion automatique et reprise de la lecture si elle réussit ;
   sinon arrêt avec « Lecture interrompue : liaison Bluetooth perdue ».
+- **0.3.16** : correction du test instrumenté de navigation vers la notice
+  (ouverture via l’icône `?` de l’accueil, libellé d’accessibilité « Notice ») ;
+  la CI GitHub Actions passe de nouveau au vert.
 
 ## Changements de la release 0.3.10
 
