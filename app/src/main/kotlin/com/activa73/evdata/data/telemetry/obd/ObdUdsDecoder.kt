@@ -24,9 +24,12 @@ sealed interface ObdUdsResponse {
  */
 object ObdUdsDecoder {
 
-    private val lineNumberPrefix = Regex("^\\d+\\s*:\\s*")
+    private val lineNumberPrefix = Regex("(?i)(?:^|\\s)[0-9A-F]{1,2}\\s*:\\s*")
     private val spaces = Regex("\\s+")
     private val echoCommand = Regex("^22(?:\\s*[0-9A-F]{4}|(?:\\s+[0-9A-F]{2}){2})$")
+
+    /** Retire les numéros de ligne ELM327 (`0:`, `1:`…`9:`, `A:`…`F:`) d'une trame. */
+    internal fun stripLineNumbers(text: String): String = lineNumberPrefix.replace(text, " ")
 
     fun decode(text: String, expectedDid: Int? = null): ObdUdsResponse {
         val cleaned = text.replace(">", "\n").trim()
@@ -95,8 +98,8 @@ object ObdUdsDecoder {
             if (line.isEmpty() || line.startsWith("SEARCHING")) continue
             // Bandeau de longueur ELM327 (ex. « 014 ») sur certaines sorties multi-trames.
             if (Regex("^[0-9A-F]{1,3}$").matches(line)) continue
-            line = lineNumberPrefix.replace(line, "")
-            if (echoCommand.matches(line)) continue
+            line = stripLineNumbers(line).trim()
+            if (line.isEmpty() || echoCommand.matches(line)) continue
             val tokens = line.split(spaces).filter { it.isNotEmpty() }
             if (tokens.isEmpty()) continue
 

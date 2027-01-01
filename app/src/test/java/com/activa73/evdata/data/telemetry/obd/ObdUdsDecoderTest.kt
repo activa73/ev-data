@@ -64,6 +64,22 @@ class ObdUdsDecoderTest {
     }
 
     @Test
+    fun `multi-trames ELM avec en-tete CAN et numeros de ligne hexadecimaux`() {
+        val text = """
+            07B 0: 62 01 C6 11 22
+            07B 1: 33 44
+            07B 9: 55 66
+            07B A: 77 88
+            07B F: 99 AA
+        """.trimIndent()
+        val response = ObdUdsDecoder.decode(text, expectedDid = 0x01C6)
+        assertTrue(response is ObdUdsResponse.Data)
+        response as ObdUdsResponse.Data
+        assertEquals(0x01C6, response.did)
+        assertEquals(listOf(0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA), response.payload)
+    }
+
+    @Test
     fun `trame de flux ignoree pendant la reassemblage`() {
         val text = """
             18DAF1DA 10 09 62 90 02 01 02 03

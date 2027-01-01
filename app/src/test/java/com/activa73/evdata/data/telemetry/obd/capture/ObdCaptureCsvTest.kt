@@ -228,6 +228,16 @@ class ObdCaptureCsvTest {
         assertEquals("", ObdCaptureCsv.positiveResponsePayload("NO DATA"))
         assertEquals("", ObdCaptureCsv.positiveResponsePayload(""))
         assertEquals("", ObdCaptureCsv.positiveResponsePayload(null))
+        assertEquals(
+            "FF F6 D8 40 A0",
+            ObdCaptureCsv.positiveResponsePayload(
+                "07B 0: 62 01 C6 FF F6 D8 1: 40 A: A0",
+            ),
+        )
+        assertEquals(
+            "0B B8",
+            ObdCaptureCsv.positiveResponsePayload("0: 62 90 01 0B B8"),
+        )
     }
 
     @Test

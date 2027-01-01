@@ -1,6 +1,7 @@
 package com.activa73.evdata.data.telemetry.obd.capture
 
 import com.activa73.evdata.data.telemetry.obd.ObdPrivacyPolicy
+import com.activa73.evdata.data.telemetry.obd.ObdUdsDecoder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -17,10 +18,6 @@ object ObdCaptureCsv {
 
     private val timestampFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
     private val fileNameFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
-    private val POSITIVE_RESPONSE_PREFIX = Regex(
-        "^(?:\\d+\\s*:\\s*)?62(?:\\s*[0-9A-F]){4}",
-        RegexOption.IGNORE_CASE,
-    )
 
     fun fileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
@@ -144,9 +141,46 @@ object ObdCaptureCsv {
     internal fun positiveResponsePayload(receivedFrame: String?): String {
         val frame = receivedFrame?.trim().orEmpty()
         if (frame.isEmpty()) return ""
-        val match = POSITIVE_RESPONSE_PREFIX.find(frame) ?: return ""
-        return frame.substring(match.range.last + 1).trim()
+        val normalized = ObdUdsDecoder.stripLineNumbers(frame.replace(">", " "))
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (normalized.isEmpty()) return ""
+        val tokens = normalized.split(' ').filter { it.isNotEmpty() }.toMutableList()
+        if (tokens.isEmpty()) return ""
+
+        // En-tête CAN (11 bits sur 3 caractères ou 29 bits sur 8) éventuel.
+        if (tokens.first().let { it.length == 3 || it.length == 8 } &&
+            tokens.first().all(::isHexChar)
+        ) {
+            tokens.removeAt(0)
+        }
+        if (tokens.size >= 2 &&
+            tokens[0].length == 2 &&
+            tokens[0].all(::isHexChar) &&
+            tokens[1].startsWith("62", ignoreCase = true)
+        ) {
+            // Octet de longueur ISO-TP simple devant la réponse.
+            tokens.removeAt(0)
+        }
+        if (tokens.isEmpty()) return ""
+        val first = tokens[0]
+        if (!first.all(::isHexChar)) return ""
+        if (first.length >= 6 && first.startsWith("62", ignoreCase = true)) {
+            return first.substring(6)
+        }
+        if (!first.equals("62", ignoreCase = true)) return ""
+        if (tokens.size < 3) return ""
+        val didLow = tokens[1]
+        if (didLow.length == 4 && didLow.all(::isHexChar)) {
+            return tokens.drop(2).joinToString(" ")
+        }
+        if (didLow.length != 2 || !didLow.all(::isHexChar)) return ""
+        if (tokens[2].length != 2 || !tokens[2].all(::isHexChar)) return ""
+        return tokens.drop(3).joinToString(" ")
     }
+
+    private fun isHexChar(ch: Char): Boolean =
+        ch in '0'..'9' || ch in 'a'..'f' || ch in 'A'..'F'
 
     private fun escapeCommaCsv(raw: String): String {
         val cleaned = raw
