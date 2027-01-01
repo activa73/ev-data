@@ -3,11 +3,11 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée en pré-release : **0.3.16** (versionCode 107). Seule la
+Version actuelle publiée en pré-release : **0.3.17** (versionCode 108). Seule la
 dernière version est conservée dans les releases GitHub (les anciennes releases et
 tags sont supprimés à la publication).
 
-## Changements des versions 0.3.11 à 0.3.16
+## Changements des versions 0.3.11 à 0.3.17
 
 - **0.3.11** : notice d’utilisation complétée (GPX trajet, source de télémétrie,
   OBD capture, export groupé, veille) ; pendant une capture OBD, les trajets et
@@ -31,6 +31,10 @@ tags sont supprimés à la publication).
 - **0.3.16** : correction du test instrumenté de navigation vers la notice
   (ouverture via l’icône `?` de l’accueil, libellé d’accessibilité « Notice ») ;
   la CI GitHub Actions passe de nouveau au vert.
+- **0.3.17** : parsing OBD corrigé pour les réponses multi-trames ELM327 avec
+  en-tête CAN et numéros de ligne hexadécimaux `A:`–`F:` (fini les messages
+  « jeton hexadécimal invalide : A: ») ; la colonne `data` est désormais remplie
+  pour les réponses longues (validé sur les jeux de tests terrain Test15–Test20).
 
 ## Changements de la release 0.3.10
 
