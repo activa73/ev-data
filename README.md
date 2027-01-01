@@ -29,8 +29,9 @@ Supabase dans un espace partagé.
   prioritaire de Kamereon avec repli Kamereon et badge de provenance.
 - OBD capture local (accès par code depuis Réglages avancés) : import `.csv` /
   `.csp`, lecture simple ou continue UDS `0x22`, sauvegarde/rechargement de la
-  liste des DID cochés (`*_Liste.csv`), exports simples/continus préfixés
-  `*_Simple.csv` / `*_Continue.csv` et audio optionnel.
+  liste des DID cochés (`*_Input_liste.csv`), exports simples/continus préfixés
+  `*_Simple.csv` / `*_Continue.csv` (avec liste des paramètres acquis jointe en
+  `*_Continue_Input_liste.csv`) et audio/GPS optionnels.
 - Trajets et recharges automatiques, carte du trajet avec drapeaux départ/arrivée,
   modes Vitesse, Dénivelé et Conso / Regen avec légende compacte, graphiques
   Trajet et Recharge avec zoom par pincement, info-bulles interactives.

@@ -119,6 +119,7 @@ fun ObdCaptureScreen(
     var selectedEcu by remember { mutableStateOf(ObdCaptureFormatting.ecuOptions.first()) }
     var ecuMenuExpanded by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
+    var pendingRegistryExport by remember { mutableStateOf<ObdCaptureCsvExport?>(null) }
     var pendingAudioExport by remember { mutableStateOf<ObdCaptureAudioExport?>(null) }
     var pendingGpsExport by remember { mutableStateOf<ObdCaptureGpsExport?>(null) }
     var filePickerActive by remember { mutableStateOf(false) }
@@ -204,16 +205,18 @@ fun ObdCaptureScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
         val export = pendingExport
+        val registry = pendingRegistryExport
         val audio = pendingAudioExport
         val gps = pendingGpsExport
         pendingExport = null
+        pendingRegistryExport = null
         pendingAudioExport = null
         pendingGpsExport = null
         filePickerActive = false
         if (treeUri != null && export != null) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    saveExportBundle(context, treeUri, export, audio, gps)
+                    saveExportBundle(context, treeUri, export, registry, audio, gps)
                 }
                 val message = when {
                     result.saved.isEmpty() -> "Échec de l’enregistrement des fichiers"
@@ -235,6 +238,7 @@ fun ObdCaptureScreen(
     ) { uri ->
         val export = pendingExport
         pendingExport = null
+        pendingRegistryExport = null
         pendingAudioExport = null
         pendingGpsExport = null
         if (uri != null && export != null) {
@@ -324,6 +328,11 @@ fun ObdCaptureScreen(
     }
 
     val launchExport: (ObdCaptureCsvExport, Boolean) -> Unit = { export, includeAttachments ->
+        val registry = if (includeAttachments) {
+            viewModel.buildAcquisitionSelectionExport(export.fileName)
+        } else {
+            null
+        }
         val audio = if (includeAttachments && recordMicrophone) {
             viewModel.buildAudioExport(export.fileName)
         } else {
@@ -335,10 +344,11 @@ fun ObdCaptureScreen(
             null
         }
         pendingExport = export
+        pendingRegistryExport = registry
         pendingAudioExport = audio
         pendingGpsExport = gps
         filePickerActive = true
-        if (audio != null || gps != null) {
+        if (registry != null || audio != null || gps != null) {
             multiExportLauncher.launch(null)
         } else {
             exportLauncher.launch(export.fileName)
@@ -1079,6 +1089,7 @@ private fun saveExportBundle(
     context: Context,
     treeUri: Uri,
     export: ObdCaptureCsvExport,
+    registry: ObdCaptureCsvExport?,
     audio: ObdCaptureAudioExport?,
     gps: ObdCaptureGpsExport?,
 ): ExportBundleResult {
@@ -1102,6 +1113,11 @@ private fun saveExportBundle(
 
     createAndWrite("text/csv", export.fileName) { output ->
         output.write(export.content.toByteArray(Charsets.UTF_8))
+    }
+    registry?.let { item ->
+        createAndWrite("text/csv", item.fileName) { output ->
+            output.write(item.content.toByteArray(Charsets.UTF_8))
+        }
     }
     audio?.let { item ->
         createAndWrite("audio/mp4", item.fileName) { output ->

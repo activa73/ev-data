@@ -34,6 +34,7 @@ class ObdCaptureManager(
     private var nextLogId = 1L
     private var seriesStartedAtMs = 0L
     private val seriesEntries = ArrayDeque<ObdCaptureSeriesEntry>()
+    private var lastAcquisitionParameters: List<ObdCaptureParameter> = emptyList()
 
     suspend fun readConfiguredMac(): String? = try {
         settingsRepository.settings.first()
@@ -161,6 +162,7 @@ class ObdCaptureManager(
     fun clearAllMemory() {
         stopContinuous()
         synchronized(seriesEntries) { seriesEntries.clear() }
+        lastAcquisitionParameters = emptyList()
         _state.update {
             it.copy(
                 logs = emptyList(),
@@ -192,6 +194,7 @@ class ObdCaptureManager(
     private fun applyImportResult(result: ObdCaptureImportResult) {
         stopContinuous()
         synchronized(seriesEntries) { seriesEntries.clear() }
+        lastAcquisitionParameters = emptyList()
         _state.update {
             it.copy(
                 parameters = result.parameters,
@@ -261,6 +264,9 @@ class ObdCaptureManager(
     fun seriesSnapshot(): List<ObdCaptureSeriesEntry> =
         synchronized(seriesEntries) { seriesEntries.toList() }
 
+    /** Paramètres réellement utilisés par la dernière lecture continue (sélection ou cible manuelle). */
+    fun acquisitionParametersSnapshot(): List<ObdCaptureParameter> = lastAcquisitionParameters
+
     /**
      * Lit en boucle les paramètres sélectionnés en UDS 0x22, sans décodage :
      * trame brute et valeur brute uniquement. S'arrête sur arrêt demandé, perte du
@@ -292,6 +298,7 @@ class ObdCaptureManager(
             null
         }
         synchronized(seriesEntries) { seriesEntries.clear() }
+        lastAcquisitionParameters = selectedParameters.ifEmpty { listOfNotNull(manualParameter) }
         seriesStartedAtMs = timeProvider()
         _state.update {
             it.copy(

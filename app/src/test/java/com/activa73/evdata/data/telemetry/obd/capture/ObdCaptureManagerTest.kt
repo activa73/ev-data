@@ -342,6 +342,10 @@ class ObdCaptureManagerTest {
         assertEquals(2, state.seriesCount)
         assertEquals(listOf(250L, 300L, 500L, 200L), waits)
         val entries = manager.seriesSnapshot()
+        assertEquals(
+            listOf("DA-0001", "DB-9001"),
+            manager.acquisitionParametersSnapshot().map { it.key },
+        )
         assertEquals(listOf("DA", "DB"), entries.map { it.ecuCode })
         assertEquals("Tension pack", entries[0].parameterName)
         assertEquals("62 00 01 0B B8", entries[0].rawFrame)
@@ -401,6 +405,10 @@ class ObdCaptureManagerTest {
         assertFalse(state.continuous)
         assertEquals(1, state.seriesCount)
         val entry = manager.seriesSnapshot().single()
+        assertEquals(
+            listOf("DA-012C"),
+            manager.acquisitionParametersSnapshot().map { it.key },
+        )
         assertEquals("DA", entry.ecuCode)
         assertEquals(0x012C, entry.did)
         assertEquals("62 01 2C 03", entry.rawFrame)
@@ -513,7 +521,7 @@ class ObdCaptureManagerTest {
             ObdCaptureParametersCsv.parse(source).parameters,
         )
 
-        manager.importParametersFile("20261230-120000_Liste.csv", exported)
+        manager.importParametersFile("20261230-120000_Input_liste.csv", exported)
 
         assertEquals(
             setOf("DA-0001", "DB-9001"),

@@ -34,8 +34,12 @@ object ObdCaptureCsv {
 
     fun selectionFileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
-        return "${fileNameFormatter.format(value)}_Liste.csv"
+        return "${fileNameFormatter.format(value)}_Input_liste.csv"
     }
+
+    /** Nom de la liste de paramètres jointe à un export, sur la même base que le CSV de capture. */
+    fun attachedSelectionFileName(csvFileName: String): String =
+        "${csvFileName.removeSuffix(".csv")}_Input_liste.csv"
 
     fun buildParameterSelection(parameters: List<ObdCaptureParameter>): String = buildString {
         append('\uFEFF')

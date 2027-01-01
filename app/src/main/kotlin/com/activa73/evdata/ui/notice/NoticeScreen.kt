@@ -120,7 +120,8 @@ fun NoticeScreen(
                     "(case « Tout sélectionner », cadence réglable, 80 ms minimum, durée entre 2 lectures d’un même paramètre affichée selon le nombre de paramètres sélectionnés). " +
                     "Pendant la capture, la lecture continue est maintenue en veille par une notification permanente. " +
                     "Les options « Capture audio » et « Capture GPS » (point environ toutes les secondes, GPS sinon réseau) sont disponibles ; " +
-                    "l’export regroupe alors le CSV, l’audio .m4a et le GPX dans un dossier choisi, ou produit un simple CSV si aucune option n’est cochée. " +
+                    "l’export d’une capture continue enregistre le CSV et la liste des paramètres acquis au format CSV 29bit (réimportable), " +
+                    "plus l’audio .m4a et le GPX si les options sont cochées, dans un dossier choisi ; une lecture simple produit un simple CSV. " +
                     "Les journaux, l’audio et le GPS restent locaux, en mémoire ou dans le stockage de l’application, sans envoi cloud.",
             )
             NoticeCard(

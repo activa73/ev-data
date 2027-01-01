@@ -17,7 +17,7 @@ sont supprimés à la publication).
   défilant sur 2 lignes avec ascenseur et boutons « Enregistrer » / « Vider »,
   lecture continue possible sur la cible ECU/DID saisie ou sur les paramètres
   importés cochés, bouton « Enregistrer la liste » exportant les DID cochés au
-  format CSV d’import (`*_Liste.csv`) et présélection automatique au réimport,
+  format CSV d’import (`*_Input_liste.csv`) et présélection automatique au réimport,
   ligne d’état, stabilisation fixe de 500 ms avant la lecture simple et au
   démarrage de la lecture continue, clavier PIN avec Annuler dans la rangée et
   Valider pleine largeur, exports CSV unifiés (`nom_parametre` après `did`,
