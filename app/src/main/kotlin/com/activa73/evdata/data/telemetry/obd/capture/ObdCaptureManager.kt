@@ -278,6 +278,7 @@ class ObdCaptureManager(
     ) {
         val initial = _state.value
         if (initial.continuous) return
+        lastAcquisitionParameters = emptyList()
         if (!initial.connected || session == null) {
             setMessage("Connectez le dongle OBD d'abord.")
             return

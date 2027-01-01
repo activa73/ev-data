@@ -24,12 +24,12 @@ object ObdCaptureCsv {
 
     fun fileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
-        return "${fileNameFormatter.format(value)}_Simple.csv"
+        return "${fileNameFormatter.format(value)}.csv"
     }
 
     fun seriesFileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         val value = Instant.ofEpochMilli(timestampMillis).atZone(zoneId)
-        return "${fileNameFormatter.format(value)}_Continue.csv"
+        return "${fileNameFormatter.format(value)}.csv"
     }
 
     fun selectionFileName(timestampMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {

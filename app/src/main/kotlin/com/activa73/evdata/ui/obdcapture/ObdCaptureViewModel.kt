@@ -1,6 +1,7 @@
 package com.activa73.evdata.ui.obdcapture
 
 import android.content.Context
+import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.activa73.evdata.data.telemetry.obd.capture.ObdCaptureAccess
@@ -17,10 +18,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -48,6 +51,9 @@ class ObdCaptureViewModel @Inject constructor(
 
     private val _gpsMessage = MutableStateFlow<String?>(null)
     val gpsMessage: StateFlow<String?> = _gpsMessage.asStateFlow()
+
+    private val _inputListMessage = MutableStateFlow<String?>(null)
+    val inputListMessage: StateFlow<String?> = _inputListMessage.asStateFlow()
 
     private val _configuredMac = MutableStateFlow("")
     val configuredMac: StateFlow<String> = _configuredMac.asStateFlow()
@@ -101,6 +107,7 @@ class ObdCaptureViewModel @Inject constructor(
         manager.setIntervalMs(interval)
         _microphoneMessage.value = null
         _gpsMessage.value = null
+        _inputListMessage.value = null
         lastRecordedAudioPath = null
         lastRecordedGpxPath = null
         ObdCaptureKeepAliveService.start(appContext)
@@ -115,9 +122,32 @@ class ObdCaptureViewModel @Inject constructor(
             } finally {
                 stopMicrophone()
                 stopGps()
+                saveAcquisitionInputList()
                 ObdCaptureKeepAliveService.stop(appContext)
             }
         }
+    }
+
+    private suspend fun saveAcquisitionInputList() {
+        val parameters = manager.acquisitionParametersSnapshot()
+        if (parameters.isEmpty()) return
+        val result = withContext(NonCancellable + Dispatchers.IO) {
+            runCatching {
+                val baseDir = appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: appContext.filesDir
+                val directory = File(baseDir, "obd_capture").apply { mkdirs() }
+                val file = File(
+                    directory,
+                    ObdCaptureCsv.selectionFileName(System.currentTimeMillis()),
+                )
+                file.writeText(ObdCaptureCsv.buildParameterSelection(parameters), Charsets.UTF_8)
+                file
+            }
+        }
+        _inputListMessage.value = result.fold(
+            onSuccess = { "Liste d’acquisition enregistrée : ${it.name}" },
+            onFailure = { "Liste d’acquisition non enregistrée : ${it.message ?: "erreur"}" },
+        )
     }
 
     fun stopContinuous() {
@@ -254,6 +284,7 @@ class ObdCaptureViewModel @Inject constructor(
         ObdCaptureKeepAliveService.stop(appContext)
         _microphoneMessage.value = null
         _gpsMessage.value = null
+        _inputListMessage.value = null
         lastRecordedAudioPath = null
         lastRecordedGpxPath = null
         manager.close()

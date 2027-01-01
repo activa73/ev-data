@@ -111,6 +111,7 @@ fun ObdCaptureScreen(
     val microphoneMessage by viewModel.microphoneMessage.collectAsStateWithLifecycle()
     val gpsRecording by viewModel.gpsRecording.collectAsStateWithLifecycle()
     val gpsMessage by viewModel.gpsMessage.collectAsStateWithLifecycle()
+    val inputListMessage by viewModel.inputListMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -980,6 +981,9 @@ fun ObdCaptureScreen(
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         gpsMessage?.let { message ->
+                            Text(message, style = MaterialTheme.typography.bodySmall)
+                        }
+                        inputListMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.bodySmall)
                         }
                         if (state.continuous) {
