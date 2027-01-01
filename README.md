@@ -13,8 +13,11 @@ Supabase dans un espace partagé.
 
 ## État du projet
 
-- Version actuelle publiée en pré-release : **EV Data 0.3.10** (versionCode 101) :
-  https://github.com/activa73/ev-data/releases/tag/v0.3.10
+- Version actuelle du code : **EV Data 0.3.15** (versionCode 106).
+- Dernière pré-release GitHub publiée : **0.3.10** (versionCode 101) :
+  https://github.com/activa73/ev-data/releases/tag/v0.3.10 — les versions
+  ultérieures seront publiées à un jalon via `scripts/publish-github.sh` ou
+  `scripts/finish.sh ... --publish`.
 - Fonctionnalités en cours de stabilisation et de test.
 - Les API utilisées et le format des données peuvent encore évoluer.
 - Aucune garantie de stabilité, de conservation des données ou de compatibilité
@@ -28,13 +31,17 @@ Supabase dans un espace partagé.
 - Télémétrie OBD2 en lecture seule (UDS `0x22` via Bluetooth SPP) en complément
   prioritaire de Kamereon avec repli Kamereon et badge de provenance.
 - OBD capture local (accès par code depuis Réglages avancés) : import `.csv` /
-  `.csp` (tous les paramètres cochés par défaut), lecture simple ou continue UDS `0x22`, sauvegarde/rechargement de la
-  liste des DID cochés (`*_Input_liste.csv`), exports simples/continus horodatés
-  `AAAAMMJJ-HHmmss.csv` (avec liste des paramètres acquis jointe en
-  `AAAAMMJJ-HHmmss_Input_liste.csv`) et audio/GPS optionnels.
+  `.csp` avec tous les paramètres cochés par défaut, lecture simple ou continue
+  UDS `0x22`, liste des paramètres acquis (`*_Input_liste.csv`) enregistrée
+  automatiquement dans le stockage de l’application à l’arrêt de la lecture
+  continue et jointe à l’export, exports simples/continus horodatés
+  `AAAAMMJJ-HHmmss.csv`, capture audio `.m4a` et GPS `.gpx` optionnelles,
+  maintien en veille pendant la capture et reconnexion automatique unique en cas
+  de coupure Bluetooth (`BT socket closed`).
 - Trajets et recharges automatiques, carte du trajet avec drapeaux départ/arrivée,
-  modes Vitesse, Dénivelé et Conso / Regen avec légende compacte, graphiques
-  Trajet et Recharge avec zoom par pincement, info-bulles interactives.
+  badge de source de télémétrie (OBD2/Kamereon) et export GPX du trajet, modes
+  Vitesse, Dénivelé et Conso / Regen avec légende compacte, graphiques Trajet et
+  Recharge avec zoom par pincement, info-bulles interactives.
 - Statistiques par période avec graphiques et info-bulles, export tableur.
 - Stockage local Room offline-first et synchronisation Supabase optionnelle.
 - Sauvegarde/restauration locale et widget Android.

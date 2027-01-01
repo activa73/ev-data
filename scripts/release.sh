@@ -130,6 +130,23 @@ cat > "$DIST_DIR/latest.json" <<EOF
 }
 EOF
 
+removed_old=0
+shopt -s nullglob
+for old in "$DIST_DIR"/ev-data-*.apk "$DIST_DIR"/ev-data-*.apk.sha256; do
+    old_name="$(basename "$old")"
+    case "$old_name" in
+        ev-data-latest.apk|ev-data-latest.apk.sha256|"$(basename "$VERSIONED_APK")"|"$(basename "$VERSIONED_APK.sha256")")
+            continue
+            ;;
+    esac
+    rm -f "$old"
+    removed_old=$((removed_old + 1))
+done
+shopt -u nullglob
+if [[ "$removed_old" -gt 0 ]]; then
+    echo "Anciens APK nettoyés dans dist/ : $removed_old fichier(s)."
+fi
+
 if [[ -f "$ROOT_DIR/keystore.properties" ]]; then
     echo "Signature : keystore dédiée (keystore.properties)."
 else

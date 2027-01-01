@@ -3,9 +3,32 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle publiée : **0.3.10** (versionCode 101). Seule la dernière
-version est conservée dans les releases GitHub (les anciennes releases et tags
-sont supprimés à la publication).
+Version actuelle du code : **0.3.15** (versionCode 106). Dernière pré-release
+GitHub publiée : **0.3.10** (versionCode 101). Seule la dernière version est
+conservée dans les releases GitHub (les anciennes releases et tags sont supprimés
+à la publication).
+
+## Changements des versions 0.3.11 à 0.3.15
+
+- **0.3.11** : notice d’utilisation complétée (GPX trajet, source de télémétrie,
+  OBD capture, export groupé, veille) ; pendant une capture OBD, les trajets et
+  l’accueil n’interrogent plus l’OBD et basculent sur Kamereon (ou indisponible),
+  avec retour automatique à l’OBD en fin de capture ; badge de source
+  (`OBD2`/`Kamereon`) sous la date du détail d’un trajet.
+- **0.3.12** : la liste des paramètres réellement acquis (sélection ou cible
+  ECU/DID manuelle) est jointe à l’export série au format CSV 29bit réimportable
+  (`*_Input_liste.csv`, marqueur `evdata_selection`).
+- **0.3.13** : cette liste est aussi enregistrée automatiquement dans le stockage
+  de l’application (`obd_capture`) à l’arrêt de la lecture continue, avec message
+  de confirmation ; les exports ne portent plus les suffixes `_Continue`/`_Simple`
+  (`AAAAMMJJ-HHmmss.csv`, audio `.m4a`, GPS `.gpx`, liste `*_Input_liste.csv`).
+- **0.3.14** : à l’import d’un `.csv` ou `.csp` dans OBD capture, tous les
+  paramètres sont cochés par défaut (décochage manuel et « Tout sélectionner »
+  toujours disponibles).
+- **0.3.15** : en cas de coupure du socket SPP pendant la lecture continue
+  (`bt socket closed`), message clair « Liaison Bluetooth perdue », tentative
+  unique de reconnexion automatique et reprise de la lecture si elle réussit ;
+  sinon arrêt avec « Lecture interrompue : liaison Bluetooth perdue ».
 
 ## Changements de la release 0.3.10
 
@@ -37,25 +60,42 @@ sont supprimés à la publication).
 ## 1. Construire une release
 
 `version.properties` contient `VERSION_CODE` et `VERSION_NAME`. Le script de release
-incrémente le `versionCode` (et la version patch, ou la version fournie), lance les
-tests, construit l’APK release signé et copie les fichiers dans `dist/` :
+incrémente le `versionCode` et la version (`patch`, `minor`, `major` ou version
+explicite), lance les tests, construit l’APK release signé, copie les fichiers dans
+`dist/` et supprime les anciens APK versionnés du dossier :
 
 ```bash
-./scripts/release.sh 0.3.10
+./scripts/release.sh patch     # 0.3.15 -> 0.3.16
+./scripts/release.sh minor     # 0.3.15 -> 0.4.0
+./scripts/release.sh major     # 0.3.15 -> 1.0.0
+./scripts/release.sh 0.4.0
 ```
 
 Résultat (exemple pour la version courante) :
 
 ```text
 dist/
-  ev-data-0.3.10-101.apk
-  ev-data-0.3.10-101.apk.sha256
+  ev-data-0.3.15-106.apk
+  ev-data-0.3.15-106.apk.sha256
   ev-data-latest.apk
   ev-data-latest.apk.sha256
   latest.json
 ```
 
 `dist/` est ignoré par Git ; seuls `version.properties` et le code sont commités.
+
+### Fin de tâche groupée
+
+```bash
+./scripts/finish.sh <none|patch|minor|major|X.Y.Z> "<message>" \
+  [--phone all|pixel|samsung|auto] [--publish] [--no-install] [--no-push] [--strict]
+```
+
+Enchaîne : bump éventuel, tests + build release en une passe, `dist/`,
+installation sur les téléphones (par défaut `all` : Pixel puis Samsung), commit et
+push. `--publish` crée en plus la pré-release GitHub (à réserver aux jalons). Le
+message et la sortie Gradle sont silencieux au succès et détaillés en cas d’échec.
+Le daemon Gradle, le cache de build et la configuration cache sont activés.
 
 ## 2. Signature
 
@@ -81,16 +121,23 @@ existante : il faudrait désinstaller l’app (perte des données locales) ou pr
 migration. En pratique, garder la clé actuelle tant que les deux téléphones sont
 utilisés avec leurs données.
 
-## 3. Mettre à jour un téléphone en USB
+## 3. Mettre à jour un téléphone
 
 ```bash
+./scripts/update-phone.sh              # all : tente Pixel puis Samsung
 ./scripts/update-phone.sh pixel
 ./scripts/update-phone.sh samsung
 ```
 
 - Utilise `dist/ev-data-latest.apk` (ou `--apk chemin`).
 - `--debug` installe l’APK debug après `./gradlew assembleDebug`.
-- `auto` sélectionne l’unique téléphone connecté, ou passer un numéro de série.
+- `all`/`both` (défaut) tente Pixel puis Samsung, continue si l’un est absent et
+  échoue seulement si aucun n’aboutit.
+- `auto` sélectionne l’unique téléphone connecté ; on peut aussi passer un numéro
+  de série ou une adresse `IP:PORT`.
+- Les appareils sans fil sont résolus via mDNS (5 tentatives espacées de 1 s) ;
+  si un Pixel annonce un service mDNS mais refuse `adb connect`, refaire
+  l’appairage (`adb pair IP:PORT code`).
 
 ## 4. Sans fil (Wi-Fi / ADB)
 
@@ -105,6 +152,10 @@ Sur le téléphone : `Options développeur → Débogage sans fil`.
 Le port de connexion est celui affiché dans « Débogage sans fil » après l’appairage.
 
 ## 5. Dépôt de releases et Obtainium
+
+La publication GitHub se fait à un jalon, après validation sur téléphone, avec
+`./scripts/publish-github.sh` ou `./scripts/finish.sh ... --publish` ; ne pas
+publier une release à chaque correctif intermédiaire.
 
 ### Installer Obtainium
 
