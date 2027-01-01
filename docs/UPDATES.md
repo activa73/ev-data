@@ -3,10 +3,9 @@
 > ⚠️ **Projet en phase de développement / debug — non mature.**
 > Ne pas installer l’application pour le moment ; usage réservé aux tests.
 
-Version actuelle du code : **0.3.15** (versionCode 106). Dernière pré-release
-GitHub publiée : **0.3.10** (versionCode 101). Seule la dernière version est
-conservée dans les releases GitHub (les anciennes releases et tags sont supprimés
-à la publication).
+Version actuelle publiée en pré-release : **0.3.15** (versionCode 106). Seule la
+dernière version est conservée dans les releases GitHub (les anciennes releases et
+tags sont supprimés à la publication).
 
 ## Changements des versions 0.3.11 à 0.3.15
 
