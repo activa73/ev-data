@@ -110,7 +110,11 @@ class ObdCaptureViewModel @Inject constructor(
         _inputListMessage.value = null
         lastRecordedAudioPath = null
         lastRecordedGpxPath = null
-        ObdCaptureKeepAliveService.start(appContext)
+        ObdCaptureKeepAliveService.start(
+            appContext,
+            withMicrophone = withMicrophone,
+            withGps = withGps,
+        )
         continuousJob = viewModelScope.launch {
             if (withMicrophone) startMicrophone()
             if (withGps) startGps()

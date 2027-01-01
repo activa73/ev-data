@@ -23,12 +23,21 @@ class ObdCaptureKeepAliveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel(this)
+        val microphone = intent?.getBooleanExtra(EXTRA_MICROPHONE, false) == true
+        val gps = intent?.getBooleanExtra(EXTRA_GPS, false) == true
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && gps) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && microphone) {
+            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
         val result = runCatching {
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
-                buildNotification(this),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                buildNotification(this, microphone, gps),
+                types,
             )
         }
         if (result.isFailure) stopSelf()
@@ -45,13 +54,19 @@ class ObdCaptureKeepAliveService : Service() {
     companion object {
         private const val CHANNEL_ID = "obd_capture"
         private const val NOTIFICATION_ID = 2003
+        private const val EXTRA_MICROPHONE = "microphone"
+        private const val EXTRA_GPS = "gps"
 
-        fun start(context: Context) {
+        fun start(
+            context: Context,
+            withMicrophone: Boolean = false,
+            withGps: Boolean = false,
+        ) {
             runCatching {
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, ObdCaptureKeepAliveService::class.java),
-                )
+                val intent = Intent(context, ObdCaptureKeepAliveService::class.java)
+                    .putExtra(EXTRA_MICROPHONE, withMicrophone)
+                    .putExtra(EXTRA_GPS, withGps)
+                ContextCompat.startForegroundService(context, intent)
             }
         }
 
@@ -73,10 +88,23 @@ class ObdCaptureKeepAliveService : Service() {
             }
         }
 
-        private fun buildNotification(context: Context): Notification =
-            NotificationCompat.Builder(context, CHANNEL_ID)
+        private fun buildNotification(
+            context: Context,
+            microphone: Boolean,
+            gps: Boolean,
+        ): Notification {
+            val active = buildList {
+                if (microphone) add("audio")
+                if (gps) add("GPS")
+            }
+            val text = if (active.isEmpty()) {
+                "Capture OBD en cours"
+            } else {
+                "Capture OBD en cours (${active.joinToString(" + ")})"
+            }
+            return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setContentTitle("EV Data")
-                .setContentText("Capture OBD en cours")
+                .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setOngoing(true)
                 .setContentIntent(
@@ -88,5 +116,6 @@ class ObdCaptureKeepAliveService : Service() {
                     ),
                 )
                 .build()
+        }
     }
 }
