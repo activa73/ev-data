@@ -1,4 +1,7 @@
 **AGENTS.md - Règles et Contexte du Projet**  
+**Format des réponses**  
+- Commencer chaque réponse par une ligne `🧠 <niveau> — <raison concise>`, où `<niveau>` est l'effort de raisonnement courant (`none`, `low`, `high` ou `max`) et `<raison>` une justification en quelques mots.  
+- Exemple : `🧠 low — modification simple de documentation.`  
 **Contexte du projet**  
 Application Android native (**R5 Companion**) de suivi de télémétrie, trajets et recharges pour la gamme **Renault 5 E-Tech Electric** (et tout véhicule électrique compatible via profil configurable), avec synchronisation cloud Supabase et architecture extensible.  
    
