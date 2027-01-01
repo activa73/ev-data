@@ -77,9 +77,11 @@ class ObdTelemetryProvider(
         if (!obdRequested) return unavailable()
         val mac = settings.obdDeviceMacAddress?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
             ?: return unavailable()
+        val capacityKwh = runCatching { settingsRepository.activeProfile().batteryCapacityKwh }
+            .getOrNull()
 
         return when (val result = supervisor.withConnection(mac) { session -> pollReadings(session) }) {
-            is ObdSupervisorResult.Success -> snapshotFrom(result.value)
+            is ObdSupervisorResult.Success -> snapshotFrom(result.value, capacityKwh)
             ObdSupervisorResult.Occupied -> unavailable()
             is ObdSupervisorResult.Unavailable -> unavailable()
         }
@@ -143,13 +145,18 @@ class ObdTelemetryProvider(
         }
     }
 
-    private fun snapshotFrom(values: Map<ObdDid, Double>): TelemetrySnapshot {
+    private fun snapshotFrom(
+        values: Map<ObdDid, Double>,
+        batteryCapacityKwh: Double? = null,
+    ): TelemetrySnapshot {
         val timestamp = nowProvider()
         if (values.isEmpty()) {
             return TelemetrySnapshot(timestamp = timestamp, source = TelemetrySource.OBD)
         }
-        return ObdTelemetryMapper.toSnapshot(ObdTelemetryMapper.map(timestamp, values))
-            .copy(timestamp = timestamp)
+        return ObdTelemetryMapper.toSnapshot(
+            ObdTelemetryMapper.map(timestamp, values),
+            batteryCapacityKwh = batteryCapacityKwh,
+        ).copy(timestamp = timestamp)
     }
 
     private fun unavailable(): TelemetrySnapshot = TelemetrySnapshot(

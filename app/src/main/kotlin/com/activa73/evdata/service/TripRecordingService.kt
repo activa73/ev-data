@@ -155,6 +155,7 @@ class TripRecordingService : Service() {
     private var elevationLossM = 0.0
     private var consumedEnergyJ = 0.0
     private var recoveredEnergyJ = 0.0
+    private val obdAggregator = TripObdAggregator()
     private var batteryTempSumC = 0.0
     private var batteryTempCount = 0
     private var cabinTempSumC = 0.0
@@ -247,6 +248,8 @@ class TripRecordingService : Service() {
             bluetoothMonitor.vehicleMac = settings.bluetoothMacAddress?.trim()?.takeIf { it.isNotEmpty() }
             bluetoothMonitor.obdDeviceMac = settings.obdDeviceMacAddress?.trim()?.takeIf { it.isNotEmpty() }
             val startSnapshot = readTelemetrySnapshot(preferCache = true)
+            obdAggregator.reset()
+            obdAggregator.record(startSnapshot)
             val startBattery = startSnapshot?.batteryPct
             liveBatteryPct = startBattery
             val startSource = startSnapshot?.recordableSource()
@@ -330,6 +333,7 @@ class TripRecordingService : Service() {
                 }
                 if (summary?.id != tripId) break
                 snapshot?.recordableSource()?.let { telemetrySource = it }
+                obdAggregator.record(snapshot)
                 snapshot?.details?.battery?.temperatureC
                     ?.takeIf { it.isFinite() }
                     ?.let { value ->
@@ -434,7 +438,7 @@ class TripRecordingService : Service() {
         val specs = profile ?: return
         val previous = lastPoint
         val altitude = if (location.hasAltitude()) location.altitude else null
-        var powerKw: Double? = null
+        var kinematicPowerKw: Double? = null
 
         if (previous != null) {
             val dtMs = nowMs - previous.timestamp.toEpochMilliseconds()
@@ -452,7 +456,7 @@ class TripRecordingService : Service() {
                     ),
                     specs,
                 )
-                powerKw = sample.powerKw
+                kinematicPowerKw = sample.powerKw
                 consumedEnergyJ += sample.deltaEnergyJ.coerceAtLeast(0.0)
                 recoveredEnergyJ += sample.recoveredEnergyJ
                 val deltaAltitude = (altitude ?: previous.altitudeMeters ?: 0.0) -
@@ -463,6 +467,7 @@ class TripRecordingService : Service() {
         }
 
         maxSpeedKmh = maxOf(maxSpeedKmh, speedKmh)
+        val powerKw = obdAggregator.freshPowerKw(nowMs, OBD_POWER_MAX_AGE_MS) ?: kinematicPowerKw
         val point = TripPoint(
             sequence = sequence++,
             latitude = location.latitude,
@@ -513,21 +518,33 @@ class TripRecordingService : Service() {
         now: Instant = Clock.System.now(),
         startTime: Instant? = summary?.startTime,
     ): TripMetrics {
-        val distanceKm = distanceM / 1_000.0
+        val distanceKm = obdAggregator.distanceKm(distanceM / 1_000.0)
         val elapsedMs = startTime?.let { start ->
             (now.toEpochMilliseconds() - start.toEpochMilliseconds()).coerceAtLeast(0L)
         } ?: 0L
         val durationSec = elapsedMs / 1_000L
-        val avg = if (durationSec > 0) distanceKm / (durationSec / 3_600.0) else 0.0
+        val gpsAverageSpeedKmh = if (durationSec > 0) distanceKm / (durationSec / 3_600.0) else 0.0
+        val avgSpeedKmh = obdAggregator.averageSpeedKmh ?: gpsAverageSpeedKmh
+        val effectiveMaxSpeedKmh = obdAggregator.maxSpeedKmh ?: maxSpeedKmh
+        val energyConsumedKwh = if (obdAggregator.hasEnergyIntegration) {
+            obdAggregator.consumedEnergyKwh
+        } else {
+            consumedEnergyJ / 3_600_000.0
+        }
+        val regeneratedKwh = if (obdAggregator.hasEnergyIntegration) {
+            obdAggregator.regeneratedEnergyKwh
+        } else {
+            recoveredEnergyJ / 3_600_000.0
+        }
         return TripMetrics(
             distanceKm = distanceKm,
             durationSec = durationSec,
-            avgSpeedKmh = avg,
-            maxSpeedKmh = maxSpeedKmh,
+            avgSpeedKmh = avgSpeedKmh,
+            maxSpeedKmh = effectiveMaxSpeedKmh,
             elevationGainM = elevationGainM,
             elevationLossM = elevationLossM,
-            energyConsumedKwh = consumedEnergyJ / 3_600_000.0,
-            regeneratedKwh = recoveredEnergyJ / 3_600_000.0,
+            energyConsumedKwh = energyConsumedKwh,
+            regeneratedKwh = regeneratedKwh,
             avgBatteryTemperatureC = if (batteryTempCount > 0) {
                 batteryTempSumC / batteryTempCount
             } else {
@@ -601,6 +618,7 @@ class TripRecordingService : Service() {
             val specs = profile
             val endSnapshot = readTelemetrySnapshot(preferCache = false)
             endSnapshot?.recordableSource()?.let { telemetrySource = it }
+            obdAggregator.record(endSnapshot)
             val endBattery = endSnapshot?.batteryPct
             val endTime = endTimeOverride ?: Clock.System.now()
             val metrics = currentMetrics(now = endTime, startTime = finishedSummary.startTime)
@@ -683,6 +701,7 @@ class TripRecordingService : Service() {
         const val FRESH_SNAPSHOT_TIMEOUT_MS = 3_000L
         const val BATTERY_POLL_TIMEOUT_MS = 15_000L
         const val ACTIVE_BATTERY_POLL_INTERVAL_MS = 30_000L
+        const val OBD_POWER_MAX_AGE_MS = 45_000L
         const val IDLE_WATCHDOG_INTERVAL_MS = 20_000L
         const val EARTH_RADIUS_M = 6_371_000.0
 

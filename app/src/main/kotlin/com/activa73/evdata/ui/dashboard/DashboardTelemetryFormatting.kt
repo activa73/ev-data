@@ -2,6 +2,7 @@ package com.activa73.evdata.ui.dashboard
 
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.HvacStatus
+import com.activa73.evdata.domain.model.ObdPlugType
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.ui.common.formatShortDateTime
@@ -87,7 +88,10 @@ internal fun chargingDetailsLine(
     zoneId: ZoneId = ZoneId.systemDefault(),
 ): String? {
     if (!isCharging(snapshot)) return null
-    val remaining = formatRemainingTime(snapshot?.details?.battery?.chargingRemainingTimeMin)
+    val battery = snapshot?.details?.battery
+    val remaining = formatRemainingTime(battery?.chargingRemainingTimeMin)?.let { value ->
+        if (battery?.chargingRemainingTimeEstimated == true) "~$value" else value
+    }
     val endTime = formatChargeEndTime(snapshot, zoneId)
     val power = formatChargingPower(snapshot?.chargingPowerKw)
     return "Temps restant : ${remaining ?: "—"} · Fin : ${endTime ?: "—"} · Puissance : ${power ?: "—"}"
@@ -127,9 +131,11 @@ internal fun formatChargingPower(kw: Double?): String? {
 /** Ligne compacte : branchement et température batterie, selon les données disponibles. */
 internal fun dashboardPlugAndBatteryLine(snapshot: TelemetrySnapshot?): String? {
     val battery = snapshot?.details?.battery ?: return null
+    val plugLabel = battery.plugType
+        ?.let(::obdPlugTypeLabel)
+        ?: battery.plugStatus?.let(::plugStatusLabel)
     val parts = listOfNotNull(
-        battery.plugStatus
-            ?.let { status -> "Branchement : ${plugStatusLabel(status)}" },
+        plugLabel?.let { label -> "Branchement : $label" },
         battery.temperatureC
             ?.let { temperature -> "Batterie : ${formatTemperatureCelsius(temperature)}" },
     )
@@ -159,6 +165,13 @@ internal fun plugStatusLabel(status: Int): String = when (status) {
     1 -> "Branché"
     -1 -> "Erreur de prise"
     else -> "Code $status"
+}
+
+internal fun obdPlugTypeLabel(plugType: ObdPlugType?): String? = when (plugType) {
+    ObdPlugType.NONE -> "Débranché"
+    ObdPlugType.AC -> "Branché (AC)"
+    ObdPlugType.DC -> "Branché (DC)"
+    ObdPlugType.UNKNOWN, null -> null
 }
 
 internal fun hvacStatusLabel(status: HvacStatus): String = when (status) {

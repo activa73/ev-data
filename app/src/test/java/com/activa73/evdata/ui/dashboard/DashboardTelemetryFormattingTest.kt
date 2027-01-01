@@ -4,6 +4,7 @@ import com.activa73.evdata.domain.model.BatteryTelemetry
 import com.activa73.evdata.domain.model.ChargingStatus
 import com.activa73.evdata.domain.model.ClimateTelemetry
 import com.activa73.evdata.domain.model.HvacStatus
+import com.activa73.evdata.domain.model.ObdPlugType
 import com.activa73.evdata.domain.model.TelemetrySnapshot
 import com.activa73.evdata.domain.model.TelemetrySource
 import com.activa73.evdata.domain.model.VehicleTelemetryDetails
@@ -128,6 +129,17 @@ class DashboardTelemetryFormattingTest {
             "Temps restant : 2 h 15 min · Fin : 12:02 · Puissance : 7,4 kW",
             chargingDetailsLine(snapshot, ZoneId.of("UTC")),
         )
+        val estimated = snapshot.copy(
+            details = snapshot.details?.copy(
+                battery = snapshot.details?.battery?.copy(
+                    chargingRemainingTimeEstimated = true,
+                ),
+            ),
+        )
+        assertEquals(
+            "Temps restant : ~2 h 15 min · Fin : 12:02 · Puissance : 7,4 kW",
+            chargingDetailsLine(estimated, ZoneId.of("UTC")),
+        )
         assertNull(chargingDetailsLine(idle))
         assertNull(chargingDetailsLine(complete))
         assertNull(chargingDetailsLine(null))
@@ -188,6 +200,20 @@ class DashboardTelemetryFormattingTest {
                 snapshot.copy(
                     details = VehicleTelemetryDetails(
                         battery = BatteryTelemetry(plugStatus = 7),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "Branchement : Branché (DC) · Batterie : 18,5 °C",
+            dashboardPlugAndBatteryLine(
+                snapshot.copy(
+                    details = VehicleTelemetryDetails(
+                        battery = BatteryTelemetry(
+                            plugStatus = 1,
+                            plugType = ObdPlugType.DC,
+                            temperatureC = 18.5,
+                        ),
                     ),
                 ),
             ),

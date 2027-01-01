@@ -93,8 +93,8 @@ class ObdTelemetryMapperTest {
         assertEquals(230.0, mapped.acSupplyVoltageV!!, 1e-9)
         // En charge, la vitesse 2D est ignorée ; seule 01F0 du superviseur est utilisée.
         assertEquals(0.0, mapped.speedKmh!!, 1e-9)
-        // 925F du BMS est préféré à F4A6.
-        assertEquals(12345.5, mapped.odometerKm!!, 1e-9)
+        // Odomètre : source superviseur DA F4A6.
+        assertEquals(12345.6, mapped.odometerKm!!, 1e-9)
     }
 
     @Test
@@ -143,8 +143,8 @@ class ObdTelemetryMapperTest {
             ),
         )
         assertEquals(ObdWakeState.ASLEEP, asleepIdle.wakeState)
-        assertEquals(12.34, asleepIdle.speedKmh!!, 1e-9)
-        assertEquals(12345.5, asleepIdle.odometerKm!!, 1e-9)
+        assertNull(asleepIdle.speedKmh)
+        assertNull(asleepIdle.odometerKm)
         assertEquals(false, asleepIdle.charging)
         assertEquals(ObdPlugType.DC, asleepIdle.plugType)
         assertEquals(0.0, asleepIdle.chargingPowerKw!!, 1e-9)
@@ -166,9 +166,9 @@ class ObdTelemetryMapperTest {
         assertEquals(true, asleepCharging.charging)
         assertEquals(ObdPlugType.DC, asleepCharging.plugType)
         assertEquals(50.0, asleepCharging.chargingPowerKw!!, 1e-9)
-        // En charge, même endormi, le calculateur de frein 2D n'est pas utilisé.
+        // En charge, même endormi, la vitesse et l'odomètre superviseur sont neutralisés.
         assertNull(asleepCharging.speedKmh)
-        assertEquals(12345.5, asleepCharging.odometerKm!!, 1e-9)
+        assertNull(asleepCharging.odometerKm)
 
         val chargingWithoutBmsOdo = ObdTelemetryMapper.map(
             timestamp,
@@ -324,6 +324,7 @@ class ObdTelemetryMapperTest {
         assertEquals(18.5, ac.temperatureC!!, 1e-9)
         assertEquals(32.4, ac.availableEnergyKwh!!, 1e-9)
         assertEquals(1, ac.plugStatus)
+        assertEquals(ObdPlugType.AC, ac.plugType)
         assertEquals(timestamp, ac.updatedAt)
 
         assertEquals(
@@ -340,12 +341,37 @@ class ObdTelemetryMapperTest {
             ObdTelemetryMapper.toSnapshot(base.copy(plugType = ObdPlugType.UNKNOWN))
                 .details!!.battery!!.plugStatus,
         )
-        assertEquals(
-            22.0,
+        assertNull(
             ObdTelemetryMapper.toSnapshot(
                 base.copy(batteryAvgTempC = null, batteryMaxTempC = 22.0),
-            ).details!!.battery!!.temperatureC!!,
-            1e-9,
+            ).details!!.battery!!.temperatureC,
         )
+    }
+
+    @Test
+    fun `temps restant de charge estime a partir de la capacite et de la puissance`() {
+        val obd = ObdTelemetry(
+            updatedAt = timestamp,
+            charging = true,
+            socDisplayPct = 80,
+            chargingPowerKw = 10.0,
+            plugType = ObdPlugType.DC,
+        )
+
+        val estimated = ObdTelemetryMapper.toSnapshot(obd, batteryCapacityKwh = 50.0)
+            .details!!.battery!!
+        assertEquals(60, estimated.chargingRemainingTimeMin)
+        assertEquals(true, estimated.chargingRemainingTimeEstimated)
+
+        val withoutCapacity = ObdTelemetryMapper.toSnapshot(obd)
+            .details!!.battery!!
+        assertNull(withoutCapacity.chargingRemainingTimeMin)
+        assertEquals(false, withoutCapacity.chargingRemainingTimeEstimated)
+
+        val notCharging = ObdTelemetryMapper.toSnapshot(
+            obd.copy(charging = false),
+            batteryCapacityKwh = 50.0,
+        ).details!!.battery!!
+        assertNull(notCharging.chargingRemainingTimeMin)
     }
 }

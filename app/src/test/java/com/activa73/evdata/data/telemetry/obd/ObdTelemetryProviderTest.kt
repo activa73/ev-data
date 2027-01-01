@@ -125,6 +125,7 @@ class ObdTelemetryProviderTest {
         "229002" to "62 90 02 13 88\r\r>",
         "229005" to "62 90 05 0F A0\r\r>",
         "22925F" to "62 92 5F 00 12 D6 80\r\r>",
+        "22F4A6" to "62 F4 A6 00 01 E2 40\r\r>",
     )
 
     @Test
@@ -132,6 +133,7 @@ class ObdTelemetryProviderTest {
         val transport = FakeObdTransport(elmResponses(drivingResponses()))
         val provider = provider(transport)
 
+        provider.currentTelemetry()
         val snapshot = provider.currentTelemetry()
 
         assertEquals(TelemetrySource.OBD, snapshot.source)

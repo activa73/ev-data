@@ -73,15 +73,9 @@ object ObdTelemetryMapper {
         }
         val chargingPower = measuredChargePower ?: computedChargePower
 
-        val daSpeed = if (drivingStatesValid) value(values, ObdEcu.DA, 0x01F0) else null
-        val brakeSpeed = if (charging == true) {
-            null
-        } else {
-            value(values, ObdEcu.TWO_D, 0x4B04)
-        }
-        val speed = daSpeed ?: brakeSpeed
-        val odometer = value(values, ObdEcu.DB, 0x925F)
-            ?: (if (drivingStatesValid) value(values, ObdEcu.DA, 0xF4A6) else null)
+        val speed = if (drivingStatesValid) value(values, ObdEcu.DA, 0x01F0) else null
+        // Odomètre : source superviseur DA F4A6, neutralisée si l'éveil n'est pas exploitable.
+        val odometer = if (drivingStatesValid) value(values, ObdEcu.DA, 0xF4A6) else null
 
         return ObdTelemetry(
             updatedAt = timestamp,
@@ -114,13 +108,20 @@ object ObdTelemetryMapper {
         )
     }
 
-    fun toSnapshot(obd: ObdTelemetry): TelemetrySnapshot {
+    fun toSnapshot(
+        obd: ObdTelemetry,
+        batteryCapacityKwh: Double? = null,
+    ): TelemetrySnapshot {
+        val estimatedRemainingMin = estimateChargingRemainingTimeMin(obd, batteryCapacityKwh)
         val battery = BatteryTelemetry(
             levelPct = obd.socDisplayPct,
-            temperatureC = obd.batteryAvgTempC ?: obd.batteryMaxTempC,
+            temperatureC = obd.batteryAvgTempC,
             availableEnergyKwh = obd.availableEnergyKwh,
             plugStatus = plugStatusOf(obd.plugType),
+            plugType = obd.plugType,
             chargingPowerKw = obd.chargingPowerKw,
+            chargingRemainingTimeMin = estimatedRemainingMin,
+            chargingRemainingTimeEstimated = estimatedRemainingMin != null,
             updatedAt = obd.updatedAt,
         )
         val hasBatteryDetails = battery.levelPct != null ||
@@ -147,6 +148,23 @@ object ObdTelemetryMapper {
             source = TelemetrySource.OBD,
             obd = obd,
         )
+    }
+
+    /**
+     * Estimation du temps restant jusqu'à 100 % à partir de l'énergie restante et de la
+     * puissance de charge mesurée. Retourne null si les données sont insuffisantes.
+     */
+    private fun estimateChargingRemainingTimeMin(
+        obd: ObdTelemetry,
+        batteryCapacityKwh: Double?,
+    ): Int? {
+        if (obd.charging != true) return null
+        val capacity = batteryCapacityKwh?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val soc = obd.socDisplayPct ?: return null
+        val power = obd.chargingPowerKw?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+        val remainingKwh = capacity * (100 - soc.coerceIn(0, 100)) / 100.0
+        if (remainingKwh <= 0.0) return null
+        return (remainingKwh / power * 60.0).roundToInt().coerceAtLeast(1)
     }
 
     /** Conversion OBD de la prise vers l'échelle Kamereon (`0` débranché, `1` branché). */
