@@ -80,9 +80,8 @@ class AppNavigationTest {
     }
 
     @Test
-    fun navigatesToNoticeFromSettingsShowsRenaultDisclaimer() {
-        composeRule.onNodeWithContentDescription("Réglages").performClick()
-        composeRule.onNodeWithText("Notice").performScrollTo().performClick()
+    fun navigatesToNoticeFromHomeShowsRenaultDisclaimer() {
+        composeRule.onNodeWithContentDescription("Notice").performClick()
         composeRule.onNodeWithText("Notice d’utilisation").assertIsDisplayed()
         composeRule.onNodeWithText("Avertissement — application indépendante")
             .performScrollTo()
